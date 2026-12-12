@@ -481,17 +481,19 @@
 
     const { pct, accPct, baselineVal, fastVal, slowVal, speedLabel } = opts;
     const clampedAcc = Math.max(0, Math.min(100, accPct));
-    const accScore = clampedAcc >= 80
-      ? 6 + ((clampedAcc - 80) / 20) * 4
-      : Math.max(1, (clampedAcc / 80) * 6);
 
     const speedRatio = (slowVal - baselineVal) / Math.max(1e-6, slowVal - fastVal);
     const speedScore = Math.max(1, Math.min(10, 3 + speedRatio * 7));
     const controlScore = Math.max(0.5, Math.min(10, pct / 10));
 
-    let composite = controlScore * 0.4 + speedScore * 0.35 + accScore * 0.25;
-    if (clampedAcc < 80) composite = Math.min(composite, 5.5);
-    if (speedScore < 4.5) composite = Math.min(composite, 6.0);
+    // Speed drives 80% of Run Rating; Control accounts for 20%.
+    // Accuracy does not penalize the rating unless it drops below 80%.
+    let composite = speedScore * 0.8 + controlScore * 0.2;
+    if (clampedAcc < 80) {
+      const accPenalty = (80 - clampedAcc) * 0.12;
+      composite = Math.min(composite - accPenalty, clampedAcc < 65 ? 3.5 : 5.5);
+    }
+    if (speedScore < 4.5) composite = Math.min(composite, 5.5);
     composite = Math.max(1.0, Math.min(10.0, composite));
 
     const accClass = clampedAcc >= 90 ? 'good' : clampedAcc >= 80 ? 'warn' : 'bad';
@@ -511,6 +513,64 @@
     `;
     el.classList.remove('hidden');
     return Number(composite.toFixed(1));
+  }
+
+  function renderConditionSlopeChart(chartId, cardId, opts) {
+    const chartEl = document.getElementById(chartId);
+    const cardEl = document.getElementById(cardId);
+    if (!chartEl || !cardEl) return;
+
+    if (!opts || !opts.points || opts.points.some((p) => p.value === null || !Number.isFinite(p.value))) {
+      cardEl.classList.add('hidden');
+      chartEl.innerHTML = '';
+      return;
+    }
+
+    const { points, unit, normBaseline, slowThreshold } = opts;
+    const W = 440;
+    const H = 136;
+    const padL = 44;
+    const padR = 44;
+    const padT = 26;
+    const padB = 28;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const allVals = [...points.map((p) => p.value), normBaseline];
+    const minVal = Math.max(0, Math.min(...allVals) * 0.78);
+    const maxVal = Math.max(...allVals) * 1.15;
+    const span = Math.max(1, maxVal - minVal);
+
+    const xAt = (idx) => (points.length === 1 ? padL + plotW / 2 : padL + (idx / (points.length - 1)) * plotW);
+    const yAt = (val) => padT + plotH - ((val - minVal) / span) * plotH;
+
+    const firstVal = points[0].value;
+    const lastVal = points[points.length - 1].value;
+    const isAnomaly = lastVal < firstVal || firstVal > slowThreshold;
+    const lineColor = isAnomaly ? '#f87171' : '#ffd154';
+
+    const normY = yAt(normBaseline);
+    const polyPts = points.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.value).toFixed(1)}`).join(' ');
+
+    const fmt = (v) => (unit === 's' ? `${v.toFixed(1)} s` : `${Math.round(v)} ms`);
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img" aria-label="Condition Comparison Line Graph">`;
+    svg += `<line x1="${padL}" y1="${normY.toFixed(1)}" x2="${W - padR}" y2="${normY.toFixed(1)}" stroke="rgba(255,255,255,0.28)" stroke-width="1.2" stroke-dasharray="4 4" />`;
+    svg += `<text x="${W - padR}" y="${(normY - 5).toFixed(1)}" fill="rgba(255,255,255,0.55)" font-size="9" font-weight="600" font-family="Inter, sans-serif" text-anchor="end">Norm Base (~${fmt(normBaseline)})</text>`;
+
+    svg += `<polyline fill="none" stroke="${lineColor}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" points="${polyPts}" />`;
+
+    points.forEach((p, i) => {
+      const cx = xAt(i);
+      const cy = yAt(p.value);
+      svg += `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${lineColor}" stroke="#142b49" stroke-width="1.8" />`;
+      svg += `<text x="${cx.toFixed(1)}" y="${(cy - 10).toFixed(1)}" fill="#ffffff" font-size="11" font-weight="800" font-family="Inter, sans-serif" text-anchor="middle">${fmt(p.value)}</text>`;
+      svg += `<text x="${cx.toFixed(1)}" y="${H - 8}" fill="rgba(255,255,255,0.78)" font-size="10.5" font-weight="700" font-family="Inter, sans-serif" text-anchor="middle">${p.label}</text>`;
+    });
+
+    svg += '</svg>';
+    chartEl.innerHTML = svg;
+    cardEl.classList.remove('hidden');
   }
 
   function loadPrefs() {
@@ -5629,11 +5689,21 @@
         speedLabel: `Speed (${Math.round(cong.meanRt)} ms)`
       });
       saveTaskRunRating('flanker', fkRating);
+      renderConditionSlopeChart('fk-cond-chart', 'fk-cond-chart-card', {
+        points: [
+          { label: 'Congruent (Easy)', value: cong.meanRt },
+          { label: 'Incongruent (Hard)', value: incong.meanRt }
+        ],
+        unit: 'ms',
+        normBaseline: 420,
+        slowThreshold: 720
+      });
     } else {
       fkResEffect.textContent = 'Not enough data';
       fkResPercentile.textContent = '—';
       renderFlankerStatsChart(null);
       renderBragRatingCard('fk-brag-card', null);
+      renderConditionSlopeChart('fk-cond-chart', 'fk-cond-chart-card', null);
     }
 
     const accCost = incong.errorRatePct - cong.errorRatePct;
@@ -5878,11 +5948,21 @@
         speedLabel: `Speed (${Math.round(validStats.meanRt)} ms)`
       });
       saveTaskRunRating('posner', pcRating);
+      renderConditionSlopeChart('pc-cond-chart', 'pc-cond-chart-card', {
+        points: [
+          { label: 'Valid Cue (Easy)', value: validStats.meanRt },
+          { label: 'Invalid Cue (Hard)', value: invalidStats.meanRt }
+        ],
+        unit: 'ms',
+        normBaseline: 340,
+        slowThreshold: 580
+      });
     } else {
       pcResEffect.textContent = 'Not enough data';
       pcResPercentile.textContent = '—';
       renderPosnerStatsChart(null);
       renderBragRatingCard('pc-brag-card', null);
+      renderConditionSlopeChart('pc-cond-chart', 'pc-cond-chart-card', null);
     }
 
     showPosnerScreen('results');
@@ -7248,11 +7328,21 @@
         speedLabel: `Speed (${Math.round(repeatMeanRt)} ms)`
       });
       saveTaskRunRating('taskswitching', tsRating);
+      renderConditionSlopeChart('ts-cond-chart', 'ts-cond-chart-card', {
+        points: [
+          { label: 'Repeat (Easy)', value: repeatMeanRt },
+          { label: 'Switch (Hard)', value: switchMeanRt }
+        ],
+        unit: 'ms',
+        normBaseline: 640,
+        slowThreshold: 1150
+      });
     } else {
       tsResSwitchCost.textContent = 'Not enough data';
       tsResPercentile.textContent = '—';
       renderTaskSwitchingStatsChart(null);
       renderBragRatingCard('ts-brag-card', null);
+      renderConditionSlopeChart('ts-cond-chart', 'ts-cond-chart-card', null);
     }
 
     showTaskSwitchingScreen('results');
@@ -7464,11 +7554,23 @@
         speedLabel: `Speed (${Math.round(cong.meanRt)} ms)`
       });
       saveTaskRunRating('stroop', stRating);
+      const stPts = [
+        { label: 'Congruent (Easy)', value: cong.meanRt },
+        ...(neu.meanRt !== null ? [{ label: 'Neutral', value: neu.meanRt }] : []),
+        { label: 'Incongruent (Hard)', value: incong.meanRt }
+      ];
+      renderConditionSlopeChart('st-cond-chart', 'st-cond-chart-card', {
+        points: stPts,
+        unit: 'ms',
+        normBaseline: 560,
+        slowThreshold: 1000
+      });
     } else {
       stResEffect.textContent = 'Not enough data';
       stResPercentile.textContent = '—';
       renderStroopStatsChart(null);
       renderBragRatingCard('st-brag-card', null);
+      renderConditionSlopeChart('st-cond-chart', 'st-cond-chart-card', null);
     }
 
     showStroopScreen('results');
@@ -8530,6 +8632,15 @@
       speedLabel: `Part A (${tmtState.timeASec.toFixed(1)} s)`
     });
     saveTaskRunRating('trailmaking', tmtRating);
+    renderConditionSlopeChart('tmt-cond-chart', 'tmt-cond-chart-card', {
+      points: [
+        { label: 'Part A (Easy)', value: tmtState.timeASec },
+        { label: 'Part B (Hard)', value: tmtState.timeBSec }
+      ],
+      unit: 's',
+      normBaseline: 24,
+      slowThreshold: 50
+    });
 
     hideAllScreens();
     tmtScreenResults.classList.remove('hidden');
