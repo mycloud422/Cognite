@@ -3709,3 +3709,45 @@ body[data-theme="emerald"] .sm-cell {
   font-weight: 700;
   color: var(--text-muted);
 }
+
+
+/* Color Trails Pink & Yellow Nodes */
+.tmt-node.color-pink {
+  background: #f472b6;
+  border-color: #fbcfe8;
+  color: #1f0915;
+}
+
+.tmt-node.color-yellow {
+  background: #facc15;
+  border-color: #fef08a;
+  color: #1f1702;
+}
+
+.tmt-node.color-pink.done,
+.tmt-node.color-yellow.done {
+  opacity: 0.34;
+  box-shadow: none;
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+
+/* =========================================================
+   INSPECTION TIME (IT) STAGE
+   ========================================================= */
+.it-stage-box {
+  width: 240px;
+  height: 220px;
+  border-radius: var(--ui-radius);
+  background: rgba(0, 0, 0, 0.28);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.it-stimulus-svg.hidden,
+.it-mask-svg.hidden {
+  display: none;
+}

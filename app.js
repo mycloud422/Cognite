@@ -24,6 +24,7 @@
     { id: 'flanker', name: 'Flanker Task', tag: 'Perceptual Interference Control' },
     { id: 'gonogo', name: 'Go / No-Go', tag: 'Prepotent Response Control' },
     { id: 'iat', name: 'Implicit Association Test', tag: 'Automatic Semantic Processing' },
+    { id: 'inspectiontime', name: 'Inspection Time', tag: 'Perceptual Processing Speed' },
     { id: 'melodytap', name: 'Left-Hand Melody & Rhythm', tag: 'Auditory-Motor Timing' },
     { id: 'mentalrotation', name: 'Mental Rotation', tag: 'Visuospatial Processing' },
     { id: 'number', name: 'Number Memory', tag: 'Phonological Short-Term Memory' },
@@ -118,6 +119,7 @@
     fkPauseMs: 300,
     pcMode: 'quick',
     sstMode: 'quick',
+    tmtMode: 'classic',
     nbLevel: 2,
     nbModality: 'single',
     maxStrikes: 3,
@@ -210,6 +212,7 @@
   const objectLocationAccCounts = buildGaussianCounts(15, 30, 5, 74, 13, 1240);
   const bimanualLockCounts = buildGaussianCounts(15, 20, 5, 62, 15, 1180);
   const prlOptCounts = buildGaussianCounts(15, 25, 5, 68, 15, 1260);
+  const inspectionTimeCounts = buildGaussianCounts(16, 15, 8, 58, 22, 1340);
 
   function computeLowerIsBetterPercentile(countsArray, value, binStart, binStep) {
     const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
@@ -656,7 +659,7 @@
   /* =========================================================
      SHARED STATE & ACTIVE TASK CONTROLLER
      ========================================================= */
-  let activeTask = 'chimp';
+  let activeTask = 'bimanual';
   let recentTasks = loadRecentTasks();
   let soundEnabled = loadSoundPref();
 
@@ -974,6 +977,19 @@
     leftStim: 0,
     rightStim: 1,
     points: 0,
+    records: [],
+    timers: []
+  };
+
+  const itState = {
+    phase: 'start', // 'start' | 'fixation' | 'flash' | 'mask' | 'respond' | 'results'
+    trialIndex: 0,
+    totalTrials: 28,
+    soaMs: 120,
+    streakCorrect: 0,
+    lastDir: null,
+    reversals: [],
+    longerSide: 'left',
     records: [],
     timers: []
   };
@@ -1455,6 +1471,7 @@
   const tmtIntroKicker = document.getElementById('tmt-intro-kicker');
   const tmtIntroTitle = document.getElementById('tmt-intro-title');
   const tmtIntroRule = document.getElementById('tmt-intro-rule');
+  const tmtModeGroup = document.getElementById('tmt-mode-group');
   const tmtPracticeSvg = document.getElementById('tmt-practice-svg');
   const tmtPracticeNodes = document.getElementById('tmt-practice-nodes');
   const tmtStartPartBtn = document.getElementById('tmt-start-part-btn');
@@ -1646,6 +1663,29 @@
   const prlRunAgainBtn = document.getElementById('prl-run-again-btn');
   const prlInfoSection = document.getElementById('prl-info-section');
   const prlStatsChart = document.getElementById('prl-stats-chart');
+
+  // Inspection Time (IT) Elements
+  const itScreenStart = document.getElementById('it-screen-start');
+  const itStartBtn = document.getElementById('it-start-btn');
+  const itScreenPlay = document.getElementById('it-screen-play');
+  const itTrialPill = document.getElementById('it-trial-pill');
+  const itSoaPill = document.getElementById('it-soa-pill');
+  const itFixation = document.getElementById('it-fixation');
+  const itStimulusSvg = document.getElementById('it-stimulus-svg');
+  const itMaskSvg = document.getElementById('it-mask-svg');
+  const itPromptKicker = document.getElementById('it-prompt-kicker');
+  const itChoiceRow = document.getElementById('it-choice-row');
+  const itLeftBtn = document.getElementById('it-left-btn');
+  const itRightBtn = document.getElementById('it-right-btn');
+  const itScreenResults = document.getElementById('it-screen-results');
+  const itResThreshold = document.getElementById('it-res-threshold');
+  const itResPercentile = document.getElementById('it-res-percentile');
+  const itResAccuracy = document.getElementById('it-res-accuracy');
+  const itResMinSoa = document.getElementById('it-res-min-soa');
+  const itResReversals = document.getElementById('it-res-reversals');
+  const itRunAgainBtn = document.getElementById('it-run-again-btn');
+  const itInfoSection = document.getElementById('it-info-section');
+  const itStatsChart = document.getElementById('it-stats-chart');
 
   // All Scores Table Elements
   const scoresScreen = document.getElementById('scores-screen');
@@ -2409,6 +2449,22 @@
     return id;
   }
 
+  function clearItTimers() {
+    while (itState.timers.length > 0) {
+      clearTimeout(itState.timers.pop());
+    }
+  }
+
+  function scheduleItTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = itState.timers.indexOf(id);
+      if (idx !== -1) itState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    itState.timers.push(id);
+    return id;
+  }
+
   /* =========================================================
      MODE SWITCHING (SEARCHABLE DROPDOWN + LAST 3 PLAYED)
      ========================================================= */
@@ -2575,6 +2631,9 @@
     prlScreenStart.classList.add('hidden');
     prlScreenPlay.classList.add('hidden');
     prlScreenResults.classList.add('hidden');
+    itScreenStart.classList.add('hidden');
+    itScreenPlay.classList.add('hidden');
+    itScreenResults.classList.add('hidden');
     scoresScreen.classList.add('hidden');
     stageEl.classList.remove('rt-wait', 'rt-go', 'rt-interactive');
   }
@@ -2611,6 +2670,7 @@
     clearOlTimers();
     clearBmtTimers();
     clearPrlTimers();
+    clearItTimers();
     activeTask = mode;
     recordRecentTask(mode);
     renderTaskDropdownLists('');
@@ -2648,6 +2708,7 @@
     olInfoSection.classList.toggle('hidden', mode !== 'objectlocation');
     bmtInfoSection.classList.toggle('hidden', mode !== 'bimanual');
     prlInfoSection.classList.toggle('hidden', mode !== 'prl');
+    itInfoSection.classList.toggle('hidden', mode !== 'inspectiontime');
 
     if (mode !== 'chimp') {
       hudRetryBtn.classList.add('hidden');
@@ -2701,6 +2762,8 @@
       resetBmtToStart();
     } else if (mode === 'prl') {
       resetPrlToStart();
+    } else if (mode === 'inspectiontime') {
+      resetItToStart();
     } else {
       resetIatToStart();
     }
@@ -3181,6 +3244,16 @@
         { regionId: 'vlpfc', weight: 0.40, hemisphere: 'right', source: 'Cools et al. (2002)', rationale: 'Right IFG inhibits perseverative selection of the previously rewarded stimulus (w = 0.40).' }
       ]
     },
+    inspectiontime: {
+      comparisonGroup: 'Adult Inspection Time (IT) perceptual speed norms (Deary et al., 2004, M = 58 ms, SD = 22 ms)',
+      metricLabel: 'Backward-masked 2-alternative visual inspection threshold (ms)',
+      skills: ['perceptual_speed', 'visual_encoding'],
+      regions: [
+        { regionId: 'occipital', weight: 0.95, hemisphere: 'bilateral', source: 'Deary & Stough (1996); Waiter et al. (2008)', rationale: 'Early visual cortex (V1–V4) rapidly encodes leg-length disparity before backward masking halts iconic memory (w = 0.95).' },
+        { regionId: 'spl', weight: 0.55, hemisphere: 'bilateral', source: 'Deary et al. (2004) NeuroImage', rationale: 'Superior parietal lobule performs rapid relative-length spatial comparison across brief exposures (w = 0.55).' },
+        { regionId: 'fef_premotor', weight: 0.35, hemisphere: 'bilateral', source: 'Waiter et al. (2008)', rationale: 'Frontal eye fields maintain central attentional readiness during brief micro-flashes (w = 0.35).' }
+      ]
+    },
     ospan: {
       comparisonGroup: 'Adult Automated O-Span norms (Redick et al., 2012, N = 6,217)',
       metricLabel: 'Letter recall with adequate arithmetic accuracy',
@@ -3335,7 +3408,7 @@
     mode: 'region', // 'region' | 'game'
     view: 'outside', // 'outside' | 'inside'
     hemisphere: 'left', // 'left' | 'right'
-    selectedGameId: 'chimp',
+    selectedGameId: 'bimanual',
     selectedRegionId: 'dlpfc'
   };
 
@@ -3719,7 +3792,7 @@
             const st = computeRegionStats(reg.id, brainMapState.hemisphere);
             const activeCls = brainMapState.mode === 'region' && brainMapState.selectedRegionId === reg.id ? ' active' : '';
             const viewTag = reg.view === 'inside' ? 'Inside' : 'Outside';
-            const avgBadge = st.avgPercentile !== null ? `${st.avgPercentile.toFixed(1)}%` : 'Gray';
+            const avgBadge = st.avgPercentile !== null ? `${st.avgPercentile.toFixed(1)}%` : 'N/A';
             return `
               <button type="button" class="bm-region-list-btn${activeCls}" data-dir-region="${reg.id}">
                 <span>${reg.shortLabel} <span style="opacity:0.55;font-size:0.74rem;">(${viewTag})</span></span>
@@ -3988,7 +4061,7 @@
           <div style="display:flex;gap:16px;flex-wrap:wrap;background:rgba(0,0,0,0.24);padding:8px 10px;border-radius:8px;font-size:0.82rem;">
             <div>
               <span style="color:rgba(255,255,255,0.6);">Weighted percentile:</span>
-              <strong style="color:var(--accent-highlight);margin-left:4px;">${stats.avgPercentile !== null ? `${stats.avgPercentile.toFixed(1)}%` : 'Gray (No scores)'}</strong>
+              <strong style="color:var(--accent-highlight);margin-left:4px;">${stats.avgPercentile !== null ? `${stats.avgPercentile.toFixed(1)}%` : 'N/A'}</strong>
             </div>
             <div>
               <span style="color:rgba(255,255,255,0.6);">Contributing games:</span>
@@ -4593,6 +4666,11 @@
   function renderPrlStatsChart(highlightScore = null) {
     const bin = highlightScore === null ? null : Math.max(0, Math.min(14, Math.floor((highlightScore - 25) / 5)));
     renderDistributionChart(prlStatsChart, prlOptCounts, 1260, bin, 'prlAreaGrad', 'Probabilistic Reversal Learning Reversal Score Distribution Chart', 14, 1.1, 5, 25);
+  }
+
+  function renderItStatsChart(highlightMs = null) {
+    const bin = highlightMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMs - 15) / 8)));
+    renderDistributionChart(itStatsChart, inspectionTimeCounts, 1340, bin, 'itAreaGrad', 'Inspection Time Threshold Distribution Chart', 15, 1.1, 8, 15, (v) => `${v}ms`);
   }
 
   function startNewChimpRun() {
@@ -8432,17 +8510,49 @@
     const rawA = swap ? bestPair[1].pts : bestPair[0].pts;
     const rawB = swap ? bestPair[0].pts : bestPair[1].pts;
 
+    const colorPts = generateSingleTrailPoints(37, rng, 82);
+    const layoutColorB = colorPts.map((pt, idx) => {
+      if (idx < 25) {
+        const isOdd = idx % 2 === 0;
+        return {
+          ...pt,
+          label: String(idx + 1),
+          index: idx,
+          isDecoy: false,
+          colorClass: isOdd ? 'color-pink' : 'color-yellow'
+        };
+      }
+      const decoyNum = idx - 25 + 2; // decoys for 2..13
+      const targetIsOdd = (decoyNum - 1) % 2 === 0;
+      return {
+        ...pt,
+        label: String(decoyNum),
+        index: idx,
+        isDecoy: true,
+        colorClass: targetIsOdd ? 'color-yellow' : 'color-pink'
+      };
+    });
+
     return {
-      layoutA: rawA.map((pt, idx) => ({ ...pt, label: TMT_PART_A_LABELS[idx], index: idx })),
-      layoutB: rawB.map((pt, idx) => ({ ...pt, label: TMT_PART_B_LABELS[idx], index: idx }))
+      layoutA: rawA.map((pt, idx) => ({ ...pt, label: TMT_PART_A_LABELS[idx], index: idx, isDecoy: false })),
+      layoutB: rawB.map((pt, idx) => ({ ...pt, label: TMT_PART_B_LABELS[idx], index: idx, isDecoy: false })),
+      layoutColorB
     };
+  }
+
+  function syncTmtModeUI(mode) {
+    if (!tmtModeGroup) return;
+    tmtModeGroup.querySelectorAll('.choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tmtMode === mode);
+    });
   }
 
   function renderTrailBoard(svgEl, nodesLayerEl, nodes, completedCount, showBeginEndHints) {
     svgEl.innerHTML = '';
-    for (let i = 1; i < completedCount; i++) {
-      const prev = nodes[i - 1];
-      const curr = nodes[i];
+    const targetNodes = nodes.filter((n) => !n.isDecoy);
+    for (let i = 1; i < completedCount && i < targetNodes.length; i++) {
+      const prev = targetNodes[i - 1];
+      const curr = targetNodes[i];
       const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
       line.setAttribute('x1', prev.x.toFixed(1));
       line.setAttribute('y1', prev.y.toFixed(1));
@@ -8459,7 +8569,9 @@
     nodes.forEach((node, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = `tmt-node${idx < completedCount ? ' done' : ''}`;
+      const isDone = !node.isDecoy && idx < completedCount;
+      const colorCls = node.colorClass ? ` ${node.colorClass}` : '';
+      btn.className = `tmt-node${colorCls}${isDone ? ' done' : ''}`;
       btn.style.left = `${(node.x / 1000) * 100}%`;
       btn.style.top = `${(node.y / 560) * 100}%`;
       btn.textContent = node.label;
@@ -8470,7 +8582,7 @@
         tag.className = 'tmt-node-tag';
         tag.textContent = 'Begin';
         btn.appendChild(tag);
-      } else if (showBeginEndHints && idx === nodes.length - 1) {
+      } else if (showBeginEndHints && !node.isDecoy && idx === targetNodes.length - 1) {
         const tag = document.createElement('span');
         tag.className = 'tmt-node-tag';
         tag.textContent = 'End';
@@ -8495,16 +8607,39 @@
     tmtState.phase = isPartA ? 'practiceA' : 'practiceB';
     tmtState.nextIndex = 0;
 
+    const isColorMode = prefs.tmtMode === 'color';
     const rng = createMulberry32((tmtState.seed + (isPartA ? 17 : 73)) >>> 0);
-    const practicePts = generateSingleTrailPoints(8, rng, 130);
-    const labels = isPartA ? TMT_PRACTICE_A_LABELS : TMT_PRACTICE_B_LABELS;
-    tmtState.nodes = practicePts.map((pt, idx) => ({ ...pt, label: labels[idx], index: idx }));
+    if (!isPartA && isColorMode) {
+      const practicePts = generateSingleTrailPoints(12, rng, 105);
+      tmtState.nodes = practicePts.map((pt, idx) => {
+        if (idx < 8) {
+          const isOdd = idx % 2 === 0;
+          return { ...pt, label: String(idx + 1), index: idx, isDecoy: false, colorClass: isOdd ? 'color-pink' : 'color-yellow' };
+        }
+        const decoyNum = idx - 8 + 2;
+        const targetIsOdd = (decoyNum - 1) % 2 === 0;
+        return { ...pt, label: String(decoyNum), index: idx, isDecoy: true, colorClass: targetIsOdd ? 'color-yellow' : 'color-pink' };
+      });
+    } else {
+      const practicePts = generateSingleTrailPoints(8, rng, 130);
+      const labels = isPartA ? TMT_PRACTICE_A_LABELS : TMT_PRACTICE_B_LABELS;
+      tmtState.nodes = practicePts.map((pt, idx) => ({ ...pt, label: labels[idx], index: idx, isDecoy: false }));
+    }
+
+    if (tmtModeGroup) {
+      tmtModeGroup.classList.toggle('hidden', !isPartA);
+      syncTmtModeUI(prefs.tmtMode);
+    }
 
     tmtIntroKicker.textContent = isPartA ? 'PART A OF 2 · UNTIMED PRACTICE' : 'PART B OF 2 · UNTIMED PRACTICE';
-    tmtIntroTitle.textContent = isPartA ? 'Trail Making: Part A' : 'Trail Making: Part B';
+    tmtIntroTitle.textContent = isPartA
+      ? (isColorMode ? 'Color Trails: Part 1' : 'Trail Making: Part A')
+      : (isColorMode ? 'Color Trails: Part 2' : 'Trail Making: Part B');
     tmtIntroRule.innerHTML = isPartA
       ? 'Tap the 25 circles in ascending numerical order: <strong>1 → 2 → 3 → … → 25</strong>. Try this untimed warm-up first, then press <strong>Start Part A</strong>.'
-      : 'Alternate between numbers and letters in order: <strong>1 → A → 2 → B → … → 12 → L → 13</strong>. Try this untimed warm-up first, then press <strong>Start Part B</strong>.';
+      : (isColorMode
+        ? 'Alternate <strong>Pink</strong> and <strong>Yellow</strong> in numerical order: <strong>1 (Pink) → 2 (Yellow) → 3 (Pink) → … → 25 (Pink)</strong>. Ignore wrong-color decoys!'
+        : 'Alternate between numbers and letters in order: <strong>1 → A → 2 → B → … → 12 → L → 13</strong>. Try this untimed warm-up first, then press <strong>Start Part B</strong>.');
     tmtStartPartBtn.textContent = isPartA ? 'Start Part A' : 'Start Part B';
 
     hideAllScreens();
@@ -8515,16 +8650,22 @@
   function startTrailActivePart(part) {
     clearTrailMakingTimers();
     const isPartA = part === 'A';
+    const isColorMode = prefs.tmtMode === 'color';
     tmtState.phase = isPartA ? 'playA' : 'playB';
     tmtState.nextIndex = 0;
-    tmtState.nodes = (isPartA ? tmtState.layoutA : tmtState.layoutB).map((n) => ({ ...n }));
+    const rawLayout = isPartA
+      ? tmtState.layoutA
+      : (isColorMode ? tmtState.layoutColorB : tmtState.layoutB);
+    tmtState.nodes = rawLayout.map((n) => ({ ...n }));
     if (isPartA) {
       tmtState.mistakesA = 0;
     } else {
       tmtState.mistakesB = 0;
     }
 
-    tmtPlayPartPill.textContent = isPartA ? 'Part A · 1 → 25' : 'Part B · 1 → A → 2 → B … → 13';
+    tmtPlayPartPill.textContent = isPartA
+      ? 'Part A · 1 → 25'
+      : (isColorMode ? 'Color Trails 2 · 1(P) → 2(Y) → … → 25(P)' : 'Part B · 1 → A → 2 → B … → 13');
     tmtPlayProgress.textContent = '0 / 25';
     tmtPlayTimer.textContent = '0.0s';
     tmtPlayMistakes.textContent = '0';
@@ -8549,10 +8690,13 @@
     const isPlay = tmtState.phase === 'playA' || tmtState.phase === 'playB';
     if (!isPractice && !isPlay) return;
 
-    // Already completed nodes do nothing
-    if (nodeIndex < tmtState.nextIndex) return;
+    const tappedNode = tmtState.nodes[nodeIndex];
+    if (!tappedNode) return;
 
-    if (nodeIndex === tmtState.nextIndex) {
+    // Already completed target nodes do nothing
+    if (!tappedNode.isDecoy && nodeIndex < tmtState.nextIndex) return;
+
+    if (!tappedNode.isDecoy && nodeIndex === tmtState.nextIndex) {
       playChimpTone('pick', Math.min(24, tmtState.nextIndex + 1));
       tmtState.nextIndex += 1;
 
@@ -8653,6 +8797,7 @@
     const matched = generateMatchedTrailLayouts(tmtState.seed);
     tmtState.layoutA = matched.layoutA;
     tmtState.layoutB = matched.layoutB;
+    tmtState.layoutColorB = matched.layoutColorB;
     tmtState.mistakesA = 0;
     tmtState.mistakesB = 0;
     tmtState.timeASec = 0;
@@ -10553,6 +10698,162 @@
   }
 
   /* =========================================================
+     INSPECTION TIME (IT) IMPLEMENTATION
+     ========================================================= */
+  function renderItPiStimulus(longerSide) {
+    if (!itStimulusSvg) return;
+    const leftY2 = longerSide === 'left' ? 150 : 90;
+    const rightY2 = longerSide === 'right' ? 150 : 90;
+    itStimulusSvg.innerHTML = `
+      <line x1="42" y1="24" x2="138" y2="24" stroke="#ffd154" stroke-width="8" stroke-linecap="round"/>
+      <line x1="50" y1="24" x2="50" y2="${leftY2}" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+      <line x1="130" y1="24" x2="130" y2="${rightY2}" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+    `;
+  }
+
+  function runNextItTrial() {
+    clearItTimers();
+    if (itState.trialIndex >= itState.totalTrials) {
+      finishItRun();
+      return;
+    }
+
+    itState.phase = 'fixation';
+    itState.longerSide = Math.random() < 0.5 ? 'left' : 'right';
+    renderItPiStimulus(itState.longerSide);
+
+    itTrialPill.textContent = `Trial ${itState.trialIndex + 1} / ${itState.totalTrials}`;
+    itSoaPill.textContent = `${itState.soaMs} ms`;
+    itFixation.classList.remove('hidden');
+    itStimulusSvg.classList.add('hidden');
+    itMaskSvg.classList.add('hidden');
+    itPromptKicker.style.visibility = 'hidden';
+    itChoiceRow.style.visibility = 'hidden';
+
+    hideAllScreens();
+    itScreenPlay.classList.remove('hidden');
+
+    scheduleItTimer(() => {
+      if (activeTask !== 'inspectiontime' || itState.phase !== 'fixation') return;
+      itState.phase = 'flash';
+      itFixation.classList.add('hidden');
+      itStimulusSvg.classList.remove('hidden');
+
+      scheduleItTimer(() => {
+        if (activeTask !== 'inspectiontime' || itState.phase !== 'flash') return;
+        itState.phase = 'mask';
+        itStimulusSvg.classList.add('hidden');
+        itMaskSvg.classList.remove('hidden');
+
+        scheduleItTimer(() => {
+          if (activeTask !== 'inspectiontime' || itState.phase !== 'mask') return;
+          itState.phase = 'respond';
+          itMaskSvg.classList.add('hidden');
+          itPromptKicker.style.visibility = 'visible';
+          itChoiceRow.style.visibility = 'visible';
+        }, 350);
+      }, itState.soaMs);
+    }, 500);
+  }
+
+  function handleItChoice(side) {
+    if (activeTask !== 'inspectiontime' || itState.phase !== 'respond') return;
+    itState.phase = 'transition';
+    itPromptKicker.style.visibility = 'hidden';
+    itChoiceRow.style.visibility = 'hidden';
+
+    const correct = side === itState.longerSide;
+    const usedSoa = itState.soaMs;
+    playChimpTone(correct ? 'pick' : 'error', correct ? 7 : 3);
+
+    itState.records.push({
+      soaMs: usedSoa,
+      correct
+    });
+
+    const step = itState.reversals.length < 2 ? 20 : itState.reversals.length < 5 ? 10 : 5;
+    if (correct) {
+      itState.streakCorrect += 1;
+      if (itState.streakCorrect >= 2) {
+        itState.streakCorrect = 0;
+        if (itState.lastDir === 'up') {
+          itState.reversals.push(usedSoa);
+        }
+        itState.lastDir = 'down';
+        itState.soaMs = Math.max(12, usedSoa - step);
+      }
+    } else {
+      itState.streakCorrect = 0;
+      if (itState.lastDir === 'down') {
+        itState.reversals.push(usedSoa);
+      }
+      itState.lastDir = 'up';
+      itState.soaMs = Math.min(240, usedSoa + step);
+    }
+
+    itState.trialIndex += 1;
+    scheduleItTimer(() => {
+      if (activeTask !== 'inspectiontime') return;
+      runNextItTrial();
+    }, 180);
+  }
+
+  function finishItRun() {
+    clearItTimers();
+    itState.phase = 'results';
+
+    const total = Math.max(1, itState.records.length);
+    const correctRecs = itState.records.filter((r) => r.correct);
+    const accPct = (correctRecs.length / total) * 100;
+    const minSoa = correctRecs.length > 0 ? Math.min(...correctRecs.map((r) => r.soaMs)) : itState.soaMs;
+
+    let thresholdMs;
+    if (itState.reversals.length >= 2) {
+      const tail = itState.reversals.slice(-6);
+      thresholdMs = Math.round(tail.reduce((a, b) => a + b, 0) / tail.length);
+    } else {
+      const tail = itState.records.slice(-8);
+      thresholdMs = Math.round(tail.reduce((a, r) => a + r.soaMs, 0) / Math.max(1, tail.length));
+    }
+
+    const pct = computeLowerIsBetterPercentile(inspectionTimeCounts, thresholdMs, 15, 8);
+
+    itResThreshold.textContent = `${thresholdMs} ms`;
+    itResPercentile.textContent = `${pct.toFixed(1)}%`;
+    itResAccuracy.textContent = `${accPct.toFixed(1)}%`;
+    itResMinSoa.textContent = `${minSoa} ms`;
+    itResReversals.textContent = String(itState.reversals.length);
+
+    recordTaskScore('inspectiontime', `${thresholdMs} ms IT`, pct, thresholdMs, true);
+    renderItStatsChart(thresholdMs);
+
+    hideAllScreens();
+    itScreenResults.classList.remove('hidden');
+    itRunAgainBtn.focus();
+  }
+
+  function startNewItRun() {
+    clearItTimers();
+    itState.trialIndex = 0;
+    itState.soaMs = 120;
+    itState.streakCorrect = 0;
+    itState.lastDir = null;
+    itState.reversals = [];
+    itState.records = [];
+    runNextItTrial();
+  }
+
+  function resetItToStart() {
+    clearItTimers();
+    itState.phase = 'start';
+    itState.trialIndex = 0;
+    itState.soaMs = 120;
+    itState.records = [];
+    hideAllScreens();
+    itScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
      KEYBOARD NAVIGATION (CHIMP TEST)
      ========================================================= */
   function moveKeyboardFocus(dRow, dCol) {
@@ -11091,6 +11392,23 @@
       return;
     }
 
+    if (activeTask === 'inspectiontime') {
+      if (e.repeat) return;
+      if (itState.phase === 'respond') {
+        if (e.key === 'ArrowLeft' || e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          handleItChoice('left');
+        } else if (e.key === 'ArrowRight' || e.key === 'j' || e.key === 'J') {
+          e.preventDefault();
+          handleItChoice('right');
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (itState.phase === 'start' || itState.phase === 'results')) {
+        e.preventDefault();
+        startNewItRun();
+      }
+      return;
+    }
+
     if (chimpState.phase === 'intermission') {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -11477,6 +11795,7 @@
     else if (activeTask === 'objectlocation') resetOlToStart();
     else if (activeTask === 'bimanual') resetBmtToStart();
     else if (activeTask === 'prl') resetPrlToStart();
+    else if (activeTask === 'inspectiontime') resetItToStart();
     else resetIatToStart();
   }
 
@@ -11873,6 +12192,15 @@
       startTrailActivePart('B');
     }
   });
+  if (tmtModeGroup) {
+    tmtModeGroup.querySelectorAll('.choice-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        prefs.tmtMode = btn.dataset.tmtMode || 'classic';
+        savePrefs(prefs);
+        syncTmtModeUI(prefs.tmtMode);
+      });
+    });
+  }
   tmtPlayAgainBtn.addEventListener('click', resetTrailMakingToStart);
 
   // Operation Span Listeners
@@ -11952,6 +12280,11 @@
   prlRunAgainBtn.addEventListener('click', startNewPrlRun);
   prlLeftBtn.addEventListener('click', () => handlePrlChoice('left'));
   prlRightBtn.addEventListener('click', () => handlePrlChoice('right'));
+
+  itStartBtn.addEventListener('click', startNewItRun);
+  itRunAgainBtn.addEventListener('click', startNewItRun);
+  itLeftBtn.addEventListener('click', () => handleItChoice('left'));
+  itRightBtn.addEventListener('click', () => handleItChoice('right'));
   if (bmtCanvas) {
     let leftTouchId = null;
     let rightTouchId = null;
@@ -12247,6 +12580,7 @@
   renderOlStatsChart();
   renderBmtStatsChart();
   renderPrlStatsChart();
+  renderItStatsChart();
   updateChimpBoardDimensions();
   updateVisualBoardDimensions();
   updateSequenceBoardDimensions();

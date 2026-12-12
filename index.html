@@ -31,8 +31,8 @@
             <span class="task-dropdown-trigger-left">
               <span class="task-trigger-num" id="task-current-num">#01</span>
               <span class="task-trigger-body">
-                <span id="task-current-label">Chimp Test</span>
-                <span id="task-current-tag">Ordered Spatial Memory</span>
+                <span id="task-current-label">Bimanual Dual-Cursor Tracking</span>
+                <span id="task-current-tag">Interhemispheric Motor Inhibition</span>
               </span>
             </span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -101,7 +101,7 @@
     <!-- =========================================================
          BIMANUAL DUAL-CURSOR TRACKING SCREENS (CORPUS CALLOSUM)
          ========================================================= -->
-    <section class="center-screen hidden" id="bmt-screen-start" style="max-width: 680px;" aria-label="Bimanual Dual-Cursor Tracking Start Screen">
+    <section class="center-screen" id="bmt-screen-start" style="max-width: 680px;" aria-label="Bimanual Dual-Cursor Tracking Start Screen">
       <div class="hero-icon-number" style="font-size: 1.55rem; gap: 14px;" aria-hidden="true">
         <span style="color:var(--btn-gold);">W A S D</span>
         <span style="opacity:0.45;">|</span>
@@ -171,7 +171,7 @@
     <!-- =========================================================
          CHIMP TEST SCREENS
          ========================================================= -->
-    <section class="center-screen" id="screen-start" aria-label="Chimp Test Start Screen">
+    <section class="center-screen hidden" id="screen-start" aria-label="Chimp Test Start Screen">
       <div class="hero-icon-chimp" aria-hidden="true">
         <span>1</span><span>2</span><span>3</span><span>4</span>
       </div>
@@ -1449,6 +1449,90 @@
     </section>
 
     <!-- =========================================================
+         INSPECTION TIME (IT) SCREENS
+         ========================================================= -->
+    <section class="center-screen hidden" id="it-screen-start" style="max-width: 660px;" aria-label="Inspection Time Start Screen">
+      <div class="hero-icon-number" style="font-size: 2rem; gap: 10px;" aria-hidden="true">
+        <svg width="56" height="48" viewBox="0 0 60 52" fill="none">
+          <line x1="14" y1="8" x2="46" y2="8" stroke="#ffd154" stroke-width="5" stroke-linecap="round"/>
+          <line x1="16" y1="8" x2="16" y2="44" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+          <line x1="44" y1="8" x2="44" y2="27" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <h1 class="hero-title">Inspection Time</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        A Pi-shaped figure flashes briefly before being covered by a mask. Decide which vertical leg was <strong>LONGER</strong> (<strong>← / F</strong> for Left, <strong>→ / J</strong> for Right). <strong>Response speed is untimed</strong>—only your perceptual threshold matters (28 trials).
+      </p>
+      <button type="button" class="btn-cta" id="it-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="it-screen-play" style="max-width: 640px;" aria-label="Inspection Time Trial">
+      <div class="tmt-topbar" style="max-width: 440px; margin-bottom: 8px;">
+        <span class="tmt-pill" id="it-trial-pill">Trial 1 / 28</span>
+        <span class="tmt-pill">Flash: <strong id="it-soa-pill" style="color:var(--accent-highlight);">120 ms</strong></span>
+      </div>
+
+      <div class="it-stage-box" id="it-stage-box" aria-live="off">
+        <div class="fk-fixation" id="it-fixation">+</div>
+        <svg class="it-stimulus-svg hidden" id="it-stimulus-svg" viewBox="0 0 180 180" width="180" height="180"></svg>
+        <svg class="it-mask-svg hidden" id="it-mask-svg" viewBox="0 0 180 180" width="180" height="180">
+          <line x1="42" y1="24" x2="138" y2="24" stroke="#ffd154" stroke-width="8" stroke-linecap="round"/>
+          <line x1="50" y1="24" x2="50" y2="150" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+          <line x1="130" y1="24" x2="130" y2="150" stroke="#ffffff" stroke-width="8" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <div class="stat-kicker" id="it-prompt-kicker" style="min-height: 24px; margin: 10px 0 8px; visibility: hidden;">WHICH LEG WAS LONGER?</div>
+      <div class="fk-touch-row" id="it-choice-row" style="max-width: 360px; visibility: hidden;">
+        <button type="button" class="fk-touch-btn" id="it-left-btn" style="min-height: 58px; font-size: 1.05rem; padding: 10px 14px;" aria-label="Left leg was longer">
+          <span>← Left</span>
+          <span class="fk-touch-sub">Key ← / F</span>
+        </button>
+        <button type="button" class="fk-touch-btn" id="it-right-btn" style="min-height: 58px; font-size: 1.05rem; padding: 10px 14px;" aria-label="Right leg was longer">
+          <span>Right →</span>
+          <span class="fk-touch-sub">Key → / J</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="center-screen hidden" id="it-screen-results" style="max-width: 660px;" aria-label="Inspection Time Results">
+      <div class="stat-kicker">Inspection Time · Perceptual Processing Speed</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">Threshold (IT)</div>
+          <div class="meta-val" id="it-res-threshold">54 ms</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="it-res-percentile">57.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Accuracy</div>
+          <div class="meta-val" id="it-res-accuracy">78.6%</div>
+        </div>
+      </div>
+
+      <div class="fk-results-grid" style="max-width: 540px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Staircase Convergence</div>
+          <div class="fk-stat-line"><span>Fastest Correct Flash</span><strong id="it-res-min-soa">32 ms</strong></div>
+          <div class="fk-stat-line"><span>Reversals Tracked</span><strong id="it-res-reversals">8</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Adult Benchmark</div>
+          <div class="fk-stat-line"><span>Adult Norm Mean</span><strong>M = 58 ms (SD 22)</strong></div>
+          <div class="fk-stat-line"><span>Motor Speed Confound</span><strong>0% (Untimed)</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="it-run-again-btn">Run Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
          TOWER OF LONDON SCREENS
          ========================================================= -->
     <section class="center-screen hidden" id="tol-screen-start" style="max-width: 640px;" aria-label="Tower of London Start Screen">
@@ -1551,6 +1635,11 @@
       <p class="hero-sub" style="font-size: 0.98rem; margin-bottom: 12px; max-width: 640px;" id="tmt-intro-rule">
         Tap the circles in ascending numerical order: <strong>1 → 2 → 3 → … → 25</strong>. Try this untimed 8-circle warm-up first, then press <strong>Start Part A</strong>.
       </p>
+
+      <div class="pill-group" id="tmt-mode-group" style="width: 100%; max-width: 420px; margin-bottom: 12px;">
+        <button type="button" class="choice-pill active" data-tmt-mode="classic">Classic (1 → A → 2 → B)</button>
+        <button type="button" class="choice-pill" data-tmt-mode="color">Color Trails (Pink / Yellow)</button>
+      </div>
 
       <div class="tmt-board-frame" id="tmt-practice-frame" style="max-height: 315px; margin-bottom: 14px;">
         <svg class="tmt-lines-svg" id="tmt-practice-svg" viewBox="0 0 1000 560" preserveAspectRatio="none"></svg>
@@ -2106,7 +2195,7 @@
             <div class="bm-legend-box">
               <div class="bm-legend-title">
                 <span>Percentile</span>
-                <span style="color:rgba(255,255,255,0.62);font-weight:600;">Gray = No data</span>
+                <span style="color:rgba(255,255,255,0.62);font-weight:600;">N/A = No data</span>
               </div>
               <div class="bm-gradient-bar" aria-hidden="true"></div>
               <div class="bm-gradient-ticks" style="margin-bottom:0;">
@@ -2133,7 +2222,7 @@
   </main>
 
   <!-- Static Bottom Statistics & About Section (Chimp Test) -->
-  <section class="info-section" id="chimp-info-section" aria-label="Chimp Test Statistics and Rules">
+  <section class="info-section hidden" id="chimp-info-section" aria-label="Chimp Test Statistics and Rules">
     <div class="info-grid">
       <div class="info-card">
         <h2 class="info-card-title">Statistics</h2>
@@ -2498,7 +2587,7 @@
   </section>
 
   <!-- Static Bottom Statistics & About Section (Bimanual Dual-Cursor Tracking) -->
-  <section class="info-section hidden" id="bmt-info-section" aria-label="Bimanual Dual-Cursor Tracking Statistics and Rules">
+  <section class="info-section" id="bmt-info-section" aria-label="Bimanual Dual-Cursor Tracking Statistics and Rules">
     <div class="info-grid">
       <div class="info-card">
         <h2 class="info-card-title">Statistics (Dual-Lock Time %)</h2>
@@ -2525,6 +2614,22 @@
         <p>Based on classic <strong>Probabilistic Reversal Learning (PRL)</strong> paradigms (Cools et al., 2002; Fellows &amp; Farah, 2003), this task measures value-based cognitive flexibility under noisy 80/20 reward contingencies.</p>
         <p>Updating expected stimulus value after unannounced contingency reversals critically recruits the <strong>ventromedial prefrontal / orbitofrontal cortex (vmPFC / OFC)</strong> alongside <strong>striatal</strong> prediction-error signaling and <strong>ACC</strong> feedback monitoring.</p>
         <p>Your <strong>Reversal Score (0–100)</strong> weights reversals cleared (45%), low perseverative errors (35%), and optimal choice above chance (20%), separating true perseveration from noisy lose-shift behavior (<strong>M = 68 / 100</strong>, <strong>SD = 15</strong>).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (Inspection Time) -->
+  <section class="info-section hidden" id="it-info-section" aria-label="Inspection Time Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (Inspection Time Threshold ms)</h2>
+        <div class="stats-chart-wrap" id="it-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>Developed by Vickers et al. (1972) and widely researched by Deary &amp; Stough (1996), <strong>Inspection Time (IT)</strong> measures pure visual perceptual intake speed—completely free of motor reaction-time confounds.</p>
+        <p>A Pi-shaped stimulus is flashed for a brief adaptive duration (12–240 ms) and immediately overwritten by a backward pattern mask, interrupting iconic memory in <strong>early visual cortex (V1–V4)</strong> and <strong>superior parietal cortex (SPL)</strong>.</p>
+        <p>Adult inspection time thresholds average around <strong>M = 58 ms</strong> (<strong>SD = 22 ms</strong>), with lower thresholds indicating faster perceptual encoding.</p>
       </div>
     </div>
   </section>
