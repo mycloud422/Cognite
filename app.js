@@ -661,7 +661,7 @@
   /* =========================================================
      SHARED STATE & ACTIVE TASK CONTROLLER
      ========================================================= */
-  let activeTask = 'bimanual';
+  let activeTask = 'attentionalblink';
   let recentTasks = loadRecentTasks();
   let soundEnabled = loadSoundPref();
 
@@ -976,6 +976,8 @@
     lastDir: null,
     reversals: [],
     longerSide: 'left',
+    frameMs: 16.67,
+    rafId: null,
     records: [],
     timers: []
   };
@@ -2467,6 +2469,10 @@
     while (itState.timers.length > 0) {
       clearTimeout(itState.timers.pop());
     }
+    if (itState.rafId !== null) {
+      cancelAnimationFrame(itState.rafId);
+      itState.rafId = null;
+    }
   }
 
   function scheduleItTimer(fn, delayMs) {
@@ -3473,7 +3479,7 @@
     mode: 'region', // 'region' | 'game'
     view: 'outside', // 'outside' | 'inside'
     hemisphere: 'left', // 'left' | 'right'
-    selectedGameId: 'bimanual',
+    selectedGameId: 'attentionalblink',
     selectedRegionId: 'dlpfc'
   };
 
@@ -10419,6 +10425,35 @@
     `;
   }
 
+  function detectItDisplayHz() {
+    const hzPill = document.getElementById('it-hz-pill');
+    if (hzPill) hzPill.textContent = 'Display: Measuring Hz...';
+    const deltas = [];
+    let lastTs = 0;
+    const sample = (now) => {
+      if (lastTs > 0) {
+        const dt = now - lastTs;
+        if (dt > 2 && dt < 50) deltas.push(dt);
+      }
+      lastTs = now;
+      if (deltas.length < 18) {
+        requestAnimationFrame(sample);
+        return;
+      }
+      deltas.sort((a, b) => a - b);
+      const med = deltas[Math.floor(deltas.length / 2)] || 16.67;
+      itState.frameMs = med;
+      const rawHz = 1000 / med;
+      const common = [60, 75, 90, 120, 144, 165, 240];
+      const snapped = common.reduce((best, c) => (Math.abs(c - rawHz) < Math.abs(best - rawHz) ? c : best), common[0]);
+      const displayHz = Math.abs(snapped - rawHz) <= 6 ? snapped : Math.round(rawHz);
+      if (hzPill) {
+        hzPill.innerHTML = `Display: <strong style="color:${displayHz >= 100 ? '#34d399' : 'var(--accent-highlight)'};">${displayHz} Hz</strong> (~${med.toFixed(1)} ms/frame)`;
+      }
+    };
+    requestAnimationFrame(sample);
+  }
+
   function runNextItTrial() {
     clearItTimers();
     if (itState.trialIndex >= itState.totalTrials) {
@@ -10443,24 +10478,35 @@
 
     scheduleItTimer(() => {
       if (activeTask !== 'inspectiontime' || itState.phase !== 'fixation') return;
-      itState.phase = 'flash';
-      itFixation.classList.add('hidden');
-      itStimulusSvg.classList.remove('hidden');
+      itState.rafId = requestAnimationFrame((flashStartTs) => {
+        if (activeTask !== 'inspectiontime' || itState.phase !== 'fixation') return;
+        itState.phase = 'flash';
+        itFixation.classList.add('hidden');
+        itStimulusSvg.classList.remove('hidden');
 
-      scheduleItTimer(() => {
-        if (activeTask !== 'inspectiontime' || itState.phase !== 'flash') return;
-        itState.phase = 'mask';
-        itStimulusSvg.classList.add('hidden');
-        itMaskSvg.classList.remove('hidden');
+        const waitMaskFrame = (now) => {
+          if (activeTask !== 'inspectiontime' || itState.phase !== 'flash') return;
+          const elapsed = now - flashStartTs;
+          if (elapsed + itState.frameMs * 0.4 < itState.soaMs) {
+            itState.rafId = requestAnimationFrame(waitMaskFrame);
+            return;
+          }
+          itState.rafId = null;
+          itState.phase = 'mask';
+          itStimulusSvg.classList.add('hidden');
+          itMaskSvg.classList.remove('hidden');
+          itSoaPill.textContent = `${Math.round(elapsed)} ms (target ${itState.soaMs})`;
 
-        scheduleItTimer(() => {
-          if (activeTask !== 'inspectiontime' || itState.phase !== 'mask') return;
-          itState.phase = 'respond';
-          itMaskSvg.classList.add('hidden');
-          itPromptKicker.style.visibility = 'visible';
-          itChoiceRow.style.visibility = 'visible';
-        }, 350);
-      }, itState.soaMs);
+          scheduleItTimer(() => {
+            if (activeTask !== 'inspectiontime' || itState.phase !== 'mask') return;
+            itState.phase = 'respond';
+            itMaskSvg.classList.add('hidden');
+            itPromptKicker.style.visibility = 'visible';
+            itChoiceRow.style.visibility = 'visible';
+          }, 350);
+        };
+        itState.rafId = requestAnimationFrame(waitMaskFrame);
+      });
     }, 500);
   }
 
@@ -10559,6 +10605,7 @@
     itState.records = [];
     hideAllScreens();
     itScreenStart.classList.remove('hidden');
+    detectItDisplayHz();
   }
 
   /* =========================================================

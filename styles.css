@@ -3014,13 +3014,13 @@ body[data-theme="emerald"] .vm-cell {
   pointer-events: none;
 }
 
-.vm-cell.lit {
+.vm-board .vm-cell.lit {
   background-color: #ffffff;
   transition: background-color 140ms ease-out, transform 160ms ease-out;
   transform: scale(1);
 }
 
-.vm-cell.wrong {
+.vm-board .vm-cell.wrong {
   background-color: rgba(10, 25, 44, 0.78);
   transition: background-color 220ms ease-out;
   cursor: default;
@@ -3030,11 +3030,11 @@ body[data-theme="emerald"] .vm-cell {
   animation: vmShake 0.22s ease-out both;
 }
 
-body[data-theme="dark"] .vm-cell.wrong {
+body[data-theme="dark"] .vm-board .vm-cell.wrong {
   background-color: #090d16;
 }
 
-.vm-cell.missed-target {
+.vm-board .vm-cell.missed-target {
   background-color: rgba(255, 255, 255, 0.34);
   box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.72);
 }

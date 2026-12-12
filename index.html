@@ -31,8 +31,8 @@
             <span class="task-dropdown-trigger-left">
               <span class="task-trigger-num" id="task-current-num">#01</span>
               <span class="task-trigger-body">
-                <span id="task-current-label">Bimanual Dual-Cursor Tracking</span>
-                <span id="task-current-tag">Interhemispheric Motor Inhibition</span>
+                <span id="task-current-label">Attentional Blink (RSVP)</span>
+                <span id="task-current-tag">WM Consolidation</span>
               </span>
             </span>
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -101,7 +101,7 @@
     <!-- =========================================================
          ATTENTIONAL BLINK (RSVP) SCREENS (WM CONSOLIDATION)
          ========================================================= -->
-    <section class="center-screen hidden" id="ab-screen-start" style="max-width: 660px;" aria-label="Attentional Blink Start Screen">
+    <section class="center-screen" id="ab-screen-start" style="max-width: 660px;" aria-label="Attentional Blink Start Screen">
       <div class="hero-icon-number" style="font-size: 1.9rem; gap: 12px;" aria-hidden="true">
         <span style="color:var(--btn-gold);">K</span>
         <span style="opacity:0.45;">·</span>
@@ -241,7 +241,7 @@
     <!-- =========================================================
          BIMANUAL DUAL-CURSOR TRACKING SCREENS (CORPUS CALLOSUM)
          ========================================================= -->
-    <section class="center-screen" id="bmt-screen-start" style="max-width: 680px;" aria-label="Bimanual Dual-Cursor Tracking Start Screen">
+    <section class="center-screen hidden" id="bmt-screen-start" style="max-width: 680px;" aria-label="Bimanual Dual-Cursor Tracking Start Screen">
       <div class="hero-icon-number" style="font-size: 1.55rem; gap: 14px;" aria-hidden="true">
         <span style="color:var(--btn-gold);">W A S D</span>
         <span style="opacity:0.45;">|</span>
@@ -1465,9 +1465,10 @@
         </svg>
       </div>
       <h1 class="hero-title">Inspection Time</h1>
-      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+      <p class="hero-sub" style="margin-bottom: 14px; max-width: 560px;">
         A Pi-shaped figure flashes briefly before being covered by a mask. Decide which vertical leg was <strong>LONGER</strong> (<strong>← / F</strong> for Left, <strong>→ / J</strong> for Right). <strong>Response speed is untimed</strong>—only your perceptual threshold matters (28 trials).
       </p>
+      <div class="tmt-pill" id="it-hz-pill" style="margin-bottom: 18px;">Display: Detecting Hz...</div>
       <button type="button" class="btn-cta" id="it-start-btn">Start Test</button>
     </section>
 
@@ -2577,7 +2578,7 @@
   </section>
 
   <!-- Static Bottom Statistics & About Section (Bimanual Dual-Cursor Tracking) -->
-  <section class="info-section" id="bmt-info-section" aria-label="Bimanual Dual-Cursor Tracking Statistics and Rules">
+  <section class="info-section hidden" id="bmt-info-section" aria-label="Bimanual Dual-Cursor Tracking Statistics and Rules">
     <div class="info-grid">
       <div class="info-card">
         <h2 class="info-card-title">Statistics (Dual-Lock Time %)</h2>
@@ -2625,7 +2626,7 @@
   </section>
 
   <!-- Static Bottom Statistics & About Section (Attentional Blink) -->
-  <section class="info-section hidden" id="ab-info-section" aria-label="Attentional Blink Statistics and Rules">
+  <section class="info-section" id="ab-info-section" aria-label="Attentional Blink Statistics and Rules">
     <div class="info-grid">
       <div class="info-card">
         <h2 class="info-card-title">Statistics (T2 | T1 Consolidation %)</h2>
