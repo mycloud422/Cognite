@@ -1,0 +1,11211 @@
+(function () {
+  'use strict';
+
+  /* =========================================================
+     PERSISTENCE KEYS & CONFIGURATION
+     ========================================================= */
+  const STORAGE_KEYS = {
+    chimpBest: 'cognitive_tasks_chimp_best_v1',
+    vmBest: 'cognitive_tasks_vm_best_v1',
+    nmBest: 'cognitive_tasks_nm_best_v1',
+    smBest: 'cognitive_tasks_sm_best_v1',
+    vbmBest: 'cognitive_tasks_vbm_best_v1',
+    rtBest: 'cognitive_tasks_rt_best_v1',
+    sessionScores: 'cognitive_tasks_session_scores_v1',
+    sound: 'cognitive_tasks_sound_v1',
+    prefs: 'cognitive_tasks_chimp_prefs_v1',
+    recentTasks: 'cognitive_tasks_recent_v1'
+  };
+
+  const TASKS_CATALOG = [
+    { id: 'chimp', name: 'Chimp Test', tag: 'Ordered Spatial Memory' },
+    { id: 'nback', name: 'Continuous N-Back', tag: 'Dynamic Working Memory' },
+    { id: 'flanker', name: 'Flanker Task', tag: 'Perceptual Interference Control' },
+    { id: 'gonogo', name: 'Go / No-Go', tag: 'Prepotent Response Control' },
+    { id: 'iat', name: 'Implicit Association Test', tag: 'Automatic Semantic Processing' },
+    { id: 'melodytap', name: 'Left-Hand Melody & Rhythm', tag: 'Auditory-Motor Timing' },
+    { id: 'mentalrotation', name: 'Mental Rotation', tag: 'Visuospatial Processing' },
+    { id: 'number', name: 'Number Memory', tag: 'Phonological Short-Term Memory' },
+    { id: 'objectlocation', name: 'Object-Location Memory', tag: 'Spatial Relational Binding' },
+    { id: 'ospan', name: 'Operation Span', tag: 'Executive Working Memory' },
+    { id: 'posner', name: 'Posner Cueing', tag: 'Covert Spatial Attention' },
+    { id: 'reaction', name: 'Reaction Time', tag: 'Visuomotor Processing Speed' },
+    { id: 'sequence', name: 'Sequence Memory', tag: 'Sequential Spatial Memory' },
+    { id: 'stopsignal', name: 'Stop-Signal Task', tag: 'Motor Inhibitory Control' },
+    { id: 'stroop', name: 'Stroop Test', tag: 'Cognitive Interference Control' },
+    { id: 'taskswitching', name: 'Task-Switching', tag: 'Cognitive Flexibility' },
+    { id: 'toweroflondon', name: 'Tower of London', tag: 'Strategic Executive Function' },
+    { id: 'trailmaking', name: 'Trail Making A & B', tag: 'Visuomotor Flexibility' },
+    { id: 'ufov', name: 'Useful Field of View (UFOV)', tag: 'Divided Visual Attention' },
+    { id: 'verbal', name: 'Verbal Memory', tag: 'Verbal Recognition Memory' },
+    { id: 'visual', name: 'Visual Memory', tag: 'Visuospatial Pattern Memory' },
+    { id: 'visualsearch', name: 'Visual Search', tag: 'Selective Visual Attention' },
+    { id: 'visualtracking', name: 'Visual Tracking (MOT)', tag: 'Multifocal Dynamic Attention' }
+  ].map((task, idx) => ({ ...task, number: idx + 1 }));
+
+  function loadSessionScores() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.sessionScores);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  let sessionScores = loadSessionScores();
+
+  function recordTaskScore(taskId, scoreLabel, percentileVal, numericValue = null, lowerIsBetter = false) {
+    const prev = sessionScores[taskId] || {};
+    const pctStr = percentileVal !== null && Number.isFinite(percentileVal) ? `${percentileVal.toFixed(1)}%` : '—';
+
+    let bestLabel = scoreLabel;
+    let bestNumeric = numericValue;
+    let bestPct = pctStr;
+
+    if (numericValue !== null && Number.isFinite(numericValue) && prev.bestNumeric !== undefined && prev.bestNumeric !== null && Number.isFinite(prev.bestNumeric)) {
+      const isBetter = lowerIsBetter ? numericValue < prev.bestNumeric : numericValue > prev.bestNumeric;
+      if (!isBetter) {
+        bestLabel = prev.best || prev.score || scoreLabel;
+        bestNumeric = prev.bestNumeric;
+        bestPct = prev.bestPercentile || prev.percentile || pctStr;
+      }
+    } else if (numericValue === null && prev.best) {
+      bestLabel = prev.best;
+      bestPct = prev.bestPercentile || prev.percentile || pctStr;
+    }
+
+    sessionScores[taskId] = {
+      best: bestLabel,
+      bestNumeric,
+      bestPercentile: bestPct,
+      latest: scoreLabel,
+      latestPercentile: pctStr,
+      completedAt: Date.now()
+    };
+    try {
+      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+    } catch (e) {}
+  }
+
+  const defaultPrefs = {
+    startLevel: 12,
+    vmStartLevel: 16,
+    nmStartLevel: 1,
+    smStartLevel: 1,
+    fkMode: 'quick',
+    fkPauseMs: 300,
+    pcMode: 'quick',
+    sstMode: 'quick',
+    nbLevel: 2,
+    nbModality: 'single',
+    maxStrikes: 3,
+    studyTimeMs: 0,
+    cols: 8,
+    rows: 5,
+    theme: 'blue',
+    customCanvasColor: '#2b70b0',
+    customAccentColor: '#ffd154'
+  };
+
+  const countsByLevel = [
+    0, 74, 24, 11, 8, 11, 159, 362, 817, 5117,         // 0–9
+    5268, 4526, 3631, 2691, 3735, 1302, 592, 288, 166, 195, // 10–19
+    71, 56, 42, 25, 11, 9, 14, 13, 4, 2,              // 20–29
+    6, 10, 1, 1, 0, 0, 0, 0, 1, 0                     // 30–39
+  ];
+
+  const chimpCounts = [
+    0, 0, 0, 0, 417, 312, 402, 963, 2899, 5410,
+    5739, 4951, 2700, 1283, 744, 414, 311, 175, 157, 94,
+    70, 65, 28, 27, 13, 21, 18, 6, 6, 5,
+    1, 1, 0, 1, 0, 0, 0, 0, 0, 0
+  ];
+
+  const numberMemoryCounts = [
+    0, 328, 79, 77, 123, 326, 858, 2431, 4396, 5461,      // 0–9
+    4265, 2798, 1365, 658, 364, 184, 113, 61, 45, 19,     // 10–19
+    14, 39, 22, 8, 13, 8, 6, 6, 3, 1,                    // 20–29
+    4, 1, 4, 2, 1, 1, 0, 0, 0, 0                         // 30–39
+  ];
+
+  const sequenceMemoryCounts = [
+    0, 762, 1447, 623, 602, 1016, 2045, 3294, 4142, 4131, // 0–9
+    3775, 3262, 2659, 2074, 1577, 1194, 827, 595, 399, 329, // 10–19
+    247, 166, 132, 109, 90, 48, 59, 34, 32, 26, // 20–29
+    27, 17, 18, 6, 12, 14, 12, 11, 10, 5, // 30–39
+    5, 6, 2, 4, 4, 3, 1, 2, 1, 3, // 40–49
+    3, 3, 1, 1, 1, 0, 0, 0, 0, 0 // 50–59
+  ];
+
+  const verbalMemoryCounts = [
+    3216, 2591, 3405, 3660, 3285, 2649, 2069, 1515, 1145, 890, // 0–90
+    643, 462, 337, 252, 181, 114, 103, 85, 61, 53,           // 100–190
+    26, 33, 17, 16, 13, 18, 11, 6, 4, 0                     // 200–290
+  ];
+
+  const reactionTimeCounts = [
+    32, 22, 18, 7, 80, 690, 4593, 12677, 15342, 14149, // 0–225 ms
+    9769, 5539, 2813, 1597, 925, 640, 424, 273, 231, 164, // 250–475 ms
+    130, 108, 94, 94, 67, 48, 55, 57, 36, 41,           // 500–725 ms
+    28, 36, 34, 21, 26, 18, 25, 20, 17, 0               // 750–975 ms
+  ];
+
+  function buildGaussianCounts(numBins, start, step, mean, sd, peak = 1240) {
+    const raw = [];
+    for (let i = 0; i < numBins; i++) {
+      const x = start + (i + 0.5) * step;
+      const z = (x - mean) / sd;
+      raw.push(Math.exp(-0.5 * z * z));
+    }
+    const maxVal = Math.max(...raw) || 1;
+    return raw.map((v) => Math.max(4, Math.round((v / maxVal) * peak)));
+  }
+
+  // Empirical normative distributions synthesized from published adult behavioral studies:
+  const flankerEffectCounts = buildGaussianCounts(15, 0, 10, 58, 24, 1180);
+  const posnerEffectCounts = buildGaussianCounts(15, -20, 15, 66.9, 45.1, 1120);
+  const stopSignalSsrtCounts = buildGaussianCounts(14, 100, 20, 225, 48, 1240);
+  const goNoGoRtCounts = buildGaussianCounts(16, 200, 25, 360, 55, 1260);
+  const visualSearchSlopeCounts = buildGaussianCounts(15, 0, 4, 26, 10, 1220);
+  const mentalRotationSlopeCounts = buildGaussianCounts(15, 0, 0.4, 2.2, 0.75, 1190);
+  const nBackDPrimeCounts = buildGaussianCounts(15, 0, 0.3, 2.45, 0.78, 1290);
+  const taskSwitchCostCounts = buildGaussianCounts(15, 0, 50, 285, 165, 1210);
+  const stroopInterferenceCounts = buildGaussianCounts(15, 0, 25, 185, 82, 1240);
+  const iatDScoreCounts = buildGaussianCounts(14, -1.0, 0.2, 0.55, 0.38, 1260);
+  // Tower of London Total Excess Moves across 12 problems (Culbertson & Zillmer, 2001 adult M = 14.5, SD = 7.5; step = 3 moves, bins 0..42)
+  const towerOfLondonExcessCounts = buildGaussianCounts(15, 0, 3, 14.5, 7.5, 1230);
+  // Trail Making Test (B - A) extra time in seconds (Tombaugh, 2004 adult M = 31.5s, SD = 12.5s; step = 5s, bins 5..75s)
+  const trailMakingDiffCounts = buildGaussianCounts(15, 5, 5, 31.5, 12.5, 1220);
+  // Operation Span Partial-Credit Recall Percentage (Redick et al., 2012, N = 6,217: adult M = 76.5%, SD = 13.8%; step = 5%, bins 30%..100%)
+  const ospanPartialPctCounts = buildGaussianCounts(15, 30, 5, 76.5, 13.8, 1250);
+  // UFOV Subtest 2 Divided Attention Threshold ms (Edwards et al., 2006: adult M = 110 ms, SD = 48 ms; step = 20 ms, bins 20..300 ms)
+  const ufovThresholdCounts = buildGaussianCounts(15, 20, 20, 110, 48, 1240);
+  // Visual Tracking / MOT Effective Capacity K (Pylyshyn & Storm, 1988; Alvarez & Franconeri, 2007: adult M = 3.8 targets, SD = 0.85; step = 0.35, bins 1.5..6.4)
+  const motCapacityCounts = buildGaussianCounts(15, 1.5, 0.35, 3.8, 0.85, 1230);
+  // Left-Hand Melody & Rhythm Composite Score 0–100 (Zatorre et al., 2002; Repp & Su, 2013 adult auditory-motor norms: M = 68, SD = 14; step = 5, bins 25..95)
+  const melodyTapScoreCounts = buildGaussianCounts(15, 25, 5, 68, 14, 1230);
+  // Object-Location Spatial Paired-Associates Accuracy % (Burgess et al., 2002; Crane & Milner, 2005 adult norms: M = 74%, SD = 13%; step = 5%, bins 30%..100%)
+  const objectLocationAccCounts = buildGaussianCounts(15, 30, 5, 74, 13, 1240);
+
+  function computeLowerIsBetterPercentile(countsArray, value, binStart, binStep) {
+    const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
+    if (totalSamples <= 0 || value === null || !Number.isFinite(value)) return null;
+    const rawBin = Math.floor((value - binStart) / binStep);
+    const binIndex = Math.max(0, Math.min(countsArray.length - 1, rawBin));
+    let slowerCount = 0;
+    for (let i = binIndex + 1; i < countsArray.length; i++) {
+      slowerCount += countsArray[i];
+    }
+    const atBinCount = countsArray[binIndex] || 0;
+    const percentile = ((slowerCount + 0.5 * atBinCount) / totalSamples) * 100;
+    return Math.min(99.9, Math.max(0.1, percentile));
+  }
+
+  const FALLBACK_VERBAL_DICTIONARY = [
+    'abandon', 'ability', 'absence', 'academy', 'account', 'accuse', 'achieve', 'acquire', 'acrobat', 'acronym',
+    'action', 'active', 'actor', 'actual', 'adapt', 'address', 'adjust', 'admire', 'admit', 'adopt',
+    'advance', 'advice', 'advocate', 'affair', 'affect', 'afford', 'afraid', 'agency', 'agenda', 'agent',
+    'agree', 'ahead', 'airport', 'alarm', 'album', 'alcohol', 'alert', 'alien', 'align', 'alike',
+    'alive', 'allege', 'alley', 'allow', 'alloy', 'almost', 'alone', 'along', 'already', 'alter',
+    'always', 'amateur', 'amazing', 'amber', 'ambition', 'amend', 'amount', 'amuse', 'anchor', 'ancient',
+    'angel', 'anger', 'angle', 'animal', 'ankle', 'annex', 'announce', 'annual', 'answer', 'antenna',
+    'antique', 'anxiety', 'anyway', 'apart', 'apology', 'appeal', 'appear', 'apple', 'appoint', 'approve',
+    'apron', 'arch', 'arctic', 'area', 'arena', 'argue', 'arise', 'armor', 'army', 'around',
+    'arrange', 'arrest', 'arrive', 'arrow', 'article', 'artist', 'artwork', 'ashamed', 'aside', 'aspect',
+    'assault', 'assert', 'assess', 'asset', 'assign', 'assist', 'assume', 'assure', 'asthma', 'athlete',
+    'atom', 'attach', 'attack', 'attain', 'attempt', 'attend', 'attitude', 'attract', 'auction', 'audit',
+    'august', 'aunt', 'author', 'auto', 'autumn', 'average', 'avocado', 'avoid', 'awake', 'aware',
+    'away', 'awesome', 'awful', 'awkward', 'axis', 'baby', 'bachelor', 'bacon', 'badge', 'baggage',
+    'balance', 'balcony', 'ball', 'bamboo', 'banana', 'banner', 'barely', 'bargain', 'barrel', 'barrier',
+    'basic', 'basket', 'battery', 'beach', 'beacon', 'bean', 'beauty', 'because', 'become', 'bedroom',
+    'before', 'begin', 'behave', 'behind', 'believe', 'below', 'bench', 'benefit', 'berry', 'besides',
+    'betray', 'better', 'between', 'beyond', 'bicycle', 'binder', 'biology', 'bird', 'birth', 'bitter',
+    'black', 'blade', 'blame', 'blanket', 'blast', 'bleak', 'bless', 'blind', 'blood', 'blossom',
+    'blouse', 'blue', 'blur', 'blush', 'board', 'boat', 'body', 'boil', 'bomb', 'bone',
+    'bonus', 'book', 'boost', 'border', 'boring', 'borrow', 'boss', 'bottom', 'bounce', 'boundary',
+    'bracket', 'brain', 'branch', 'brand', 'brass', 'brave', 'bread', 'breeze', 'brick', 'bridge',
+    'brief', 'bright', 'bring', 'brisk', 'broccoli', 'broken', 'bronze', 'broom', 'brother', 'brown',
+    'brush', 'bubble', 'buddy', 'budget', 'buffalo', 'build', 'bulb', 'bulk', 'bullet', 'bundle',
+    'bunker', 'burden', 'burger', 'burst', 'bus', 'business', 'busy', 'butter', 'buyer', 'cabin',
+    'cable', 'cactus', 'cage', 'cake', 'calendar', 'calm', 'camera', 'camp', 'canal', 'cancel',
+    'candy', 'cannon', 'canoe', 'canvas', 'canyon', 'capable', 'capital', 'captain', 'capture', 'carbon',
+    'card', 'career', 'careful', 'cargo', 'carpet', 'carrot', 'carry', 'cart', 'castle', 'casual',
+    'catalog', 'catch', 'category', 'cattle', 'caught', 'cause', 'caution', 'cave', 'ceiling', 'celery',
+    'cement', 'census', 'century', 'cereal', 'certain', 'chair', 'chalk', 'champion', 'change', 'chaos',
+    'chapter', 'charge', 'charity', 'charm', 'chart', 'chase', 'cheap', 'check', 'cheese', 'chef',
+    'cherry', 'chest', 'chicken', 'chief', 'child', 'chimney', 'choice', 'choose', 'chronic', 'chuckle',
+    'chunk', 'churn', 'cigar', 'cinnamon', 'circle', 'citizen', 'city', 'civil', 'claim', 'clap',
+    'clarify', 'claw', 'clay', 'clean', 'clerk', 'clever', 'click', 'client', 'cliff', 'climb',
+    'clinic', 'clip', 'clock', 'clog', 'close', 'cloth', 'cloud', 'clown', 'club', 'clump',
+    'cluster', 'clutch', 'coach', 'coast', 'coconut', 'code', 'coffee', 'coil', 'coin', 'collect',
+    'color', 'column', 'combine', 'comfort', 'comic', 'common', 'company', 'concert', 'conduct', 'confirm',
+    'congress', 'connect', 'consider', 'control', 'convince', 'cook', 'cool', 'copper', 'copy', 'coral',
+    'core', 'corn', 'correct', 'cost', 'cotton', 'couch', 'country', 'couple', 'course', 'cousin',
+    'cover', 'coyote', 'crack', 'cradle', 'craft', 'cram', 'crane', 'crash', 'crater', 'crawl',
+    'crazy', 'cream', 'credit', 'creek', 'crew', 'cricket', 'crime', 'crisp', 'critic', 'crop',
+    'cross', 'crouch', 'crowd', 'crucial', 'cruel', 'cruise', 'crumble', 'crunch', 'crush', 'cry',
+    'crystal', 'cube', 'culture', 'cupboard', 'curious', 'current', 'curtain', 'curve', 'cushion', 'custom',
+    'cute', 'cycle', 'damage', 'damp', 'dance', 'danger', 'daring', 'dash', 'daughter', 'dawn',
+    'debate', 'debris', 'decade', 'december', 'decide', 'decline', 'decorate', 'decrease', 'deer', 'defense',
+    'define', 'defy', 'degree', 'delay', 'deliver', 'demand', 'demise', 'denial', 'dentist', 'deny',
+    'depart', 'depend', 'deposit', 'depth', 'deputy', 'derive', 'describe', 'desert', 'design', 'desk',
+    'despair', 'destroy', 'detail', 'detect', 'develop', 'device', 'devote', 'diagram', 'dial', 'diamond',
+    'diary', 'dice', 'diesel', 'diet', 'differ', 'digital', 'dignity', 'dilemma', 'dinner', 'dinosaur',
+    'direct', 'dirt', 'disagree', 'discover', 'disease', 'dish', 'dismiss', 'disorder', 'display', 'distance',
+    'divert', 'divide', 'divorce', 'dizzy', 'doctor', 'document', 'dolphin', 'domain', 'donate', 'donkey',
+    'donor', 'door', 'double', 'dove', 'draft', 'dragon', 'drama', 'drastic', 'draw', 'dream',
+    'dress', 'drift', 'drill', 'drink', 'drip', 'drive', 'drop', 'drum', 'duck', 'dumb',
+    'dune', 'during', 'dust', 'dutch', 'duty', 'dwarf', 'dynamic', 'eager', 'eagle', 'early',
+    'earn', 'earth', 'easily', 'east', 'easy', 'echo', 'ecology', 'economy', 'edge', 'edit',
+    'educate', 'effort', 'eighth', 'either', 'elbow', 'elder', 'electric', 'elegant', 'element', 'elephant',
+    'elevator', 'elite', 'else', 'embark', 'embody', 'embrace', 'emerge', 'emotion', 'employ', 'empower',
+    'empty', 'enable', 'enact', 'endless', 'endorse', 'enemy', 'energy', 'enforce', 'engage', 'engine',
+    'enhance', 'enjoy', 'enlist', 'enough', 'enrich', 'enroll', 'ensure', 'enter', 'entire', 'entry',
+    'envelope', 'episode', 'equal', 'equip', 'eraser', 'erode', 'erosion', 'error', 'erupt', 'escape',
+    'essay', 'essence', 'estate', 'eternal', 'ethics', 'evidence', 'evil', 'evoke', 'evolve', 'exact',
+    'example', 'excess', 'exchange', 'excite', 'exclude', 'excuse', 'execute', 'exercise', 'exhaust', 'exhibit',
+    'exile', 'exist', 'exit', 'exotic', 'expand', 'expect', 'expire', 'explain', 'expose', 'express',
+    'extend', 'extra', 'eyebrow', 'fabric', 'face', 'faculty', 'fade', 'faint', 'faith', 'fall',
+    'false', 'fame', 'family', 'famous', 'fancy', 'fantasy', 'farm', 'fashion', 'fatal', 'father',
+    'fatigue', 'fault', 'favorite', 'feature', 'february', 'federal', 'feedback', 'female', 'fence', 'festival',
+    'fetch', 'fever', 'fiction', 'field', 'figure', 'filter', 'final', 'finance', 'finger', 'finish',
+    'fire', 'firm', 'fiscal', 'fitness', 'flag', 'flame', 'flash', 'flavor', 'flight', 'flip',
+    'float', 'flock', 'floor', 'flower', 'fluid', 'flush', 'focus', 'follow', 'forest', 'forget',
+    'fortune', 'forward', 'fossil', 'foster', 'fragile', 'frame', 'frequent', 'fresh', 'friend', 'fringe',
+    'frost', 'frozen', 'fruit', 'fuel', 'furnace', 'future', 'gadget', 'galaxy', 'gallery', 'garage',
+    'garbage', 'garden', 'garlic', 'garment', 'gather', 'gauge', 'general', 'genius', 'gentle', 'genuine',
+    'gesture', 'ghost', 'giant', 'ginger', 'giraffe', 'glacier', 'glance', 'glass', 'glimpse', 'globe',
+    'gloom', 'glory', 'glove', 'golden', 'gossip', 'govern', 'grace', 'grain', 'grant', 'grape',
+    'gravity', 'green', 'grocery', 'ground', 'group', 'growth', 'guard', 'guess', 'guide', 'guitar',
+    'habit', 'hammer', 'hamster', 'harbor', 'harmony', 'harvest', 'hazard', 'health', 'heart', 'heavy',
+    'helmet', 'hidden', 'highway', 'history', 'hobby', 'holiday', 'hollow', 'honest', 'horizon', 'horror',
+    'hospital', 'hotel', 'humble', 'humor', 'hundred', 'hungry', 'hurdle', 'hybrid', 'iceberg', 'identify',
+    'ignore', 'illness', 'image', 'imitate', 'immense', 'immune', 'impact', 'impose', 'improve', 'impulse',
+    'include', 'income', 'increase', 'index', 'indicate', 'indoor', 'industry', 'infant', 'inflict', 'inform',
+    'inhale', 'inherit', 'initial', 'inject', 'injury', 'inmate', 'inner', 'innocent', 'input', 'inquiry',
+    'insane', 'insect', 'inside', 'inspire', 'install', 'intact', 'interest', 'into', 'invest', 'invite',
+    'involve', 'iron', 'island', 'isolate', 'issue', 'ivory', 'jacket', 'jaguar', 'jealous', 'jelly',
+    'jewel', 'journey', 'judge', 'juice', 'jungle', 'junior', 'justice', 'kangaroo', 'kernel', 'keyboard',
+    'kingdom', 'kitchen', 'kitten', 'knight', 'knowledge', 'label', 'labor', 'ladder', 'lagoon', 'language',
+    'lantern', 'laptop', 'large', 'later', 'laugh', 'laundry', 'lawsuit', 'layer', 'leader', 'league',
+    'learn', 'leather', 'lecture', 'legend', 'leisure', 'lemon', 'length', 'leopard', 'lesson', 'letter',
+    'level', 'liberty', 'library', 'license', 'light', 'limit', 'liquid', 'listen', 'little', 'lizard',
+    'lobster', 'local', 'logic', 'lonely', 'lottery', 'lounge', 'loyal', 'lucky', 'luggage', 'lumber',
+    'lunar', 'luxury', 'lyrics', 'machine', 'magnet', 'maiden', 'major', 'mammal', 'manage', 'mandate',
+    'mango', 'mansion', 'manual', 'maple', 'marble', 'margin', 'marine', 'market', 'marriage', 'master',
+    'match', 'material', 'matrix', 'matter', 'maximum', 'meadow', 'measure', 'mechanic', 'medal', 'media',
+    'melody', 'member', 'memory', 'mention', 'mercury', 'mercy', 'merge', 'merit', 'message', 'metal',
+    'method', 'middle', 'midnight', 'million', 'mimic', 'mineral', 'minimum', 'minor', 'minute', 'miracle',
+    'mirror', 'misery', 'missile', 'mission', 'mistake', 'mixture', 'mobile', 'model', 'modify', 'moment',
+    'monitor', 'monkey', 'monster', 'month', 'morning', 'mosquito', 'mother', 'motion', 'motor', 'mountain',
+    'mouse', 'movie', 'muffin', 'multiply', 'muscle', 'museum', 'mushroom', 'music', 'mustard', 'mystery',
+    'napkin', 'narrow', 'nation', 'nature', 'near', 'nebula', 'nectar', 'negative', 'neglect', 'neither',
+    'nephew', 'nerve', 'network', 'neutral', 'night', 'noble', 'noise', 'nominee', 'noodle', 'normal',
+    'north', 'notable', 'nothing', 'notice', 'novel', 'nuclear', 'number', 'nurse', 'nutmeg', 'nylon',
+    'object', 'oblige', 'obscure', 'observe', 'obtain', 'obvious', 'occur', 'ocean', 'october', 'offense',
+    'offer', 'office', 'often', 'olive', 'olympic', 'omega', 'onion', 'online', 'opera', 'opinion',
+    'oppose', 'option', 'orange', 'orbit', 'orchard', 'order', 'ordinary', 'organ', 'orient', 'original',
+    'orphan', 'ostrich', 'other', 'outdoor', 'outer', 'output', 'outside', 'oval', 'oven', 'over',
+    'owner', 'oxygen', 'oyster', 'ozone', 'package', 'paddle', 'palace', 'panda', 'panel', 'panic',
+    'panther', 'paper', 'parade', 'parent', 'park', 'parrot', 'party', 'passage', 'passion', 'patient',
+    'pattern', 'pause', 'payment', 'peace', 'peanut', 'peasant', 'pelican', 'penalty', 'pencil', 'pendulum',
+    'penguin', 'people', 'pepper', 'perfect', 'permit', 'person', 'petrol', 'phantom', 'phase', 'phone',
+    'photo', 'phrase', 'physical', 'piano', 'picnic', 'picture', 'piece', 'pigeon', 'pillow', 'pilot',
+    'pioneer', 'pirate', 'pistol', 'pitch', 'pizza', 'place', 'planet', 'plastic', 'plate', 'platform',
+    'player', 'please', 'pledge', 'pluck', 'plumber', 'plunge', 'poem', 'poet', 'point', 'polar',
+    'police', 'policy', 'polish', 'polite', 'popular', 'portion', 'portrait', 'position', 'possible', 'potato',
+    'pottery', 'poverty', 'powder', 'power', 'practice', 'praise', 'predict', 'prefer', 'prepare', 'present',
+    'pretty', 'prevent', 'price', 'pride', 'primary', 'print', 'priority', 'prison', 'private', 'prize',
+    'problem', 'process', 'produce', 'profit', 'program', 'project', 'promote', 'proof', 'property', 'prosper',
+    'protect', 'proud', 'provide', 'public', 'pudding', 'pulse', 'pumpkin', 'punch', 'pupil', 'puppy',
+    'purchase', 'purity', 'purpose', 'purse', 'puzzle', 'pyramid', 'quality', 'quantum', 'quarter', 'question',
+    'quick', 'quiet', 'quilt', 'rabbit', 'raccoon', 'radar', 'radio', 'railroad', 'rainbow', 'raise',
+    'random', 'range', 'rapid', 'rare', 'rather', 'raven', 'razor', 'ready', 'reason', 'rebel',
+    'rebuild', 'recall', 'receive', 'recipe', 'record', 'recycle', 'reduce', 'reflect', 'reform', 'refuse',
+    'region', 'regret', 'regular', 'reject', 'relax', 'release', 'relief', 'rely', 'remain', 'remember',
+    'remind', 'remove', 'render', 'renew', 'repair', 'repeat', 'replace', 'report', 'require', 'rescue',
+    'resemble', 'resist', 'resource', 'response', 'result', 'retire', 'retreat', 'return', 'reunion', 'reveal',
+    'review', 'reward', 'rhythm', 'ribbon', 'rice', 'ridge', 'rifle', 'right', 'rigid', 'ripple',
+    'ritual', 'rival', 'river', 'road', 'roast', 'robot', 'robust', 'rocket', 'romance', 'rookie',
+    'rotate', 'rough', 'round', 'route', 'royal', 'rubber', 'rude', 'rugby', 'ruin', 'rule',
+    'rumor', 'runway', 'rural', 'saddle', 'sadness', 'safe', 'sailor', 'salad', 'salmon', 'salon',
+    'salute', 'sample', 'sand', 'satisfy', 'satoshi', 'sauce', 'sausage', 'save', 'scale', 'scandal',
+    'scare', 'scatter', 'scene', 'scheme', 'school', 'science', 'scissors', 'scorpion', 'scout', 'scrap',
+    'screen', 'script', 'scrub', 'search', 'season', 'second', 'secret', 'section', 'security', 'seed',
+    'segment', 'select', 'seminar', 'senior', 'sense', 'sentence', 'series', 'service', 'session', 'settle',
+    'setup', 'seven', 'shadow', 'shaft', 'shallow', 'share', 'shelter', 'sheriff', 'shield', 'shift',
+    'shine', 'ship', 'shiver', 'shock', 'shoe', 'shoot', 'short', 'shoulder', 'shove', 'shrimp',
+    'shrug', 'shuffle', 'sibling', 'siege', 'sight', 'signal', 'silent', 'silk', 'silly', 'silver',
+    'similar', 'simple', 'since', 'sing', 'siren', 'sister', 'situate', 'sketch', 'skill', 'skirt',
+    'skull', 'slender', 'slice', 'slide', 'slight', 'slogan', 'smart', 'smile', 'smoke', 'smooth',
+    'snack', 'snake', 'soccer', 'social', 'socket', 'software', 'solar', 'soldier', 'solid', 'solution',
+    'solve', 'someone', 'song', 'soon', 'sorry', 'sound', 'source', 'south', 'space', 'spare',
+    'spatial', 'spawn', 'speak', 'special', 'speed', 'spell', 'spend', 'sphere', 'spice', 'spider',
+    'spike', 'spirit', 'split', 'sponsor', 'spoon', 'sport', 'spread', 'spring', 'square', 'squeeze',
+    'squirrel', 'stable', 'stadium', 'staff', 'stage', 'stairs', 'stamp', 'stand', 'start', 'state',
+    'station', 'statue', 'status', 'steady', 'steak', 'steam', 'steel', 'stereo', 'stick', 'still',
+    'stomach', 'stone', 'story', 'stove', 'strategy', 'street', 'strike', 'strong', 'struggle', 'student',
+    'stuff', 'stumble', 'style', 'subject', 'submit', 'subway', 'success', 'such', 'sudden', 'suffer',
+    'sugar', 'suggest', 'suit', 'summer', 'sunlight', 'sunset', 'super', 'supply', 'supreme', 'surface',
+    'surge', 'surprise', 'surround', 'survey', 'suspect', 'sustain', 'swallow', 'swamp', 'swarm', 'sweet',
+    'swift', 'swim', 'swing', 'switch', 'sword', 'symbol', 'symptom', 'syrup', 'system', 'table',
+    'tackle', 'talent', 'target', 'taste', 'tattoo', 'taxi', 'teach', 'team', 'telescope', 'temper',
+    'temple', 'tenant', 'tennis', 'tent', 'terminal', 'terrace', 'terrain', 'test', 'textile', 'thank',
+    'theater', 'theme', 'theory', 'therapy', 'there', 'thermal', 'thick', 'thief', 'thing', 'thought',
+    'thousand', 'thread', 'threat', 'three', 'thrive', 'throat', 'thumb', 'thunder', 'ticket', 'tiger',
+    'timber', 'tissue', 'title', 'toast', 'tobacco', 'today', 'toddler', 'together', 'toilet', 'token',
+    'tomato', 'tomorrow', 'tongue', 'tonight', 'topic', 'tornado', 'tortoise', 'total', 'tourist', 'toward',
+    'tower', 'town', 'track', 'trade', 'traffic', 'tragic', 'train', 'transfer', 'trash', 'travel',
+    'tray', 'treat', 'trend', 'trial', 'tribe', 'trick', 'trigger', 'trophy', 'trouble', 'truck',
+    'truly', 'trumpet', 'trust', 'truth', 'tuition', 'tumble', 'tuna', 'tunnel', 'turkey', 'turtle',
+    'twelve', 'twenty', 'twice', 'twin', 'twist', 'typical', 'ugly', 'umbrella', 'unable', 'unaware',
+    'uncle', 'uncover', 'under', 'unfair', 'unfold', 'unhappy', 'uniform', 'unique', 'unit', 'universe',
+    'unknown', 'unlock', 'until', 'unusual', 'unveil', 'update', 'upgrade', 'uphold', 'upon', 'upper',
+    'upset', 'urban', 'usage', 'useful', 'useless', 'usual', 'utility', 'vacant', 'vacuum', 'vague',
+    'valid', 'valley', 'valve', 'vanish', 'vapor', 'various', 'vast', 'vault', 'vehicle', 'velvet',
+    'vendor', 'venture', 'venue', 'verb', 'verify', 'version', 'very', 'vessel', 'veteran', 'viable',
+    'vibrant', 'vicious', 'victory', 'video', 'view', 'village', 'vintage', 'violin', 'virtual', 'virus',
+    'visa', 'visit', 'visual', 'vital', 'vivid', 'vocal', 'voice', 'void', 'volcano', 'volume',
+    'voyage', 'wagon', 'wait', 'walk', 'wall', 'walnut', 'wander', 'want', 'warfare', 'warm',
+    'warrior', 'wash', 'waste', 'water', 'wave', 'wealth', 'weapon', 'weather', 'wedding', 'weekend',
+    'weird', 'welcome', 'west', 'whale', 'wheat', 'wheel', 'whisper', 'wide', 'width', 'wild',
+    'window', 'winner', 'winter', 'wisdom', 'witness', 'woman', 'wonder', 'wooden', 'world', 'worry',
+    'worth', 'wrap', 'wreck', 'wrestle', 'wrist', 'write', 'wrong', 'yard', 'year', 'yellow',
+    'young', 'youth', 'zebra', 'zero', 'zone', 'zoo'
+  ];
+
+  let verbalDictionary = FALLBACK_VERBAL_DICTIONARY;
+  const REMOTE_WORDLIST_URLS = [
+    'https://raw.githubusercontent.com/dwyl/english-words/master/words_alpha.txt',
+    'https://raw.githubusercontent.com/first20hours/google-10000-english/master/google-10000-english-no-swears.txt'
+  ];
+
+  async function loadFullVerbalDictionary() {
+    for (const url of REMOTE_WORDLIST_URLS) {
+      try {
+        const res = await fetch(url, { cache: 'force-cache' });
+        if (!res.ok) continue;
+        const text = await res.text();
+        const lines = text
+          .replace(/\r\n/g, '\n')
+          .split('\n')
+          .map((w) => w.trim())
+          .filter((w) => w.length >= 2);
+        if (lines.length > 5000) {
+          verbalDictionary = lines;
+          return;
+        }
+      } catch (e) {}
+    }
+  }
+
+  function computePercentileFromCounts(countsArray, score) {
+    const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
+    if (totalSamples <= 0) return 0;
+    const clamped = Math.max(0, Math.min(countsArray.length - 1, Math.floor(score)));
+    let belowCount = 0;
+    for (let i = 0; i < clamped; i++) {
+      belowCount += countsArray[i];
+    }
+    const atLevelCount = countsArray[clamped] || 0;
+    const percentile = ((belowCount + 0.5 * atLevelCount) / totalSamples) * 100;
+    return Math.min(99.9, Math.max(0.1, percentile));
+  }
+
+  function computeVisualPercentile(level) {
+    return computePercentileFromCounts(countsByLevel, level);
+  }
+
+  function computeChimpPercentile(score) {
+    return computePercentileFromCounts(chimpCounts, score);
+  }
+
+  function computeNumberMemoryPercentile(score) {
+    return computePercentileFromCounts(numberMemoryCounts, score);
+  }
+
+  function computeSequenceMemoryPercentile(score) {
+    return computePercentileFromCounts(sequenceMemoryCounts, score);
+  }
+
+  function computeVerbalMemoryPercentile(score) {
+    const binIndex = Math.min(verbalMemoryCounts.length - 1, Math.floor(Math.max(0, score) / 10));
+    return computePercentileFromCounts(verbalMemoryCounts, binIndex);
+  }
+
+  function computeReactionTimePercentile(meanMs) {
+    const totalSamples = reactionTimeCounts.reduce((acc, c) => acc + c, 0);
+    if (totalSamples <= 0) return 50;
+    const binIndex = Math.max(0, Math.min(reactionTimeCounts.length - 1, Math.floor(meanMs / 25)));
+    let slowerCount = 0;
+    for (let i = binIndex + 1; i < reactionTimeCounts.length; i++) {
+      slowerCount += reactionTimeCounts[i];
+    }
+    const atBinCount = reactionTimeCounts[binIndex] || 0;
+    const percentile = ((slowerCount + 0.5 * atBinCount) / totalSamples) * 100;
+    return Math.min(99.9, Math.max(0.1, percentile));
+  }
+
+  function loadPrefs() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.prefs);
+      if (!raw) return { ...defaultPrefs };
+      const parsed = JSON.parse(raw);
+      const merged = { ...defaultPrefs, ...parsed };
+      const maxCells = merged.cols * merged.rows;
+      merged.startLevel = Math.max(1, Math.min(maxCells, Number(merged.startLevel) || 12));
+      merged.vmStartLevel = Math.max(1, Math.min(50, Number(merged.vmStartLevel) || 16));
+      merged.nmStartLevel = Math.max(1, Math.min(40, Number(merged.nmStartLevel) || 1));
+      merged.smStartLevel = Math.max(1, Math.min(50, Number(merged.smStartLevel) || 1));
+      merged.fkMode = merged.fkMode === 'full' ? 'full' : 'quick';
+      merged.fkPauseMs = Math.max(0, Math.min(2000, Number(merged.fkPauseMs) ?? 300));
+      merged.pcMode = merged.pcMode === 'full' ? 'full' : 'quick';
+      merged.sstMode = merged.sstMode === 'full' ? 'full' : 'quick';
+      merged.nbLevel = Math.max(1, Math.min(9, Number(merged.nbLevel) || 2));
+      merged.nbModality = ['single', 'dual', 'quad'].includes(merged.nbModality) ? merged.nbModality : 'single';
+      return merged;
+    } catch (e) {
+      return { ...defaultPrefs };
+    }
+  }
+
+  function savePrefs(prefs) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.prefs, JSON.stringify(prefs));
+    } catch (e) {}
+  }
+
+  function loadBest(key) {
+    try {
+      const val = parseFloat(localStorage.getItem(key) || '0');
+      return Number.isFinite(val) && val > 0 ? val : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function saveBest(key, score) {
+    try {
+      localStorage.setItem(key, String(score));
+    } catch (e) {}
+  }
+
+  function loadSoundPref() {
+    try {
+      const val = localStorage.getItem(STORAGE_KEYS.sound);
+      return val === null ? true : val === 'true';
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function saveSoundPref(enabled) {
+    try {
+      localStorage.setItem(STORAGE_KEYS.sound, String(enabled));
+    } catch (e) {}
+  }
+
+  function loadRecentTasks() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.recentTasks);
+      const validIds = new Set(TASKS_CATALOG.map((t) => t.id));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.filter((id) => validIds.has(id)).slice(0, 3);
+        }
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function recordRecentTask(mode) {
+    recentTasks = [mode, ...recentTasks.filter((id) => id !== mode)].slice(0, 3);
+    try {
+      localStorage.setItem(STORAGE_KEYS.recentTasks, JSON.stringify(recentTasks));
+    } catch (e) {}
+  }
+
+  /* =========================================================
+     SHARED STATE & ACTIVE TASK CONTROLLER
+     ========================================================= */
+  let activeTask = 'chimp';
+  let recentTasks = loadRecentTasks();
+  let soundEnabled = loadSoundPref();
+
+  const prefs = loadPrefs();
+  const chimpState = {
+    phase: 'start',
+    currentLevel: prefs.startLevel,
+    highestPassed: 0,
+    strikes: 0,
+    bestScore: loadBest(STORAGE_KEYS.chimpBest),
+    nextExpected: 1,
+    cells: [],
+    lastRoundLayout: [],
+    lastRoundWon: false,
+    focusedIndex: 0,
+    studyTimerId: null,
+    feedbackTimerId: null
+  };
+
+  const vmState = {
+    phase: 'start',
+    level: prefs.vmStartLevel,
+    lives: 3,
+    bestLevel: loadBest(STORAGE_KEYS.vmBest),
+    side: 3,
+    targets: new Set(),
+    pickedCorrect: new Set(),
+    pickedWrong: new Set(),
+    lastShakenTile: null,
+    timers: []
+  };
+
+  const nmState = {
+    phase: 'start',
+    level: prefs.nmStartLevel,
+    bestScore: loadBest(STORAGE_KEYS.nmBest),
+    targetNumber: '',
+    userAnswer: '',
+    wasCorrect: false,
+    buttonsReady: false,
+    timers: []
+  };
+
+  const smState = {
+    phase: 'start',
+    level: prefs.smStartLevel,
+    bestScore: loadBest(STORAGE_KEYS.smBest),
+    sequence: [],
+    recallIndex: 0,
+    litTile: null,
+    wrongTile: null,
+    timers: []
+  };
+
+  const vbmState = {
+    phase: 'start',
+    lives: 3,
+    score: 0,
+    bestScore: loadBest(STORAGE_KEYS.vbmBest),
+    currentWord: null,
+    seenWords: new Set()
+  };
+
+  const rtState = {
+    phase: 'start',
+    times: [],
+    bestMean: loadBest(STORAGE_KEYS.rtBest),
+    goTimestamp: 0,
+    waitTimerId: null
+  };
+
+  const fkState = {
+    phase: 'start',
+    trials: [],
+    currentIndex: 0,
+    records: [],
+    stimulusTimestamp: 0,
+    timers: []
+  };
+
+  const pcState = {
+    phase: 'start',
+    trials: [],
+    currentIndex: 0,
+    records: [],
+    targetTimestamp: 0,
+    timers: []
+  };
+
+  const sstState = {
+    phase: 'start',
+    blocks: [],
+    blockIndex: 0,
+    trialInBlockIndex: 0,
+    completedTrials: 0,
+    totalTrials: 40,
+    ssdMs: 250,
+    stopShown: false,
+    respondedThisTrial: false,
+    records: [],
+    stimulusTimestamp: 0,
+    timers: []
+  };
+
+  const gngState = {
+    phase: 'start',
+    trials: [],
+    currentIndex: 0,
+    respondedThisTrial: false,
+    records: [],
+    circleTimestamp: 0,
+    timers: []
+  };
+
+  const vsState = {
+    phase: 'start',
+    trials: [],
+    currentIndex: 0,
+    respondedThisTrial: false,
+    records: [],
+    stimulusTimestamp: 0,
+    timers: []
+  };
+
+  const mrState = {
+    phase: 'start',
+    trials: [],
+    currentIndex: 0,
+    respondedThisTrial: false,
+    records: [],
+    stimulusTimestamp: 0,
+    timers: []
+  };
+
+  const nbState = {
+    phase: 'start',
+    n: prefs.nbLevel,
+    modality: prefs.nbModality,
+    sequence: [],
+    currentIndex: 0,
+    pressedChannels: new Set(),
+    records: [],
+    stepTimestamp: 0,
+    timers: []
+  };
+
+  const tsState = {
+    phase: 'start',
+    trials: [],
+    currentIndex: 0,
+    respondedThisTrial: false,
+    records: [],
+    stimulusTimestamp: 0,
+    timers: []
+  };
+
+  const stState = {
+    phase: 'start',
+    trials: [],
+    trialIndex: 0,
+    respondedThisTrial: false,
+    records: [],
+    stimulusTimestamp: 0,
+    timers: []
+  };
+
+  const iatState = {
+    phase: 'start',
+    runCounter: 0,
+    flowersStartLeft: true,
+    compatibleFirst: true,
+    blocks: [],
+    blockIndex: 0,
+    trialIndex: 0,
+    hadErrorOnCurrentTrial: false,
+    trialStartTimestamp: 0,
+    records: [],
+    expectation: 'flowers',
+    likeFlowers: 6,
+    likeInsects: 3
+  };
+
+  const tolState = {
+    phase: 'start', // 'start' | 'play' | 'results'
+    problems: [],
+    problemIndex: 0,
+    currentPegs: [[], [], []],
+    goalPegs: [[], [], []],
+    selectedPeg: null,
+    movesThisTrial: 0,
+    usedResetThisTrial: false,
+    trialStartTimestamp: 0,
+    firstMoveLatencyMs: null,
+    records: [],
+    timers: []
+  };
+
+  const tmtState = {
+    phase: 'practiceA',
+    seed: 0,
+    layoutA: [],
+    layoutB: [],
+    nodes: [],
+    nextIndex: 0,
+    mistakesA: 0,
+    mistakesB: 0,
+    startTimestamp: 0,
+    timeASec: 0,
+    timeBSec: 0,
+    rafId: null
+  };
+
+  const ospanState = {
+    phase: 'start',
+    mode: 'ultra',
+    calibEquations: [],
+    calibIndex: 0,
+    calibRts: [],
+    timeoutMs: 4000,
+    currentEq: null,
+    mathStartTimestamp: 0,
+    sets: [],
+    setIndex: 0,
+    itemIndex: 0,
+    mathRts: [],
+    mathTotal: 0,
+    mathCorrect: 0,
+    setRecords: [],
+    recallBuffer: [],
+    timers: []
+  };
+
+  const ufovState = {
+    phase: 'start',
+    mode: 'clutter',
+    trialIndex: 0,
+    totalTrials: 20,
+    soaMs: 160,
+    centerType: 'car',
+    periphSpoke: 0,
+    userCenterChoice: null,
+    reversalSoas: [],
+    lastDirection: null,
+    consecutiveCorrect: 0,
+    records: [],
+    timers: []
+  };
+
+  const motState = {
+    phase: 'start', // 'start' | 'cue' | 'move' | 'select' | 'feedback' | 'results'
+    trialIndex: 0,
+    totalTrials: 8,
+    numTargets: 3,
+    totalBalls: 8,
+    balls: [],
+    selectedIds: new Set(),
+    records: [],
+    rafId: null,
+    moveEndTimestamp: 0,
+    lastFrameTimestamp: 0,
+    timers: []
+  };
+
+  const mtState = {
+    phase: 'start', // 'start' | 'listen' | 'tap' | 'feedback' | 'results'
+    trialIndex: 0,
+    totalTrials: 6,
+    targetNotes: [],
+    targetIois: [],
+    userNotes: [],
+    userTimes: [],
+    records: [],
+    timers: []
+  };
+
+  const olState = {
+    phase: 'start', // 'start' | 'study' | 'recall' | 'feedback' | 'results'
+    trialIndex: 0,
+    totalTrials: 5,
+    pairs: [], // [{ cellIdx, symbol }]
+    promptOrder: [], // shuffled indices into pairs
+    promptStep: 0,
+    placements: new Map(), // cellIdx -> symbol
+    records: [],
+    timers: []
+  };
+
+  /* =========================================================
+     DOM REFERENCES
+     ========================================================= */
+  const taskDropdown = document.getElementById('task-dropdown');
+  const taskDropdownTrigger = document.getElementById('task-dropdown-trigger');
+  const taskCurrentNum = document.getElementById('task-current-num');
+  const taskCurrentLabel = document.getElementById('task-current-label');
+  const taskCurrentTag = document.getElementById('task-current-tag');
+  const taskDropdownMenu = document.getElementById('task-dropdown-menu');
+  const taskSearchInput = document.getElementById('task-search-input');
+  const taskRecentSection = document.getElementById('task-recent-section');
+  const taskRecentList = document.getElementById('task-recent-list');
+  const taskAllLabel = document.getElementById('task-all-label');
+  const taskAllList = document.getElementById('task-all-list');
+  const chimpHudStats = document.getElementById('chimp-hud-stats');
+  const vmHudStats = document.getElementById('vm-hud-stats');
+  const nmHudStats = document.getElementById('nm-hud-stats');
+  const smHudStats = document.getElementById('sm-hud-stats');
+  const vbmHudStats = document.getElementById('vbm-hud-stats');
+  const rtHudStats = document.getElementById('rt-hud-stats');
+  const fkHudStats = document.getElementById('fk-hud-stats');
+  const pcHudStats = document.getElementById('pc-hud-stats');
+  const sstHudStats = document.getElementById('sst-hud-stats');
+  const gngHudStats = document.getElementById('gng-hud-stats');
+  const vsHudStats = document.getElementById('vs-hud-stats');
+  const mrHudStats = document.getElementById('mr-hud-stats');
+  const nbHudStats = document.getElementById('nb-hud-stats');
+  const tsHudStats = document.getElementById('ts-hud-stats');
+  const stHudStats = document.getElementById('st-hud-stats');
+  const iatHudStats = document.getElementById('iat-hud-stats');
+  const stageEl = document.getElementById('stage');
+
+  // Chimp Test Elements
+  const hudLevel = document.getElementById('hud-level');
+  const hudStrikes = document.getElementById('hud-strikes');
+  const hudBest = document.getElementById('hud-best');
+  const hudRetryBtn = document.getElementById('hud-retry-btn');
+  const hudScoresBtn = document.getElementById('hud-scores-btn');
+  const screenStart = document.getElementById('screen-start');
+  const screenBoard = document.getElementById('screen-board');
+  const screenIntermission = document.getElementById('screen-intermission');
+  const screenResults = document.getElementById('screen-results');
+  const gridBoard = document.getElementById('grid-board');
+
+  const timerBarWrap = document.getElementById('timer-bar-wrap');
+  const timerBarFill = document.getElementById('timer-bar-fill');
+
+  const startLevelInput = document.getElementById('start-level-input');
+  const decStartLevelBtn = document.getElementById('dec-start-level');
+  const incStartLevelBtn = document.getElementById('inc-start-level');
+  const startTestBtn = document.getElementById('start-test-btn');
+
+  const intermissionNumbers = document.getElementById('intermission-numbers');
+  const intermissionStrikes = document.getElementById('intermission-strikes');
+  const continueBtn = document.getElementById('continue-btn');
+  const replayLayoutBtn = document.getElementById('replay-layout-btn');
+
+  const newRecordBadge = document.getElementById('new-record-badge');
+  const resultsScore = document.getElementById('results-score');
+  const resultsPassed = document.getElementById('results-passed');
+  const resultsPercentile = document.getElementById('results-percentile');
+  const resultsBest = document.getElementById('results-best');
+  const playAgainBtn = document.getElementById('play-again-btn');
+  const resultsCustomizeBtn = document.getElementById('results-customize-btn');
+  const chimpInfoSection = document.getElementById('chimp-info-section');
+  const chimpStatsChart = document.getElementById('chimp-stats-chart');
+
+  // Visual Memory Elements
+  const vmHudLevel = document.getElementById('vm-hud-level');
+  const vmHudLives = document.getElementById('vm-hud-lives');
+  const vmHudBest = document.getElementById('vm-hud-best');
+  const vmScreenStart = document.getElementById('vm-screen-start');
+  const vmScreenBoard = document.getElementById('vm-screen-board');
+  const vmScreenResults = document.getElementById('vm-screen-results');
+  const vmBoardLevel = document.getElementById('vm-board-level');
+  const vmHearts = document.getElementById('vm-hearts');
+  const vmBoard = document.getElementById('vm-board');
+  const vmStartLevelInput = document.getElementById('vm-start-level-input');
+  const vmDecStartLevelBtn = document.getElementById('vm-dec-start-level');
+  const vmIncStartLevelBtn = document.getElementById('vm-inc-start-level');
+  const vmStartBtn = document.getElementById('vm-start-btn');
+  const vmPlayAgainBtn = document.getElementById('vm-play-again-btn');
+  const vmResultsCustomizeBtn = document.getElementById('vm-results-customize-btn');
+  const vmNewRecordBadge = document.getElementById('vm-new-record-badge');
+  const vmResultsScore = document.getElementById('vm-results-score');
+  const vmResultsPercentile = document.getElementById('vm-results-percentile');
+  const vmResultsBest = document.getElementById('vm-results-best');
+  const vmInfoSection = document.getElementById('vm-info-section');
+  const vmStatsChart = document.getElementById('vm-stats-chart');
+
+  // Number Memory Elements
+  const nmHudLevel = document.getElementById('nm-hud-level');
+  const nmHudBest = document.getElementById('nm-hud-best');
+  const nmScreenStart = document.getElementById('nm-screen-start');
+  const nmScreenReveal = document.getElementById('nm-screen-reveal');
+  const nmScreenRecall = document.getElementById('nm-screen-recall');
+  const nmScreenFeedback = document.getElementById('nm-screen-feedback');
+  const nmStartLevelInput = document.getElementById('nm-start-level-input');
+  const nmDecStartLevelBtn = document.getElementById('nm-dec-start-level');
+  const nmIncStartLevelBtn = document.getElementById('nm-inc-start-level');
+  const nmStartBtn = document.getElementById('nm-start-btn');
+  const nmDisplayNumber = document.getElementById('nm-display-number');
+  const nmProgressFill = document.getElementById('nm-progress-fill');
+  const nmSkipRevealBtn = document.getElementById('nm-skip-reveal-btn');
+  const nmRecallForm = document.getElementById('nm-recall-form');
+  const nmAnswerInput = document.getElementById('nm-answer-input');
+  const nmFbCorrectWrap = document.getElementById('nm-fb-correct-wrap');
+  const nmFbCorrect = document.getElementById('nm-fb-correct');
+  const nmFbAnswerWrap = document.getElementById('nm-fb-answer-wrap');
+  const nmFbAnswer = document.getElementById('nm-fb-answer');
+  const nmFbLevelWrap = document.getElementById('nm-fb-level-wrap');
+  const nmFbLevel = document.getElementById('nm-fb-level');
+  const nmNewRecordBadge = document.getElementById('nm-new-record-badge');
+  const nmFailMeta = document.getElementById('nm-fail-meta');
+  const nmResultsPercentile = document.getElementById('nm-results-percentile');
+  const nmResultsBest = document.getElementById('nm-results-best');
+  const nmFbActionsWrap = document.getElementById('nm-fb-actions-wrap');
+  const nmNextBtn = document.getElementById('nm-next-btn');
+  const nmPlayAgainBtn = document.getElementById('nm-play-again-btn');
+  const nmCustomizeBtn = document.getElementById('nm-customize-btn');
+  const nmInfoSection = document.getElementById('nm-info-section');
+  const nmStatsChart = document.getElementById('nm-stats-chart');
+
+  // Sequence Memory Elements
+  const smHudLevel = document.getElementById('sm-hud-level');
+  const smHudBest = document.getElementById('sm-hud-best');
+  const smScreenStart = document.getElementById('sm-screen-start');
+  const smScreenBoard = document.getElementById('sm-screen-board');
+  const smScreenResults = document.getElementById('sm-screen-results');
+  const smBoardLevel = document.getElementById('sm-board-level');
+  const smBoard = document.getElementById('sm-board');
+  const smLast4Btn = document.getElementById('sm-last4-btn');
+  const smStartLevelInput = document.getElementById('sm-start-level-input');
+  const smDecStartLevelBtn = document.getElementById('sm-dec-start-level');
+  const smIncStartLevelBtn = document.getElementById('sm-inc-start-level');
+  const smStartBtn = document.getElementById('sm-start-btn');
+  const smNewRecordBadge = document.getElementById('sm-new-record-badge');
+  const smResultsScore = document.getElementById('sm-results-score');
+  const smResultsPercentile = document.getElementById('sm-results-percentile');
+  const smResultsBest = document.getElementById('sm-results-best');
+  const smPlayAgainBtn = document.getElementById('sm-play-again-btn');
+  const smResultsCustomizeBtn = document.getElementById('sm-results-customize-btn');
+  const smInfoSection = document.getElementById('sm-info-section');
+  const smStatsChart = document.getElementById('sm-stats-chart');
+
+  // Verbal Memory Elements
+  const vbmHudLives = document.getElementById('vbm-hud-lives');
+  const vbmHudScore = document.getElementById('vbm-hud-score');
+  const vbmHudBest = document.getElementById('vbm-hud-best');
+  const vbmScreenStart = document.getElementById('vbm-screen-start');
+  const vbmScreenPlay = document.getElementById('vbm-screen-play');
+  const vbmScreenResults = document.getElementById('vbm-screen-results');
+  const vbmStartBtn = document.getElementById('vbm-start-btn');
+  const vbmPlayLives = document.getElementById('vbm-play-lives');
+  const vbmPlayScore = document.getElementById('vbm-play-score');
+  const vbmWordDisplay = document.getElementById('vbm-word-display');
+  const vbmSeenBtn = document.getElementById('vbm-seen-btn');
+  const vbmNewBtn = document.getElementById('vbm-new-btn');
+  const vbmNewRecordBadge = document.getElementById('vbm-new-record-badge');
+  const vbmResultsScore = document.getElementById('vbm-results-score');
+  const vbmResultsPercentile = document.getElementById('vbm-results-percentile');
+  const vbmResultsBest = document.getElementById('vbm-results-best');
+  const vbmPlayAgainBtn = document.getElementById('vbm-play-again-btn');
+  const vbmInfoSection = document.getElementById('vbm-info-section');
+  const vbmStatsChart = document.getElementById('vbm-stats-chart');
+
+  // Reaction Time Elements
+  const rtHudAttempt = document.getElementById('rt-hud-attempt');
+  const rtHudBest = document.getElementById('rt-hud-best');
+  const rtScreenStart = document.getElementById('rt-screen-start');
+  const rtScreenPlay = document.getElementById('rt-screen-play');
+  const rtScreenResults = document.getElementById('rt-screen-results');
+  const rtDots = document.getElementById('rt-dots');
+  const rtPlayIcon = document.getElementById('rt-play-icon');
+  const rtPlayTitle = document.getElementById('rt-play-title');
+  const rtPlaySub = document.getElementById('rt-play-sub');
+  const rtNewRecordBadge = document.getElementById('rt-new-record-badge');
+  const rtResultsScore = document.getElementById('rt-results-score');
+  const rtResultsPercentile = document.getElementById('rt-results-percentile');
+  const rtResultsBest = document.getElementById('rt-results-best');
+  const rtPlayAgainBtn = document.getElementById('rt-play-again-btn');
+  const rtInfoSection = document.getElementById('rt-info-section');
+  const rtStatsChart = document.getElementById('rt-stats-chart');
+
+  // Flanker Task Elements
+  const fkHudTrial = document.getElementById('fk-hud-trial');
+  const fkHudMode = document.getElementById('fk-hud-mode');
+  const fkScreenStart = document.getElementById('fk-screen-start');
+  const fkScreenPlay = document.getElementById('fk-screen-play');
+  const fkScreenResults = document.getElementById('fk-screen-results');
+  const fkStartBtn = document.getElementById('fk-start-btn');
+  const fkTrialCounter = document.getElementById('fk-trial-counter');
+  const fkFixation = document.getElementById('fk-fixation');
+  const fkArrows = document.getElementById('fk-arrows');
+  const fkLeftBtn = document.getElementById('fk-left-btn');
+  const fkRightBtn = document.getElementById('fk-right-btn');
+  const fkResEffect = document.getElementById('fk-res-effect');
+  const fkResPercentile = document.getElementById('fk-res-percentile');
+  const fkResCost = document.getElementById('fk-res-cost');
+  const fkCongCount = document.getElementById('fk-cong-count');
+  const fkCongAcc = document.getElementById('fk-cong-acc');
+  const fkCongRt = document.getElementById('fk-cong-rt');
+  const fkIncongCount = document.getElementById('fk-incong-count');
+  const fkIncongAcc = document.getElementById('fk-incong-acc');
+  const fkIncongRt = document.getElementById('fk-incong-rt');
+  const fkRunAgainBtn = document.getElementById('fk-run-again-btn');
+  const fkResultsCustomizeBtn = document.getElementById('fk-results-customize-btn');
+  const fkInfoSection = document.getElementById('fk-info-section');
+  const fkStatsChart = document.getElementById('fk-stats-chart');
+
+  // Posner Cueing Elements
+  const pcHudTrial = document.getElementById('pc-hud-trial');
+  const pcHudMode = document.getElementById('pc-hud-mode');
+  const pcScreenStart = document.getElementById('pc-screen-start');
+  const pcScreenPlay = document.getElementById('pc-screen-play');
+  const pcScreenResults = document.getElementById('pc-screen-results');
+  const pcStartBtn = document.getElementById('pc-start-btn');
+  const pcTrialCounter = document.getElementById('pc-trial-counter');
+  const pcDotLeft = document.getElementById('pc-dot-left');
+  const pcDotRight = document.getElementById('pc-dot-right');
+  const pcFixation = document.getElementById('pc-fixation');
+  const pcCueArrow = document.getElementById('pc-cue-arrow');
+  const pcLeftBtn = document.getElementById('pc-left-btn');
+  const pcRightBtn = document.getElementById('pc-right-btn');
+  const pcResEffect = document.getElementById('pc-res-effect');
+  const pcResPercentile = document.getElementById('pc-res-percentile');
+  const pcResMissed = document.getElementById('pc-res-missed');
+  const pcValidRt = document.getElementById('pc-valid-rt');
+  const pcValidUsed = document.getElementById('pc-valid-used');
+  const pcInvalidRt = document.getElementById('pc-invalid-rt');
+  const pcInvalidUsed = document.getElementById('pc-invalid-used');
+  const pcRunAgainBtn = document.getElementById('pc-run-again-btn');
+  const pcResultsCustomizeBtn = document.getElementById('pc-results-customize-btn');
+  const pcInfoSection = document.getElementById('pc-info-section');
+  const pcStatsChart = document.getElementById('pc-stats-chart');
+
+  // Stop-Signal Task Elements
+  const sstHudTrial = document.getElementById('sst-hud-trial');
+  const sstHudSsd = document.getElementById('sst-hud-ssd');
+  const sstHudMode = document.getElementById('sst-hud-mode');
+  const sstScreenStart = document.getElementById('sst-screen-start');
+  const sstScreenPlay = document.getElementById('sst-screen-play');
+  const sstScreenBreak = document.getElementById('sst-screen-break');
+  const sstScreenResults = document.getElementById('sst-screen-results');
+  const sstStartBtn = document.getElementById('sst-start-btn');
+  const sstTrialCounter = document.getElementById('sst-trial-counter');
+  const sstFixation = document.getElementById('sst-fixation');
+  const sstArrow = document.getElementById('sst-arrow');
+  const sstStopBadge = document.getElementById('sst-stop-badge');
+  const sstLeftBtn = document.getElementById('sst-left-btn');
+  const sstRightBtn = document.getElementById('sst-right-btn');
+  const sstBreakKicker = document.getElementById('sst-break-kicker');
+  const sstContinueBlockBtn = document.getElementById('sst-continue-block-btn');
+  const sstResStopRate = document.getElementById('sst-res-stop-rate');
+  const sstResMeanSsd = document.getElementById('sst-res-mean-ssd');
+  const sstSsrtMetaBlock = document.getElementById('sst-ssrt-meta-block');
+  const sstResSsrt = document.getElementById('sst-res-ssrt');
+  const sstPercentileMetaBlock = document.getElementById('sst-percentile-meta-block');
+  const sstResPercentile = document.getElementById('sst-res-percentile');
+  const sstResGoAcc = document.getElementById('sst-res-go-acc');
+  const sstResGoRt = document.getElementById('sst-res-go-rt');
+  const sstResGoMissed = document.getElementById('sst-res-go-missed');
+  const sstResStopCount = document.getElementById('sst-res-stop-count');
+  const sstResFinalSsd = document.getElementById('sst-res-final-ssd');
+  const sstResModeLabel = document.getElementById('sst-res-mode-label');
+  const sstRunAgainBtn = document.getElementById('sst-run-again-btn');
+  const sstResultsCustomizeBtn = document.getElementById('sst-results-customize-btn');
+  const sstInfoSection = document.getElementById('sst-info-section');
+  const sstStatsChart = document.getElementById('sst-stats-chart');
+
+  // Go/No-Go Elements
+  const gngHudTrial = document.getElementById('gng-hud-trial');
+  const gngScreenStart = document.getElementById('gng-screen-start');
+  const gngScreenPlay = document.getElementById('gng-screen-play');
+  const gngScreenResults = document.getElementById('gng-screen-results');
+  const gngStartBtn = document.getElementById('gng-start-btn');
+  const gngTrialCounter = document.getElementById('gng-trial-counter');
+  const gngFixation = document.getElementById('gng-fixation');
+  const gngCircle = document.getElementById('gng-circle');
+  const gngIconGo = document.getElementById('gng-icon-go');
+  const gngIconNogo = document.getElementById('gng-icon-nogo');
+  const gngRespondBtn = document.getElementById('gng-respond-btn');
+  const gngResMeanRt = document.getElementById('gng-res-mean-rt');
+  const gngResPercentile = document.getElementById('gng-res-percentile');
+  const gngResHitRate = document.getElementById('gng-res-hit-rate');
+  const gngResFaRate = document.getElementById('gng-res-fa-rate');
+  const gngResHits = document.getElementById('gng-res-hits');
+  const gngResMissed = document.getElementById('gng-res-missed');
+  const gngResFaCount = document.getElementById('gng-res-fa-count');
+  const gngResWithheld = document.getElementById('gng-res-withheld');
+  const gngRunAgainBtn = document.getElementById('gng-run-again-btn');
+  const gngInfoSection = document.getElementById('gng-info-section');
+  const gngStatsChart = document.getElementById('gng-stats-chart');
+
+  // Visual Search Elements
+  const vsHudTrial = document.getElementById('vs-hud-trial');
+  const vsScreenStart = document.getElementById('vs-screen-start');
+  const vsScreenPlay = document.getElementById('vs-screen-play');
+  const vsScreenResults = document.getElementById('vs-screen-results');
+  const vsStartBtn = document.getElementById('vs-start-btn');
+  const vsTrialCounter = document.getElementById('vs-trial-counter');
+  const vsArena = document.getElementById('vs-arena');
+  const vsPresentBtn = document.getElementById('vs-present-btn');
+  const vsAbsentBtn = document.getElementById('vs-absent-btn');
+  const vsResPresentSlope = document.getElementById('vs-res-present-slope');
+  const vsResPercentile = document.getElementById('vs-res-percentile');
+  const vsResAbsentSlope = document.getElementById('vs-res-absent-slope');
+  const vsResAccuracy = document.getElementById('vs-res-accuracy');
+  const vsResTimeouts = document.getElementById('vs-res-timeouts');
+  const vsSlopeChart = document.getElementById('vs-slope-chart');
+  const vsRunAgainBtn = document.getElementById('vs-run-again-btn');
+  const vsInfoSection = document.getElementById('vs-info-section');
+  const vsStatsChart = document.getElementById('vs-stats-chart');
+
+  // Mental Rotation Elements
+  const mrHudTrial = document.getElementById('mr-hud-trial');
+  const mrScreenStart = document.getElementById('mr-screen-start');
+  const mrScreenPlay = document.getElementById('mr-screen-play');
+  const mrScreenResults = document.getElementById('mr-screen-results');
+  const mrStartBtn = document.getElementById('mr-start-btn');
+  const mrTrialCounter = document.getElementById('mr-trial-counter');
+  const mrFixation = document.getElementById('mr-fixation');
+  const mrLetterDisplay = document.getElementById('mr-letter-display');
+  const mrNormalBtn = document.getElementById('mr-normal-btn');
+  const mrMirroredBtn = document.getElementById('mr-mirrored-btn');
+  const mrResSlope = document.getElementById('mr-res-slope');
+  const mrResPercentile = document.getElementById('mr-res-percentile');
+  const mrResAccuracy = document.getElementById('mr-res-accuracy');
+  const mrResTimeouts = document.getElementById('mr-res-timeouts');
+  const mrSlopeChart = document.getElementById('mr-slope-chart');
+  const mrRunAgainBtn = document.getElementById('mr-run-again-btn');
+  const mrInfoSection = document.getElementById('mr-info-section');
+  const mrStatsChart = document.getElementById('mr-stats-chart');
+
+  // Continuous N-Back Elements
+  const nbHudTrial = document.getElementById('nb-hud-trial');
+  const nbHudLevel = document.getElementById('nb-hud-level');
+  const nbScreenStart = document.getElementById('nb-screen-start');
+  const nbScreenPlay = document.getElementById('nb-screen-play');
+  const nbScreenResults = document.getElementById('nb-screen-results');
+  const nbStartNInput = document.getElementById('nb-start-n-input');
+  const nbDecNBtn = document.getElementById('nb-dec-n-btn');
+  const nbIncNBtn = document.getElementById('nb-inc-n-btn');
+  const nbStartBtn = document.getElementById('nb-start-btn');
+  const nbTrialCounter = document.getElementById('nb-trial-counter');
+  const nbLetterBox = document.getElementById('nb-letter-box');
+  const nbLetterDisplay = document.getElementById('nb-letter-display');
+  const nbSpatialGrid = document.getElementById('nb-spatial-grid');
+  const nbMatchBtn = document.getElementById('nb-match-btn');
+  const nbMatchLabel = document.getElementById('nb-match-label');
+  const nbDualControls = document.getElementById('nb-dual-controls');
+  const nbQuadControls = document.getElementById('nb-quad-controls');
+  const nbResKicker = document.getElementById('nb-res-kicker');
+  const nbResDprime = document.getElementById('nb-res-dprime');
+  const nbResPercentile = document.getElementById('nb-res-percentile');
+  const nbResHitRate = document.getElementById('nb-res-hit-rate');
+  const nbResFaRate = document.getElementById('nb-res-fa-rate');
+  const nbResHits = document.getElementById('nb-res-hits');
+  const nbResMeanRt = document.getElementById('nb-res-mean-rt');
+  const nbResFaCount = document.getElementById('nb-res-fa-count');
+  const nbResLoadLabel = document.getElementById('nb-res-load-label');
+  const nbRunAgainBtn = document.getElementById('nb-run-again-btn');
+  const nbResultsCustomizeBtn = document.getElementById('nb-results-customize-btn');
+  const nbInfoSection = document.getElementById('nb-info-section');
+  const nbStatsChart = document.getElementById('nb-stats-chart');
+
+  // Task-Switching Elements
+  const tsHudTrial = document.getElementById('ts-hud-trial');
+  const tsScreenStart = document.getElementById('ts-screen-start');
+  const tsScreenPlay = document.getElementById('ts-screen-play');
+  const tsScreenResults = document.getElementById('ts-screen-results');
+  const tsStartBtn = document.getElementById('ts-start-btn');
+  const tsTrialCounter = document.getElementById('ts-trial-counter');
+  const tsPairs = [
+    document.getElementById('ts-pair-0'),
+    document.getElementById('ts-pair-1'),
+    document.getElementById('ts-pair-2'),
+    document.getElementById('ts-pair-3')
+  ];
+  const tsLeftBtn = document.getElementById('ts-left-btn');
+  const tsRightBtn = document.getElementById('ts-right-btn');
+  const tsResSwitchCost = document.getElementById('ts-res-switch-cost');
+  const tsResPercentile = document.getElementById('ts-res-percentile');
+  const tsResAccuracy = document.getElementById('ts-res-accuracy');
+  const tsResRepeatRt = document.getElementById('ts-res-repeat-rt');
+  const tsResRepeatAcc = document.getElementById('ts-res-repeat-acc');
+  const tsResSwitchRt = document.getElementById('ts-res-switch-rt');
+  const tsResSwitchAcc = document.getElementById('ts-res-switch-acc');
+  const tsRunAgainBtn = document.getElementById('ts-run-again-btn');
+  const tsInfoSection = document.getElementById('ts-info-section');
+  const tsStatsChart = document.getElementById('ts-stats-chart');
+
+  // Stroop Test Elements
+  const stHudTrial = document.getElementById('st-hud-trial');
+  const stScreenStart = document.getElementById('st-screen-start');
+  const stScreenPlay = document.getElementById('st-screen-play');
+  const stScreenResults = document.getElementById('st-screen-results');
+  const stStartBtn = document.getElementById('st-start-btn');
+  const stTrialCounter = document.getElementById('st-trial-counter');
+  const stFixation = document.getElementById('st-fixation');
+  const stWordText = document.getElementById('st-word-text');
+  const stResEffect = document.getElementById('st-res-effect');
+  const stResPercentile = document.getElementById('st-res-percentile');
+  const stResAccuracy = document.getElementById('st-res-accuracy');
+  const stCongRt = document.getElementById('st-cong-rt');
+  const stCongAcc = document.getElementById('st-cong-acc');
+  const stIncongRt = document.getElementById('st-incong-rt');
+  const stIncongAcc = document.getElementById('st-incong-acc');
+  const stNeuRt = document.getElementById('st-neu-rt');
+  const stNeuAcc = document.getElementById('st-neu-acc');
+  const stRunAgainBtn = document.getElementById('st-run-again-btn');
+  const stInfoSection = document.getElementById('st-info-section');
+  const stStatsChart = document.getElementById('st-stats-chart');
+
+  // IAT Elements
+  const iatHudBlock = document.getElementById('iat-hud-block');
+  const iatHudTrial = document.getElementById('iat-hud-trial');
+  const iatScreenStart = document.getElementById('iat-screen-start');
+  const iatScreenIntro = document.getElementById('iat-screen-intro');
+  const iatScreenPlay = document.getElementById('iat-screen-play');
+  const iatScreenPost = document.getElementById('iat-screen-post');
+  const iatScreenResults = document.getElementById('iat-screen-results');
+  const iatStartBtn = document.getElementById('iat-start-btn');
+  const iatIntroKicker = document.getElementById('iat-intro-kicker');
+  const iatIntroTitle = document.getElementById('iat-intro-title');
+  const iatIntroCards = document.getElementById('iat-intro-cards');
+  const iatBeginBlockBtn = document.getElementById('iat-begin-block-btn');
+  const iatTrialCounter = document.getElementById('iat-trial-counter');
+  const iatPlayCards = document.getElementById('iat-play-cards');
+  const iatStimWord = document.getElementById('iat-stim-word');
+  const iatErrorX = document.getElementById('iat-error-x');
+  const iatLeftBtn = document.getElementById('iat-left-btn');
+  const iatRightBtn = document.getElementById('iat-right-btn');
+  const iatLikeFlowers = document.getElementById('iat-like-flowers');
+  const iatLikeFlowersVal = document.getElementById('iat-like-flowers-val');
+  const iatLikeInsects = document.getElementById('iat-like-insects');
+  const iatLikeInsectsVal = document.getElementById('iat-like-insects-val');
+  const iatSubmitPostBtn = document.getElementById('iat-submit-post-btn');
+  const iatSpeedFlagBadge = document.getElementById('iat-speed-flag-badge');
+  const iatResUserD = document.getElementById('iat-res-user-d');
+  const iatResPercentile = document.getElementById('iat-res-percentile');
+  const iatResExpect = document.getElementById('iat-res-expect');
+  const iatResExplicit = document.getElementById('iat-res-explicit');
+  const iatResValidTrials = document.getElementById('iat-res-valid-trials');
+  const iatRunAgainBtn = document.getElementById('iat-run-again-btn');
+  const iatInfoSection = document.getElementById('iat-info-section');
+  const iatStatsChart = document.getElementById('iat-stats-chart');
+
+  // Tower of London Elements
+  const tolScreenStart = document.getElementById('tol-screen-start');
+  const tolScreenPlay = document.getElementById('tol-screen-play');
+  const tolScreenResults = document.getElementById('tol-screen-results');
+  const tolStartBtn = document.getElementById('tol-start-btn');
+  const tolTrialPill = document.getElementById('tol-trial-pill');
+  const tolTargetMoves = document.getElementById('tol-target-moves');
+  const tolCurrentMoves = document.getElementById('tol-current-moves');
+  const tolTotalExcess = document.getElementById('tol-total-excess');
+  const tolUserPegs = document.getElementById('tol-user-pegs');
+  const tolGoalPegs = document.getElementById('tol-goal-pegs');
+  const tolResetTrialBtn = document.getElementById('tol-reset-trial-btn');
+  const tolResExcess = document.getElementById('tol-res-excess');
+  const tolResPercentile = document.getElementById('tol-res-percentile');
+  const tolResOptimal = document.getElementById('tol-res-optimal');
+  const tolResTotalMoves = document.getElementById('tol-res-total-moves');
+  const tolResOptRate = document.getElementById('tol-res-opt-rate');
+  const tolResPlanTime = document.getElementById('tol-res-plan-time');
+  const tolResExecTime = document.getElementById('tol-res-exec-time');
+  const tolDepthBreakdown = document.getElementById('tol-depth-breakdown');
+  const tolRunAgainBtn = document.getElementById('tol-run-again-btn');
+  const tolInfoSection = document.getElementById('tol-info-section');
+  const tolStatsChart = document.getElementById('tol-stats-chart');
+
+  // Trail Making A & B Elements
+  const tmtScreenIntro = document.getElementById('tmt-screen-intro');
+  const tmtIntroKicker = document.getElementById('tmt-intro-kicker');
+  const tmtIntroTitle = document.getElementById('tmt-intro-title');
+  const tmtIntroRule = document.getElementById('tmt-intro-rule');
+  const tmtPracticeSvg = document.getElementById('tmt-practice-svg');
+  const tmtPracticeNodes = document.getElementById('tmt-practice-nodes');
+  const tmtStartPartBtn = document.getElementById('tmt-start-part-btn');
+  const tmtScreenPlay = document.getElementById('tmt-screen-play');
+  const tmtPlayPartPill = document.getElementById('tmt-play-part-pill');
+  const tmtPlayProgress = document.getElementById('tmt-play-progress');
+  const tmtPlayTimer = document.getElementById('tmt-play-timer');
+  const tmtPlayMistakes = document.getElementById('tmt-play-mistakes');
+  const tmtPlaySvg = document.getElementById('tmt-play-svg');
+  const tmtPlayNodes = document.getElementById('tmt-play-nodes');
+  const tmtScreenResults = document.getElementById('tmt-screen-results');
+  const tmtResDiff = document.getElementById('tmt-res-diff');
+  const tmtResPercentile = document.getElementById('tmt-res-percentile');
+  const tmtResMistakes = document.getElementById('tmt-res-mistakes');
+  const tmtResATime = document.getElementById('tmt-res-a-time');
+  const tmtResAErr = document.getElementById('tmt-res-a-err');
+  const tmtResBTime = document.getElementById('tmt-res-b-time');
+  const tmtResBErr = document.getElementById('tmt-res-b-err');
+  const tmtPlayAgainBtn = document.getElementById('tmt-play-again-btn');
+  const tmtInfoSection = document.getElementById('tmt-info-section');
+  const tmtStatsChart = document.getElementById('tmt-stats-chart');
+
+  // Operation Span Elements
+  const ospanScreenStart = document.getElementById('ospan-screen-start');
+  const ospanCalibrateStartBtn = document.getElementById('ospan-calibrate-start-btn');
+  const ospanSkipCalibBtn = document.getElementById('ospan-skip-calib-btn');
+  const ospanScreenPlay = document.getElementById('ospan-screen-play');
+  const ospanSetPill = document.getElementById('ospan-set-pill');
+  const ospanStepPill = document.getElementById('ospan-step-pill');
+  const ospanMathAccPill = document.getElementById('ospan-math-acc-pill');
+  const ospanPhaseMathEq = document.getElementById('ospan-phase-math-eq');
+  const ospanEqKicker = document.getElementById('ospan-eq-kicker');
+  const ospanEquationText = document.getElementById('ospan-equation-text');
+  const ospanMathTimerFill = document.getElementById('ospan-math-timer-fill');
+  const ospanSolvedBtn = document.getElementById('ospan-solved-btn');
+  const ospanPhaseMathTf = document.getElementById('ospan-phase-math-tf');
+  const ospanProposedText = document.getElementById('ospan-proposed-text');
+  const ospanTrueBtn = document.getElementById('ospan-true-btn');
+  const ospanFalseBtn = document.getElementById('ospan-false-btn');
+  const ospanPhaseLetter = document.getElementById('ospan-phase-letter');
+  const ospanLetterText = document.getElementById('ospan-letter-text');
+  const ospanPhaseRecall = document.getElementById('ospan-phase-recall');
+  const ospanRecallKicker = document.getElementById('ospan-recall-kicker');
+  const ospanSlotsRow = document.getElementById('ospan-slots-row');
+  const ospanLetterGrid = document.getElementById('ospan-letter-grid');
+  const ospanBlankBtn = document.getElementById('ospan-blank-btn');
+  const ospanBackspaceBtn = document.getElementById('ospan-backspace-btn');
+  const ospanClearBtn = document.getElementById('ospan-clear-btn');
+  const ospanSubmitRecallBtn = document.getElementById('ospan-submit-recall-btn');
+  const ospanScreenResults = document.getElementById('ospan-screen-results');
+  const ospanValidityBadge = document.getElementById('ospan-validity-badge');
+  const ospanResPartial = document.getElementById('ospan-res-partial');
+  const ospanResAbsolute = document.getElementById('ospan-res-absolute');
+  const ospanResPercentile = document.getElementById('ospan-res-percentile');
+  const ospanResMathAcc = document.getElementById('ospan-res-math-acc');
+  const ospanResMathRt = document.getElementById('ospan-res-math-rt');
+  const ospanResTimeout = document.getElementById('ospan-res-timeout');
+  const ospanResMode = document.getElementById('ospan-res-mode');
+  const ospanSetsizeChart = document.getElementById('ospan-setsize-chart');
+  const ospanRunAgainBtn = document.getElementById('ospan-run-again-btn');
+  const ospanInfoSection = document.getElementById('ospan-info-section');
+  const ospanStatsChart = document.getElementById('ospan-stats-chart');
+
+  // UFOV Elements
+  const ufovScreenStart = document.getElementById('ufov-screen-start');
+  const ufovStartBtn = document.getElementById('ufov-start-btn');
+  const ufovScreenPlay = document.getElementById('ufov-screen-play');
+  const ufovTrialPill = document.getElementById('ufov-trial-pill');
+  const ufovSoaPill = document.getElementById('ufov-soa-pill');
+  const ufovArena = document.getElementById('ufov-arena');
+  const ufovResponsePanel = document.getElementById('ufov-response-panel');
+  const ufovPromptText = document.getElementById('ufov-prompt-text');
+  const ufovCenterChoiceRow = document.getElementById('ufov-center-choice-row');
+  const ufovCarBtn = document.getElementById('ufov-car-btn');
+  const ufovTruckBtn = document.getElementById('ufov-truck-btn');
+  const ufovScreenResults = document.getElementById('ufov-screen-results');
+  const ufovResThreshold = document.getElementById('ufov-res-threshold');
+  const ufovResPercentile = document.getElementById('ufov-res-percentile');
+  const ufovResAccuracy = document.getElementById('ufov-res-accuracy');
+  const ufovResCenterAcc = document.getElementById('ufov-res-center-acc');
+  const ufovResMinSoa = document.getElementById('ufov-res-min-soa');
+  const ufovResPeriphAcc = document.getElementById('ufov-res-periph-acc');
+  const ufovResNormLabel = document.getElementById('ufov-res-norm-label');
+  const ufovRunAgainBtn = document.getElementById('ufov-run-again-btn');
+  const ufovInfoSection = document.getElementById('ufov-info-section');
+  const ufovStatsChart = document.getElementById('ufov-stats-chart');
+
+  // Visual Tracking (MOT) Elements
+  const motScreenStart = document.getElementById('mot-screen-start');
+  const motStartBtn = document.getElementById('mot-start-btn');
+  const motScreenPlay = document.getElementById('mot-screen-play');
+  const motTrialPill = document.getElementById('mot-trial-pill');
+  const motLoadPill = document.getElementById('mot-load-pill');
+  const motPhasePill = document.getElementById('mot-phase-pill');
+  const motArena = document.getElementById('mot-arena');
+  const motSubmitBtn = document.getElementById('mot-submit-btn');
+  const motScreenResults = document.getElementById('mot-screen-results');
+  const motResCapacity = document.getElementById('mot-res-capacity');
+  const motResPercentile = document.getElementById('mot-res-percentile');
+  const motResAccuracy = document.getElementById('mot-res-accuracy');
+  const motResHits = document.getElementById('mot-res-hits');
+  const motResPeak = document.getElementById('mot-res-peak');
+  const motRunAgainBtn = document.getElementById('mot-run-again-btn');
+  const motInfoSection = document.getElementById('mot-info-section');
+  const motStatsChart = document.getElementById('mot-stats-chart');
+
+  // Left-Hand Melody & Rhythm Elements
+  const mtScreenStart = document.getElementById('mt-screen-start');
+  const mtStartBtn = document.getElementById('mt-start-btn');
+  const mtScreenPlay = document.getElementById('mt-screen-play');
+  const mtTrialPill = document.getElementById('mt-trial-pill');
+  const mtLengthPill = document.getElementById('mt-length-pill');
+  const mtPhasePill = document.getElementById('mt-phase-pill');
+  const mtBeatDots = document.getElementById('mt-beat-dots');
+  const mtPadGrid = document.getElementById('mt-pad-grid');
+  const mtScreenResults = document.getElementById('mt-screen-results');
+  const mtResScore = document.getElementById('mt-res-score');
+  const mtResPercentile = document.getElementById('mt-res-percentile');
+  const mtResPitchAcc = document.getElementById('mt-res-pitch-acc');
+  const mtResPitchDetail = document.getElementById('mt-res-pitch-detail');
+  const mtResPerfect = document.getElementById('mt-res-perfect');
+  const mtResIoiErr = document.getElementById('mt-res-ioi-err');
+  const mtRunAgainBtn = document.getElementById('mt-run-again-btn');
+  const mtInfoSection = document.getElementById('mt-info-section');
+  const mtStatsChart = document.getElementById('mt-stats-chart');
+
+  // Object-Location Memory Elements
+  const olScreenStart = document.getElementById('ol-screen-start');
+  const olStartBtn = document.getElementById('ol-start-btn');
+  const olScreenPlay = document.getElementById('ol-screen-play');
+  const olTrialPill = document.getElementById('ol-trial-pill');
+  const olLoadPill = document.getElementById('ol-load-pill');
+  const olPhasePill = document.getElementById('ol-phase-pill');
+  const olCueWrap = document.getElementById('ol-cue-wrap');
+  const olCueSymbol = document.getElementById('ol-cue-symbol');
+  const olCueProgress = document.getElementById('ol-cue-progress');
+  const olGrid = document.getElementById('ol-grid');
+  const olScreenResults = document.getElementById('ol-screen-results');
+  const olResScore = document.getElementById('ol-res-score');
+  const olResPercentile = document.getElementById('ol-res-percentile');
+  const olResPlaced = document.getElementById('ol-res-placed');
+  const olResPerfect = document.getElementById('ol-res-perfect');
+  const olResPeak = document.getElementById('ol-res-peak');
+  const olRunAgainBtn = document.getElementById('ol-run-again-btn');
+  const olInfoSection = document.getElementById('ol-info-section');
+  const olStatsChart = document.getElementById('ol-stats-chart');
+
+  // All Scores Table Elements
+  const scoresScreen = document.getElementById('scores-screen');
+  const scoresMainHeading = document.getElementById('scores-main-heading');
+  const tabScoreTableBtn = document.getElementById('tab-score-table-btn');
+  const tabBrainMapBtn = document.getElementById('tab-brain-map-btn');
+  const scoresTableView = document.getElementById('scores-table-view');
+  const brainMapView = document.getElementById('brain-map-view');
+  const scoresTableBody = document.getElementById('scores-table-body');
+  const scoresBackBtn = document.getElementById('scores-back-btn');
+  const scoresCompletedFirstToggle = document.getElementById('scores-completed-first-toggle');
+  const bmSvgContainer = document.getElementById('bm-svg-container');
+  const bmCanvasSubtitle = document.getElementById('bm-canvas-subtitle');
+  const bmDetailPanel = document.getElementById('bm-detail-panel');
+
+  // Shared Sound & Drawer Elements
+  const soundToggleBtn = document.getElementById('sound-toggle-btn');
+  const soundIconOn = document.getElementById('sound-icon-on');
+  const soundIconOff = document.getElementById('sound-icon-off');
+
+  const customizeDrawer = document.getElementById('customize-drawer');
+  const openCustomizeBtn = document.getElementById('open-customize-btn');
+  const closeCustomizeBtn = document.getElementById('close-customize-btn');
+  const cfgStartLevel = document.getElementById('cfg-start-level');
+  const cfgStartLevelVal = document.getElementById('cfg-start-level-val');
+  const cfgVmStartLevel = document.getElementById('cfg-vm-start-level');
+  const cfgVmStartLevelVal = document.getElementById('cfg-vm-start-level-val');
+  const cfgNmStartLevel = document.getElementById('cfg-nm-start-level');
+  const cfgNmStartLevelVal = document.getElementById('cfg-nm-start-level-val');
+  const cfgSmStartLevel = document.getElementById('cfg-sm-start-level');
+  const cfgSmStartLevelVal = document.getElementById('cfg-sm-start-level-val');
+  const cfgFkPause = document.getElementById('cfg-fk-pause');
+  const cfgFkPauseVal = document.getElementById('cfg-fk-pause-val');
+  const cfgNbLevel = document.getElementById('cfg-nb-level');
+  const cfgNbLevelVal = document.getElementById('cfg-nb-level-val');
+  const cfgColorNameTag = document.getElementById('cfg-color-name-tag');
+  const cfgCanvasWheel = document.getElementById('cfg-canvas-wheel');
+  const cfgAccentWheel = document.getElementById('cfg-accent-wheel');
+  const applySettingsBtn = document.getElementById('apply-settings-btn');
+  const resetBestBtn = document.getElementById('reset-best-btn');
+
+  /* =========================================================
+     CONTINUOUS N-BACK IMPLEMENTATION (SINGLE / DUAL / QUAD)
+     ========================================================= */
+  const NBACK_LETTERS = ['C', 'H', 'K', 'L', 'Q', 'R', 'S', 'T'];
+  const NBACK_POSITIONS = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+  const NBACK_COLORS = [
+    { id: 'gold', hex: '#ffd154' },
+    { id: 'cyan', hex: '#38bdf8' },
+    { id: 'coral', hex: '#fb7185' },
+    { id: 'emerald', hex: '#34d399' }
+  ];
+  const NBACK_SHAPES = ['circle', 'triangle', 'square', 'diamond'];
+
+  function generateChannelStream(values, n, totalItems, matchRate = 0.30) {
+    const items = [];
+    const targets = [];
+    for (let i = 0; i < n; i++) {
+      let val = values[Math.floor(Math.random() * values.length)];
+      if (i > 0 && val === items[i - 1]) {
+        val = values[(values.indexOf(val) + 1) % values.length];
+      }
+      items.push(val);
+      targets.push(false);
+    }
+
+    const scorableCount = totalItems - n;
+    const targetCount = Math.max(1, Math.round(scorableCount * matchRate));
+    const flags = Array.from({ length: scorableCount }, (_, idx) => idx < targetCount);
+    for (let i = flags.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = flags[i];
+      flags[i] = flags[j];
+      flags[j] = tmp;
+    }
+
+    for (let k = 0; k < scorableCount; k++) {
+      const idx = n + k;
+      const nBackVal = items[idx - n];
+      if (flags[k]) {
+        items.push(nBackVal);
+        targets.push(true);
+      } else {
+        const others = values.filter((v) => v !== nBackVal);
+        items.push(others[Math.floor(Math.random() * others.length)]);
+        targets.push(false);
+      }
+    }
+    return { items, targets };
+  }
+
+  function buildNBackSequence(n, modality) {
+    const totalItems = 20 + n * 2;
+    const letterStream = generateChannelStream(NBACK_LETTERS, n, totalItems, 0.30);
+    const posStream = generateChannelStream(NBACK_POSITIONS, n, totalItems, 0.30);
+    const colorIds = NBACK_COLORS.map((c) => c.id);
+    const colorStream = generateChannelStream(colorIds, n, totalItems, 0.30);
+    const shapeStream = generateChannelStream(NBACK_SHAPES, n, totalItems, 0.30);
+
+    const seq = [];
+    for (let i = 0; i < totalItems; i++) {
+      seq.push({
+        letter: letterStream.items[i],
+        pos: posStream.items[i],
+        color: colorStream.items[i],
+        shape: shapeStream.items[i],
+        targets: {
+          letter: letterStream.targets[i],
+          pos: posStream.targets[i],
+          color: colorStream.targets[i],
+          shape: shapeStream.targets[i]
+        }
+      });
+    }
+    return seq;
+  }
+
+  function getActiveNBackChannels(modality) {
+    if (modality === 'quad') return ['pos', 'color', 'shape', 'letter'];
+    if (modality === 'dual') return ['pos', 'letter'];
+    return ['letter'];
+  }
+
+  function renderNBackSpatialStimulus(item, modality) {
+    nbSpatialGrid.innerHTML = '';
+    const colorObj = NBACK_COLORS.find((c) => c.id === item.color) || NBACK_COLORS[0];
+    const fillHex = modality === 'quad' ? colorObj.hex : '#ffd154';
+
+    for (let cellIdx = 0; cellIdx < 9; cellIdx++) {
+      const cell = document.createElement('div');
+      const isActive = cellIdx === item.pos;
+      cell.className = `nb-grid-cell${isActive ? ' active-cell' : ''}`;
+
+      if (isActive) {
+        if (modality === 'dual') {
+          cell.innerHTML = `<span style="font-size:1.75rem;font-weight:800;color:#ffffff;line-height:1;">${item.letter}</span>`;
+        } else {
+          let shapeSvg = '';
+          if (item.shape === 'circle') {
+            shapeSvg = `<circle cx="24" cy="24" r="18" fill="${fillHex}" />`;
+          } else if (item.shape === 'square') {
+            shapeSvg = `<rect x="7" y="7" width="34" height="34" rx="5" fill="${fillHex}" />`;
+          } else if (item.shape === 'triangle') {
+            shapeSvg = `<polygon points="24,5 43,41 5,41" fill="${fillHex}" />`;
+          } else {
+            shapeSvg = `<polygon points="24,4 44,24 24,44 4,24" fill="${fillHex}" />`;
+          }
+          cell.innerHTML = `
+            <div style="position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;">
+              <svg width="48" height="48" viewBox="0 0 48 48" style="position:absolute;inset:0;">${shapeSvg}</svg>
+              <span style="position:relative;z-index:2;font-size:1.25rem;font-weight:900;color:#111827;line-height:1;">${item.letter}</span>
+            </div>
+          `;
+        }
+      }
+      nbSpatialGrid.appendChild(cell);
+    }
+  }
+
+  function updateNBackHud() {
+    const total = nbState.sequence.length || (20 + prefs.nbLevel * 2);
+    const shown = nbState.phase === 'start'
+      ? 0
+      : Math.min(total, nbState.currentIndex + (nbState.phase === 'results' ? 0 : 1));
+    if (nbHudTrial) nbHudTrial.textContent = `${shown} / ${total}`;
+    if (nbHudLevel) nbHudLevel.textContent = `${prefs.nbLevel}-Back`;
+    if (nbMatchLabel) nbMatchLabel.textContent = `Match (${prefs.nbLevel}-Back)`;
+  }
+
+  function showNBackScreen(name) {
+    hideAllScreens();
+    if (name === 'start') nbScreenStart.classList.remove('hidden');
+    if (name === 'play') nbScreenPlay.classList.remove('hidden');
+    if (name === 'results') nbScreenResults.classList.remove('hidden');
+    updateNBackHud();
+  }
+
+  function runNextNBackItem() {
+    clearNBackTimers();
+    if (nbState.currentIndex >= nbState.sequence.length) {
+      finishNBackRun();
+      return;
+    }
+
+    const item = nbState.sequence[nbState.currentIndex];
+    const total = nbState.sequence.length;
+    const modLabel = nbState.modality === 'quad' ? 'QUAD' : nbState.modality === 'dual' ? 'DUAL' : 'SINGLE';
+
+    nbState.phase = 'stream';
+    nbState.pressedChannels = new Set();
+    nbState.stepTimestamp = performance.now();
+
+    nbTrialCounter.textContent = `ITEM ${nbState.currentIndex + 1} OF ${total} · ${modLabel} ${nbState.n}-BACK`;
+
+    // Toggle Single vs Dual/Quad stimulus & controls
+    const isSingle = nbState.modality === 'single';
+    nbLetterBox.classList.toggle('hidden', !isSingle);
+    nbSpatialGrid.classList.toggle('hidden', isSingle);
+    nbMatchBtn.classList.toggle('hidden', !isSingle);
+    nbDualControls.classList.toggle('hidden', nbState.modality !== 'dual');
+    nbQuadControls.classList.toggle('hidden', nbState.modality !== 'quad');
+
+    document.querySelectorAll('.nb-mod-btn').forEach((btn) => btn.classList.remove('pressed'));
+
+    if (isSingle) {
+      nbLetterBox.classList.remove('responded');
+      nbLetterDisplay.textContent = item.letter;
+      nbLetterDisplay.classList.remove('hidden');
+    } else {
+      renderNBackSpatialStimulus(item, nbState.modality);
+    }
+
+    showNBackScreen('play');
+
+    const stimDurationMs = nbState.modality === 'quad' ? 950 : nbState.modality === 'dual' ? 750 : 500;
+    const stepIntervalMs = nbState.modality === 'quad' ? 3200 : nbState.modality === 'dual' ? 2800 : 2500;
+
+    scheduleNBackTimer(() => {
+      if (nbState.phase !== 'stream' || activeTask !== 'nback') return;
+      if (isSingle) {
+        nbLetterDisplay.classList.add('hidden');
+      } else {
+        nbSpatialGrid.querySelectorAll('.nb-grid-cell').forEach((c) => {
+          c.classList.remove('active-cell');
+          c.innerHTML = '';
+        });
+      }
+    }, stimDurationMs);
+
+    scheduleNBackTimer(() => {
+      if (nbState.phase !== 'stream' || activeTask !== 'nback') return;
+      const channels = getActiveNBackChannels(nbState.modality);
+      const pressedSnapshot = new Set(nbState.pressedChannels);
+      nbState.records.push({
+        index: nbState.currentIndex,
+        scorable: nbState.currentIndex >= nbState.n,
+        targets: { ...item.targets },
+        pressed: pressedSnapshot,
+        channels
+      });
+      nbState.currentIndex += 1;
+      runNextNBackItem();
+    }, stepIntervalMs);
+  }
+
+  function handleNBackChannelPress(channel) {
+    if (activeTask !== 'nback') return;
+    if (nbState.phase !== 'stream') return;
+    const allowed = getActiveNBackChannels(nbState.modality);
+    if (!allowed.includes(channel) || nbState.pressedChannels.has(channel)) return;
+
+    nbState.pressedChannels.add(channel);
+    const item = nbState.sequence[nbState.currentIndex];
+    const isHit = Boolean(item && item.targets[channel]);
+
+    if (nbState.modality === 'single') {
+      nbLetterBox.classList.add('responded');
+    } else {
+      const btn = document.querySelector(`.nb-mod-btn[data-nb-channel="${channel}"]`);
+      if (btn) btn.classList.add('pressed');
+    }
+
+    playChimpTone(isHit ? 'pick' : 'error', isHit ? 8 : 4);
+  }
+
+  function handleNBackMatchPress() {
+    handleNBackChannelPress('letter');
+  }
+
+  /* =========================================================
+     WEB AUDIO API FEEDBACK
+     ========================================================= */
+  let audioCtx = null;
+
+  function getAudioContext() {
+    if (!audioCtx) {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+      }
+    }
+    if (audioCtx && audioCtx.state === 'suspended') {
+      audioCtx.resume().catch(() => {});
+    }
+    return audioCtx;
+  }
+
+  function playChimpTone(type, stepIndex = 1) {
+    if (!soundEnabled) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === 'pick') {
+        const freq = Math.min(920, 320 + stepIndex * 24);
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      } else if (type === 'win') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.07);
+        osc.frequency.setValueAtTime(783.99, now + 0.14);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.31);
+      } else if (type === 'error') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(165, now);
+        osc.frequency.linearRampToValueAtTime(115, now + 0.24);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.27);
+      }
+    } catch (e) {}
+  }
+
+  function playVisualCue(type, comboCount = 1) {
+    if (!soundEnabled) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === 'reveal') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(293.66, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.14);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+        osc.start(now);
+        osc.stop(now + 0.23);
+      } else if (type === 'recall') {
+        const semitoneStep = Math.min(18, comboCount - 1);
+        const freq = 349.23 * Math.pow(2, semitoneStep / 12);
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (type === 'mistake') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(146.83, now);
+        osc.frequency.linearRampToValueAtTime(110, now + 0.18);
+        gain.gain.setValueAtTime(0.1, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.21);
+      } else if (type === 'success') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.setValueAtTime(659.25, now + 0.08);
+        osc.frequency.setValueAtTime(1046.5, now + 0.16);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      }
+    } catch (e) {}
+  }
+
+  const SEQUENCE_TILE_FREQS = [
+    261.63, 293.66, 329.63, 349.23, 392.00, 440.00, 493.88, 523.25, 587.33
+  ];
+
+  function playSequenceTileTone(tileIndex) {
+    if (!soundEnabled) return;
+    const ctx = getAudioContext();
+    if (!ctx) return;
+
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      const freq = SEQUENCE_TILE_FREQS[tileIndex % SEQUENCE_TILE_FREQS.length] || 440;
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.11, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } catch (e) {}
+  }
+
+  /* =========================================================
+     TIMER CLEANUP UTILITIES
+     ========================================================= */
+  function clearChimpTimers() {
+    if (chimpState.studyTimerId !== null) {
+      clearTimeout(chimpState.studyTimerId);
+      chimpState.studyTimerId = null;
+    }
+    if (chimpState.feedbackTimerId !== null) {
+      clearTimeout(chimpState.feedbackTimerId);
+      chimpState.feedbackTimerId = null;
+    }
+    timerBarWrap.classList.add('hidden');
+    timerBarFill.style.transition = 'none';
+    timerBarFill.style.transform = 'scaleX(1)';
+  }
+
+  function clearVisualTimers() {
+    while (vmState.timers.length > 0) {
+      clearTimeout(vmState.timers.pop());
+    }
+  }
+
+  function scheduleVisualTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = vmState.timers.indexOf(id);
+      if (idx !== -1) vmState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    vmState.timers.push(id);
+    return id;
+  }
+
+  function clearNumberTimers() {
+    while (nmState.timers.length > 0) {
+      clearTimeout(nmState.timers.pop());
+    }
+  }
+
+  function scheduleNumberTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = nmState.timers.indexOf(id);
+      if (idx !== -1) nmState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    nmState.timers.push(id);
+    return id;
+  }
+
+  function clearSequenceTimers() {
+    while (smState.timers.length > 0) {
+      clearTimeout(smState.timers.pop());
+    }
+  }
+
+  function scheduleSequenceTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = smState.timers.indexOf(id);
+      if (idx !== -1) smState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    smState.timers.push(id);
+    return id;
+  }
+
+  function clearReactionTimers() {
+    if (rtState.waitTimerId !== null) {
+      clearTimeout(rtState.waitTimerId);
+      rtState.waitTimerId = null;
+    }
+  }
+
+  function clearFlankerTimers() {
+    while (fkState.timers.length > 0) {
+      clearTimeout(fkState.timers.pop());
+    }
+  }
+
+  function scheduleFlankerTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = fkState.timers.indexOf(id);
+      if (idx !== -1) fkState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    fkState.timers.push(id);
+    return id;
+  }
+
+  function clearPosnerTimers() {
+    while (pcState.timers.length > 0) {
+      clearTimeout(pcState.timers.pop());
+    }
+  }
+
+  function schedulePosnerTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = pcState.timers.indexOf(id);
+      if (idx !== -1) pcState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    pcState.timers.push(id);
+    return id;
+  }
+
+  function clearStopSignalTimers() {
+    while (sstState.timers.length > 0) {
+      clearTimeout(sstState.timers.pop());
+    }
+  }
+
+  function scheduleStopSignalTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = sstState.timers.indexOf(id);
+      if (idx !== -1) sstState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    sstState.timers.push(id);
+    return id;
+  }
+
+  function clearGoNoGoTimers() {
+    while (gngState.timers.length > 0) {
+      clearTimeout(gngState.timers.pop());
+    }
+  }
+
+  function scheduleGoNoGoTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = gngState.timers.indexOf(id);
+      if (idx !== -1) gngState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    gngState.timers.push(id);
+    return id;
+  }
+
+  function clearVisualSearchTimers() {
+    while (vsState.timers.length > 0) {
+      clearTimeout(vsState.timers.pop());
+    }
+  }
+
+  function scheduleVisualSearchTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = vsState.timers.indexOf(id);
+      if (idx !== -1) vsState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    vsState.timers.push(id);
+    return id;
+  }
+
+  function clearMentalRotationTimers() {
+    while (mrState.timers.length > 0) {
+      clearTimeout(mrState.timers.pop());
+    }
+  }
+
+  function scheduleMentalRotationTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = mrState.timers.indexOf(id);
+      if (idx !== -1) mrState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    mrState.timers.push(id);
+    return id;
+  }
+
+  function clearNBackTimers() {
+    while (nbState.timers.length > 0) {
+      clearTimeout(nbState.timers.pop());
+    }
+  }
+
+  function scheduleNBackTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = nbState.timers.indexOf(id);
+      if (idx !== -1) nbState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    nbState.timers.push(id);
+    return id;
+  }
+
+  function clearTaskSwitchingTimers() {
+    while (tsState.timers.length > 0) {
+      clearTimeout(tsState.timers.pop());
+    }
+  }
+
+  function scheduleTaskSwitchingTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = tsState.timers.indexOf(id);
+      if (idx !== -1) tsState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    tsState.timers.push(id);
+    return id;
+  }
+
+  function clearStroopTimers() {
+    while (stState.timers.length > 0) {
+      clearTimeout(stState.timers.pop());
+    }
+  }
+
+  function scheduleStroopTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = stState.timers.indexOf(id);
+      if (idx !== -1) stState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    stState.timers.push(id);
+    return id;
+  }
+
+  function clearTrailMakingTimers() {
+    if (tmtState.rafId !== null) {
+      cancelAnimationFrame(tmtState.rafId);
+      tmtState.rafId = null;
+    }
+  }
+
+  function clearTolTimers() {
+    while (tolState.timers.length > 0) {
+      clearTimeout(tolState.timers.pop());
+    }
+  }
+
+  function scheduleTolTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = tolState.timers.indexOf(id);
+      if (idx !== -1) tolState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    tolState.timers.push(id);
+    return id;
+  }
+
+  function clearOspanTimers() {
+    while (ospanState.timers.length > 0) {
+      clearTimeout(ospanState.timers.pop());
+    }
+  }
+
+  function scheduleOspanTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = ospanState.timers.indexOf(id);
+      if (idx !== -1) ospanState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    ospanState.timers.push(id);
+    return id;
+  }
+
+  function clearUfovTimers() {
+    while (ufovState.timers.length > 0) {
+      clearTimeout(ufovState.timers.pop());
+    }
+  }
+
+  function scheduleUfovTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = ufovState.timers.indexOf(id);
+      if (idx !== -1) ufovState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    ufovState.timers.push(id);
+    return id;
+  }
+
+  function clearMotTimers() {
+    if (motState.rafId !== null) {
+      cancelAnimationFrame(motState.rafId);
+      motState.rafId = null;
+    }
+    while (motState.timers.length > 0) {
+      clearTimeout(motState.timers.pop());
+    }
+  }
+
+  function scheduleMotTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = motState.timers.indexOf(id);
+      if (idx !== -1) motState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    motState.timers.push(id);
+    return id;
+  }
+
+  function clearMtTimers() {
+    while (mtState.timers.length > 0) {
+      clearTimeout(mtState.timers.pop());
+    }
+  }
+
+  function scheduleMtTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = mtState.timers.indexOf(id);
+      if (idx !== -1) mtState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    mtState.timers.push(id);
+    return id;
+  }
+
+  function clearOlTimers() {
+    while (olState.timers.length > 0) {
+      clearTimeout(olState.timers.pop());
+    }
+  }
+
+  function scheduleOlTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = olState.timers.indexOf(id);
+      if (idx !== -1) olState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    olState.timers.push(id);
+    return id;
+  }
+
+  /* =========================================================
+     MODE SWITCHING (SEARCHABLE DROPDOWN + LAST 3 PLAYED)
+     ========================================================= */
+  function renderTaskDropdownLists(filterQuery = '') {
+    const query = filterQuery.trim().toLowerCase();
+    const currentMeta = TASKS_CATALOG.find((t) => t.id === activeTask);
+    if (currentMeta) {
+      if (taskCurrentNum) taskCurrentNum.textContent = `#${currentMeta.number}`;
+      taskCurrentLabel.textContent = currentMeta.name;
+      if (taskCurrentTag) taskCurrentTag.textContent = currentMeta.tag;
+    }
+
+    if (!query && recentTasks.length > 0) {
+      taskRecentSection.classList.remove('hidden');
+      taskAllLabel.textContent = 'All Tasks (A–Z)';
+      taskRecentList.innerHTML = '';
+
+      recentTasks.slice(0, 3).forEach((taskId) => {
+        const item = TASKS_CATALOG.find((t) => t.id === taskId);
+        if (!item) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `task-option${item.id === activeTask ? ' active' : ''}`;
+        btn.innerHTML = `<span class="task-option-num">#${item.number}</span><span class="task-option-body"><span>${item.name}</span><span class="task-option-tag">${item.tag}</span></span>`;
+        btn.addEventListener('click', () => {
+          closeTaskDropdown();
+          switchTask(item.id);
+        });
+        taskRecentList.appendChild(btn);
+      });
+    } else {
+      taskRecentSection.classList.add('hidden');
+      taskAllLabel.textContent = query ? 'Matching Tasks' : 'All Tasks (A–Z)';
+    }
+
+    const filtered = TASKS_CATALOG.filter(
+      (t) =>
+        t.name.toLowerCase().includes(query) ||
+        t.tag.toLowerCase().includes(query) ||
+        `#${t.number}`.includes(query)
+    );
+
+    taskAllList.innerHTML = '';
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'task-empty-msg';
+      empty.textContent = 'No matching games found';
+      taskAllList.appendChild(empty);
+      return;
+    }
+
+    filtered.forEach((item, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.taskId = item.id;
+      btn.className = `task-option${item.id === activeTask ? ' active' : ''}${query && idx === 0 ? ' highlighted' : ''}`;
+      btn.innerHTML = `<span class="task-option-num">#${item.number}</span><span class="task-option-body"><span>${item.name}</span><span class="task-option-tag">${item.tag}</span></span>`;
+      btn.addEventListener('click', () => {
+        closeTaskDropdown();
+        switchTask(item.id);
+      });
+      taskAllList.appendChild(btn);
+    });
+  }
+
+  function openTaskDropdown() {
+    taskDropdown.classList.add('open');
+    taskDropdownMenu.classList.remove('hidden');
+    taskDropdownTrigger.setAttribute('aria-expanded', 'true');
+    taskSearchInput.value = '';
+    renderTaskDropdownLists('');
+    requestAnimationFrame(() => taskSearchInput.focus());
+  }
+
+  function closeTaskDropdown() {
+    taskDropdown.classList.remove('open');
+    taskDropdownMenu.classList.add('hidden');
+    taskDropdownTrigger.setAttribute('aria-expanded', 'false');
+  }
+
+  function hideAllScreens() {
+    screenStart.classList.add('hidden');
+    screenBoard.classList.add('hidden');
+    screenIntermission.classList.add('hidden');
+    screenResults.classList.add('hidden');
+    vmScreenStart.classList.add('hidden');
+    vmScreenBoard.classList.add('hidden');
+    vmScreenResults.classList.add('hidden');
+    nmScreenStart.classList.add('hidden');
+    nmScreenReveal.classList.add('hidden');
+    nmScreenRecall.classList.add('hidden');
+    nmScreenFeedback.classList.add('hidden');
+    smScreenStart.classList.add('hidden');
+    smScreenBoard.classList.add('hidden');
+    smScreenResults.classList.add('hidden');
+    vbmScreenStart.classList.add('hidden');
+    vbmScreenPlay.classList.add('hidden');
+    vbmScreenResults.classList.add('hidden');
+    rtScreenStart.classList.add('hidden');
+    rtScreenPlay.classList.add('hidden');
+    rtScreenResults.classList.add('hidden');
+    fkScreenStart.classList.add('hidden');
+    fkScreenPlay.classList.add('hidden');
+    fkScreenResults.classList.add('hidden');
+    pcScreenStart.classList.add('hidden');
+    pcScreenPlay.classList.add('hidden');
+    pcScreenResults.classList.add('hidden');
+    sstScreenStart.classList.add('hidden');
+    sstScreenPlay.classList.add('hidden');
+    sstScreenBreak.classList.add('hidden');
+    sstScreenResults.classList.add('hidden');
+    gngScreenStart.classList.add('hidden');
+    gngScreenPlay.classList.add('hidden');
+    gngScreenResults.classList.add('hidden');
+    vsScreenStart.classList.add('hidden');
+    vsScreenPlay.classList.add('hidden');
+    vsScreenResults.classList.add('hidden');
+    mrScreenStart.classList.add('hidden');
+    mrScreenPlay.classList.add('hidden');
+    mrScreenResults.classList.add('hidden');
+    nbScreenStart.classList.add('hidden');
+    nbScreenPlay.classList.add('hidden');
+    nbScreenResults.classList.add('hidden');
+    tsScreenStart.classList.add('hidden');
+    tsScreenPlay.classList.add('hidden');
+    tsScreenResults.classList.add('hidden');
+    stScreenStart.classList.add('hidden');
+    stScreenPlay.classList.add('hidden');
+    stScreenResults.classList.add('hidden');
+    iatScreenStart.classList.add('hidden');
+    iatScreenIntro.classList.add('hidden');
+    iatScreenPlay.classList.add('hidden');
+    iatScreenPost.classList.add('hidden');
+    iatScreenResults.classList.add('hidden');
+    tolScreenStart.classList.add('hidden');
+    tolScreenPlay.classList.add('hidden');
+    tolScreenResults.classList.add('hidden');
+    tmtScreenIntro.classList.add('hidden');
+    tmtScreenPlay.classList.add('hidden');
+    tmtScreenResults.classList.add('hidden');
+    ospanScreenStart.classList.add('hidden');
+    ospanScreenPlay.classList.add('hidden');
+    ospanScreenResults.classList.add('hidden');
+    ufovScreenStart.classList.add('hidden');
+    ufovScreenPlay.classList.add('hidden');
+    ufovScreenResults.classList.add('hidden');
+    motScreenStart.classList.add('hidden');
+    motScreenPlay.classList.add('hidden');
+    motScreenResults.classList.add('hidden');
+    mtScreenStart.classList.add('hidden');
+    mtScreenPlay.classList.add('hidden');
+    mtScreenResults.classList.add('hidden');
+    olScreenStart.classList.add('hidden');
+    olScreenPlay.classList.add('hidden');
+    olScreenResults.classList.add('hidden');
+    scoresScreen.classList.add('hidden');
+    stageEl.classList.remove('rt-wait', 'rt-go', 'rt-interactive');
+  }
+
+  function switchTask(mode) {
+    if (activeTask === mode) {
+      recordRecentTask(mode);
+      renderTaskDropdownLists('');
+      if (!scoresScreen.classList.contains('hidden')) {
+        resetActiveTaskToStart();
+      }
+      return;
+    }
+    clearChimpTimers();
+    clearVisualTimers();
+    clearNumberTimers();
+    clearSequenceTimers();
+    clearReactionTimers();
+    clearFlankerTimers();
+    clearPosnerTimers();
+    clearStopSignalTimers();
+    clearGoNoGoTimers();
+    clearVisualSearchTimers();
+    clearMentalRotationTimers();
+    clearNBackTimers();
+    clearTaskSwitchingTimers();
+    clearStroopTimers();
+    clearTolTimers();
+    clearTrailMakingTimers();
+    clearOspanTimers();
+    clearUfovTimers();
+    clearMotTimers();
+    clearMtTimers();
+    clearOlTimers();
+    activeTask = mode;
+    recordRecentTask(mode);
+    renderTaskDropdownLists('');
+
+    [
+      chimpHudStats, vmHudStats, nmHudStats, smHudStats, vbmHudStats,
+      rtHudStats, fkHudStats, pcHudStats, sstHudStats, gngHudStats,
+      vsHudStats, mrHudStats, nbHudStats, tsHudStats, stHudStats, iatHudStats
+    ].forEach((el) => {
+      if (el) el.classList.add('hidden');
+    });
+
+    chimpInfoSection.classList.toggle('hidden', mode !== 'chimp');
+    vmInfoSection.classList.toggle('hidden', mode !== 'visual');
+    nmInfoSection.classList.toggle('hidden', mode !== 'number');
+    smInfoSection.classList.toggle('hidden', mode !== 'sequence');
+    vbmInfoSection.classList.toggle('hidden', mode !== 'verbal');
+    rtInfoSection.classList.toggle('hidden', mode !== 'reaction');
+    fkInfoSection.classList.toggle('hidden', mode !== 'flanker');
+    pcInfoSection.classList.toggle('hidden', mode !== 'posner');
+    sstInfoSection.classList.toggle('hidden', mode !== 'stopsignal');
+    gngInfoSection.classList.toggle('hidden', mode !== 'gonogo');
+    vsInfoSection.classList.toggle('hidden', mode !== 'visualsearch');
+    mrInfoSection.classList.toggle('hidden', mode !== 'mentalrotation');
+    nbInfoSection.classList.toggle('hidden', mode !== 'nback');
+    tsInfoSection.classList.toggle('hidden', mode !== 'taskswitching');
+    stInfoSection.classList.toggle('hidden', mode !== 'stroop');
+    iatInfoSection.classList.toggle('hidden', mode !== 'iat');
+    tolInfoSection.classList.toggle('hidden', mode !== 'toweroflondon');
+    tmtInfoSection.classList.toggle('hidden', mode !== 'trailmaking');
+    ospanInfoSection.classList.toggle('hidden', mode !== 'ospan');
+    ufovInfoSection.classList.toggle('hidden', mode !== 'ufov');
+    motInfoSection.classList.toggle('hidden', mode !== 'visualtracking');
+    mtInfoSection.classList.toggle('hidden', mode !== 'melodytap');
+    olInfoSection.classList.toggle('hidden', mode !== 'objectlocation');
+
+    if (mode !== 'chimp') {
+      hudRetryBtn.classList.add('hidden');
+    }
+
+    if (mode === 'chimp') {
+      resetChimpToStart();
+    } else if (mode === 'visual') {
+      resetVisualToStart();
+    } else if (mode === 'number') {
+      resetNumberToStart();
+    } else if (mode === 'sequence') {
+      resetSequenceToStart();
+    } else if (mode === 'verbal') {
+      resetVerbalToStart();
+    } else if (mode === 'reaction') {
+      resetReactionToStart();
+    } else if (mode === 'flanker') {
+      resetFlankerToStart();
+    } else if (mode === 'posner') {
+      resetPosnerToStart();
+    } else if (mode === 'stopsignal') {
+      resetStopSignalToStart();
+    } else if (mode === 'gonogo') {
+      resetGoNoGoToStart();
+    } else if (mode === 'visualsearch') {
+      resetVisualSearchToStart();
+    } else if (mode === 'mentalrotation') {
+      resetMentalRotationToStart();
+    } else if (mode === 'nback') {
+      resetNBackToStart();
+    } else if (mode === 'taskswitching') {
+      resetTaskSwitchingToStart();
+    } else if (mode === 'stroop') {
+      resetStroopToStart();
+    } else if (mode === 'toweroflondon') {
+      resetTowerOfLondonToStart();
+    } else if (mode === 'trailmaking') {
+      resetTrailMakingToStart();
+    } else if (mode === 'ospan') {
+      resetOspanToStart();
+    } else if (mode === 'ufov') {
+      resetUfovToStart();
+    } else if (mode === 'visualtracking') {
+      resetMotToStart();
+    } else if (mode === 'melodytap') {
+      resetMtToStart();
+    } else if (mode === 'objectlocation') {
+      resetOlToStart();
+    } else {
+      resetIatToStart();
+    }
+  }
+
+  /* =========================================================
+     ALL SCORES TABLE VIEW
+     ========================================================= */
+  function getTaskScoreRowData(taskId) {
+    const saved = sessionScores[taskId];
+
+    if (taskId === 'chimp' && chimpState.bestScore > 0) {
+      const bestPct = `${computeChimpPercentile(chimpState.bestScore).toFixed(1)}%`;
+      return {
+        completed: true,
+        completedAt: saved?.completedAt || 1,
+        best: `${chimpState.bestScore} numbers`,
+        latest: saved?.latest || `${chimpState.bestScore} numbers`,
+        percentile: bestPct
+      };
+    }
+    if (taskId === 'visual' && vmState.bestLevel > 0) {
+      const bestPct = `${computeVisualPercentile(vmState.bestLevel).toFixed(1)}%`;
+      return {
+        completed: true,
+        completedAt: saved?.completedAt || 1,
+        best: `Level ${vmState.bestLevel}`,
+        latest: saved?.latest || `Level ${vmState.bestLevel}`,
+        percentile: bestPct
+      };
+    }
+    if (taskId === 'number' && nmState.bestScore > 0) {
+      const bestPct = `${computeNumberMemoryPercentile(nmState.bestScore).toFixed(1)}%`;
+      return {
+        completed: true,
+        completedAt: saved?.completedAt || 1,
+        best: `Level ${nmState.bestScore}`,
+        latest: saved?.latest || `Level ${nmState.bestScore}`,
+        percentile: bestPct
+      };
+    }
+    if (taskId === 'sequence' && smState.bestScore > 0) {
+      const bestPct = `${computeSequenceMemoryPercentile(smState.bestScore).toFixed(1)}%`;
+      return {
+        completed: true,
+        completedAt: saved?.completedAt || 1,
+        best: `Level ${smState.bestScore}`,
+        latest: saved?.latest || `Level ${smState.bestScore}`,
+        percentile: bestPct
+      };
+    }
+    if (taskId === 'verbal' && vbmState.bestScore > 0) {
+      const bestPct = `${computeVerbalMemoryPercentile(vbmState.bestScore).toFixed(1)}%`;
+      return {
+        completed: true,
+        completedAt: saved?.completedAt || 1,
+        best: `${vbmState.bestScore} words`,
+        latest: saved?.latest || `${vbmState.bestScore} words`,
+        percentile: bestPct
+      };
+    }
+    if (taskId === 'reaction' && rtState.bestMean > 0) {
+      const bestPct = `${computeReactionTimePercentile(rtState.bestMean).toFixed(1)}%`;
+      return {
+        completed: true,
+        completedAt: saved?.completedAt || 1,
+        best: `${Math.round(rtState.bestMean)} ms`,
+        latest: saved?.latest || `${Math.round(rtState.bestMean)} ms`,
+        percentile: bestPct
+      };
+    }
+
+    if (saved && (saved.best || saved.latest || saved.score)) {
+      return {
+        completed: true,
+        completedAt: saved.completedAt || 1,
+        best: saved.best || saved.score || '—',
+        latest: saved.latest || saved.score || '—',
+        percentile: saved.bestPercentile || saved.percentile || '—'
+      };
+    }
+
+    return {
+      completed: false,
+      completedAt: 0,
+      best: 'Not played yet',
+      latest: '—',
+      percentile: '—'
+    };
+  }
+
+  function deleteTaskScoreEntry(taskId) {
+    if (taskId === 'chimp') {
+      chimpState.bestScore = 0;
+      saveBest(STORAGE_KEYS.chimpBest, 0);
+      updateChimpHud();
+    } else if (taskId === 'visual') {
+      vmState.bestLevel = 0;
+      saveBest(STORAGE_KEYS.vmBest, 0);
+      updateVisualHud();
+    } else if (taskId === 'number') {
+      nmState.bestScore = 0;
+      saveBest(STORAGE_KEYS.nmBest, 0);
+      updateNumberHud();
+    } else if (taskId === 'sequence') {
+      smState.bestScore = 0;
+      saveBest(STORAGE_KEYS.smBest, 0);
+      updateSequenceHud();
+    } else if (taskId === 'verbal') {
+      vbmState.bestScore = 0;
+      saveBest(STORAGE_KEYS.vbmBest, 0);
+      updateVerbalHud();
+    } else if (taskId === 'reaction') {
+      rtState.bestMean = 0;
+      saveBest(STORAGE_KEYS.rtBest, 0);
+      updateReactionHud();
+    }
+
+    delete sessionScores[taskId];
+    try {
+      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+    } catch (e) {}
+
+    renderScoresTableRows();
+  }
+
+  function renderScoresTableRows() {
+    scoresTableBody.innerHTML = '';
+    const completedFirst = scoresCompletedFirstToggle ? scoresCompletedFirstToggle.checked : true;
+
+    const rows = TASKS_CATALOG.map((task) => ({
+      task,
+      info: getTaskScoreRowData(task.id)
+    }));
+
+    if (completedFirst) {
+      rows.sort((a, b) => {
+        if (a.info.completed !== b.info.completed) {
+          return a.info.completed ? -1 : 1;
+        }
+        if (a.info.completed && b.info.completed && a.info.completedAt !== b.info.completedAt) {
+          return b.info.completedAt - a.info.completedAt;
+        }
+        return a.task.number - b.task.number;
+      });
+    }
+
+    rows.forEach(({ task, info }) => {
+      const tr = document.createElement('tr');
+      const deleteBtnHtml = info.completed
+        ? `<button type="button" class="scores-delete-mini" data-delete-task="${task.id}" title="Delete ${task.name} score entry">Delete</button>`
+        : '';
+      tr.innerHTML = `
+        <td style="opacity:0.6;font-weight:700;">#${task.number}</td>
+        <td style="font-weight:700;color:var(--text-pure);">${task.name}</td>
+        <td style="opacity:0.75;">${task.tag}</td>
+        <td style="font-weight:700;color:${!info.completed ? 'rgba(255,255,255,0.42)' : 'var(--accent-highlight)'};">${info.best}</td>
+        <td style="font-weight:600;color:${!info.completed ? 'rgba(255,255,255,0.38)' : 'var(--text-white)'};">${info.latest}</td>
+        <td style="font-weight:700;">${info.percentile}</td>
+        <td>
+          <div style="display:inline-flex;align-items:center;gap:6px;">
+            <button type="button" class="scores-play-mini" data-launch-task="${task.id}">Play</button>
+            ${deleteBtnHtml}
+          </div>
+        </td>
+      `;
+      tr.querySelector('.scores-play-mini').addEventListener('click', () => {
+        switchTask(task.id);
+      });
+      const delBtn = tr.querySelector('.scores-delete-mini');
+      if (delBtn) {
+        delBtn.addEventListener('click', () => {
+          deleteTaskScoreEntry(task.id);
+        });
+      }
+      scoresTableBody.appendChild(tr);
+    });
+  }
+
+  function openScoresTableView() {
+    clearChimpTimers();
+    clearVisualTimers();
+    clearNumberTimers();
+    clearSequenceTimers();
+    clearReactionTimers();
+    clearFlankerTimers();
+    clearPosnerTimers();
+    clearStopSignalTimers();
+    clearGoNoGoTimers();
+    clearVisualSearchTimers();
+    clearMentalRotationTimers();
+    clearNBackTimers();
+    clearTaskSwitchingTimers();
+    clearStroopTimers();
+    clearTolTimers();
+    clearTrailMakingTimers();
+    clearOspanTimers();
+    clearUfovTimers();
+    clearMotTimers();
+    clearMtTimers();
+    clearOlTimers();
+
+    hideAllScreens();
+    switchScoresSubTab('table');
+    scoresScreen.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     BRAIN MAP ONTOLOGY, RESEARCH MAPPINGS & INTERACTIVE VIEW
+     ========================================================= */
+  const SKILLS_CATALOG = {
+    visuospatial_seq_span: { id: 'visuospatial_seq_span', domain: 'Memory', label: 'Ordered spatial memory' },
+    wm_updating: { id: 'wm_updating', domain: 'Executive Control', label: 'Working-memory updating' },
+    sustained_monitoring: { id: 'sustained_monitoring', domain: 'Attention', label: 'Continuous target monitoring' },
+    distractor_filtering: { id: 'distractor_filtering', domain: 'Executive Control', label: 'Perceptual interference suppression' },
+    response_restraint: { id: 'response_restraint', domain: 'Executive Control', label: 'Prepotent motor restraint' },
+    implicit_semantic_assoc: { id: 'implicit_semantic_assoc', domain: 'Semantic & Categorization', label: 'Automatic category-valence association' },
+    mental_rotation_2d: { id: 'mental_rotation_2d', domain: 'Visuospatial', label: '2D mental spatial rotation' },
+    phonological_span: { id: 'phonological_span', domain: 'Memory', label: 'Phonological digit rehearsal' },
+    dual_task_maintenance: { id: 'dual_task_maintenance', domain: 'Executive Control', label: 'Holding items in mind while solving problems' },
+    serial_order_recall: { id: 'serial_order_recall', domain: 'Memory', label: 'Serial order recall' },
+    covert_orienting: { id: 'covert_orienting', domain: 'Attention', label: 'Covert spatial attentional orienting' },
+    visuomotor_speed: { id: 'visuomotor_speed', domain: 'Processing Speed', label: 'Visuomotor speed' },
+    spatiotemporal_seq: { id: 'spatiotemporal_seq', domain: 'Memory', label: 'Spatiotemporal sequence recall' },
+    action_cancellation: { id: 'action_cancellation', domain: 'Executive Control', label: 'Triggered motor action cancellation' },
+    semantic_conflict: { id: 'semantic_conflict', domain: 'Executive Control', label: 'Semantic conflict resolution' },
+    cognitive_shifting: { id: 'cognitive_shifting', domain: 'Executive Control', label: 'Cognitive rule shifting' },
+    lookahead_planning: { id: 'lookahead_planning', domain: 'Executive Control', label: 'Sub-goal look-ahead planning' },
+    visual_search_scan: { id: 'visual_search_scan', domain: 'Attention', label: 'Visual search' },
+    alternating_num_letter: { id: 'alternating_num_letter', domain: 'Executive Control', label: 'Alternating between numbers and letters' },
+    ordered_sequence_follow: { id: 'ordered_sequence_follow', domain: 'Attention', label: 'Following an ordered sequence' },
+    divided_visual_attention: { id: 'divided_visual_attention', domain: 'Attention', label: 'Divided central-peripheral visual attention' },
+    multifocal_tracking: { id: 'multifocal_tracking', domain: 'Attention', label: 'Dynamic multifocal object tracking' },
+    verbal_recognition: { id: 'verbal_recognition', domain: 'Memory', label: 'Verbal item recognition' },
+    static_visuospatial: { id: 'static_visuospatial', domain: 'Memory', label: 'Static visuospatial pattern recall' },
+    conjunction_search: { id: 'conjunction_search', domain: 'Attention', label: 'Feature-conjunction visual search' },
+    melodic_pitch_contour: { id: 'melodic_pitch_contour', domain: 'Auditory Perception', label: 'Melodic pitch contour & interval encoding' },
+    left_hand_rhythm_motor: { id: 'left_hand_rhythm_motor', domain: 'Motor & Sequencing', label: 'Left-hand rhythmic finger synchronization' },
+    object_location_binding: { id: 'object_location_binding', domain: 'Memory', label: 'Allocentric object-location relational binding' }
+  };
+
+  const BRAIN_REGIONS_CATALOG = [
+    {
+      id: 'dlpfc',
+      name: 'Dorsolateral Prefrontal Cortex (DLPFC)',
+      shortLabel: 'DLPFC',
+      view: 'outside',
+      domain: 'Executive Control',
+      description: 'Maintains active working-memory representations, updates rules under load, and plans multi-step sub-goal sequences.'
+    },
+    {
+      id: 'vlpfc',
+      name: 'Ventrolateral Prefrontal / Inferior Frontal Gyrus (VLPFC / IFG)',
+      shortLabel: 'VLPFC / IFG',
+      view: 'outside',
+      domain: 'Executive Control',
+      description: 'Right IFG drives motor response inhibition and action cancellation; left IFG supports phonological rehearsal and verbal selection.'
+    },
+    {
+      id: 'fef_premotor',
+      name: 'Frontal Eye Fields & Premotor Cortex (FEF / PMC)',
+      shortLabel: 'FEF / Premotor',
+      view: 'outside',
+      domain: 'Attention & Motor',
+      description: 'Directs covert spatial attention shifts, oculomotor scanning, and rapid visuomotor action preparation.'
+    },
+    {
+      id: 'motor_somato',
+      name: 'Primary Sensorimotor Cortex (M1 / S1)',
+      shortLabel: 'Sensorimotor',
+      view: 'outside',
+      domain: 'Processing Speed',
+      description: 'Executes rapid contralateral keypress responses and precise visuomotor pointer movements.'
+    },
+    {
+      id: 'spl',
+      name: 'Superior Parietal Lobule (SPL)',
+      shortLabel: 'Superior Parietal',
+      view: 'outside',
+      domain: 'Visuospatial & Attention',
+      description: 'Performs 2D mental rotation, spatial coordinate transformations, and top-down attentional orienting.'
+    },
+    {
+      id: 'ipl_tpj',
+      name: 'Inferior Parietal Lobule & TPJ (IPL / TPJ)',
+      shortLabel: 'IPL / TPJ',
+      view: 'outside',
+      domain: 'Attention & Memory',
+      description: 'Supports phonological short-term storage (left supramarginal gyrus) and stimulus-driven reorienting (right TPJ).'
+    },
+    {
+      id: 'occipital',
+      name: 'Occipital Visual Cortex (V1–V4)',
+      shortLabel: 'Visual Cortex',
+      view: 'outside',
+      domain: 'Perception',
+      description: 'Processes early visual features, color-word form discrimination, and dense target-distractor arrays.'
+    },
+    {
+      id: 'temporal_lang',
+      name: 'Lateral Temporal & Semantic Cortex',
+      shortLabel: 'Temporal Cortex',
+      view: 'outside',
+      domain: 'Semantic & Language',
+      description: 'Stores lexical representations, word meanings, and automatic semantic category associations.'
+    },
+    {
+      id: 'acc_presma',
+      name: 'Anterior Cingulate Cortex & pre-SMA (ACC / pre-SMA)',
+      shortLabel: 'ACC / pre-SMA',
+      view: 'inside',
+      domain: 'Executive Control',
+      description: 'Monitors response conflict (Stroop, Flanker), detects errors, and energizes rule switching.'
+    },
+    {
+      id: 'hippocampus_mtl',
+      name: 'Hippocampus & Medial Temporal Lobe (MTL)',
+      shortLabel: 'Hippocampus / MTL',
+      view: 'inside',
+      domain: 'Memory',
+      description: 'Encodes and retrieves item recognition traces, spatial locations, and temporal order across trials.'
+    },
+    {
+      id: 'basal_ganglia',
+      name: 'Basal Ganglia & Striatum (Caudate / Putamen)',
+      shortLabel: 'Basal Ganglia',
+      view: 'inside',
+      domain: 'Executive Control',
+      description: 'Gates working-memory updating, habit-versus-goal switching, and frontostriatal stopping loops.'
+    },
+    {
+      id: 'cerebellum',
+      name: 'Cerebellum',
+      shortLabel: 'Cerebellum',
+      view: 'inside',
+      domain: 'Motor & Sequencing',
+      description: 'Calibrates movement timing, sequential motor chunking, and predictive visuomotor coordination.'
+    },
+    {
+      id: 'corpus_callosum',
+      name: 'Corpus Callosum',
+      shortLabel: 'Corpus Callosum',
+      view: 'inside',
+      domain: 'Interhemispheric Integration',
+      description: 'Dense white-matter commissural tract integrating bilateral visual fields, cross-hemisphere attention shifts, and bimanual coordination.'
+    }
+  ];
+
+  // Editable research-backed game-to-skill and game-to-region ontology
+  const GAME_BRAIN_MAPPINGS = {
+    chimp: {
+      comparisonGroup: 'Web benchmark cohort (N = 28,000+ runs)',
+      metricLabel: 'Ordered spatial recall',
+      skills: ['visuospatial_seq_span', 'visual_search_scan', 'visuomotor_speed'],
+      regions: [
+        { regionId: 'spl', weight: 0.80, hemisphere: 'bilateral', source: 'Corbetta & Shulman (2002); Inoue & Matsuzawa (2007)', rationale: 'Encodes parallel spatial coordinates of scattered numbered tiles (w = 0.80).' },
+        { regionId: 'dlpfc', weight: 0.40, hemisphere: 'bilateral', source: 'Owen et al. (2005)', rationale: 'Maintains rapid spatial-numerical mappings across brief visual masking (w = 0.40).' }
+      ]
+    },
+    nback: {
+      comparisonGroup: 'Adult 2-back norms (Haatveit et al., 2010)',
+      metricLabel: 'Target discrimination in the specific mode played',
+      skills: ['wm_updating', 'sustained_monitoring'],
+      regions: [
+        { regionId: 'dlpfc', weight: 0.95, hemisphere: 'bilateral', source: 'Owen et al. (2005) NeuroImage meta-analysis', rationale: 'Core node for continuous working-memory updating and temporal tagging (w = 0.95).' },
+        { regionId: 'spl', weight: 0.85, hemisphere: 'bilateral', source: 'Owen et al. (2005); Rottschy et al. (2012)', rationale: 'Supports attentional refreshing and spatial stream tracking in Dual/Quad modes (w = 0.85).' },
+        { regionId: 'acc_presma', weight: 0.45, hemisphere: 'bilateral', source: 'Niendam et al. (2012)', rationale: 'Resolves lure interference from N-1 and N+1 distractors (w = 0.45).' },
+        { regionId: 'basal_ganglia', weight: 0.30, hemisphere: 'bilateral', source: 'McNab & Klingberg (2008)', rationale: 'Filters relevant target updates into frontoparietal working memory (w = 0.30).' }
+      ]
+    },
+    flanker: {
+      comparisonGroup: 'Adult arrow-flanker norms (PMC9646795)',
+      metricLabel: 'Incongruent vs. congruent cost',
+      skills: ['distractor_filtering', 'visuomotor_speed'],
+      regions: [
+        { regionId: 'acc_presma', weight: 0.80, hemisphere: 'bilateral', source: 'Botvinick et al. (2001); Fan et al. (2005)', rationale: 'Detects response conflict triggered by incongruent flanking arrows (w = 0.80).' },
+        { regionId: 'dlpfc', weight: 0.55, hemisphere: 'bilateral', source: 'Nee et al. (2007) Cogn. Affect. Behav. Neurosci.', rationale: 'Enforces top-down attentional focus on the central target arrow (w = 0.55).' },
+        { regionId: 'vlpfc', weight: 0.35, hemisphere: 'bilateral', source: 'Aron et al. (2014)', rationale: 'Suppresses competing flanker-induced motor tendencies (w = 0.35).' }
+      ]
+    },
+    gonogo: {
+      comparisonGroup: 'Adult Go/No-Go norms (PMC11117662)',
+      metricLabel: 'No-Go commission errors, interpreted alongside Go hits and RT',
+      skills: ['response_restraint', 'sustained_monitoring', 'visuomotor_speed'],
+      regions: [
+        { regionId: 'vlpfc', weight: 0.80, hemisphere: 'right', source: 'Simmonds et al. (2008) NeuroImage', rationale: 'Right inferior frontal cortex (R IFG) brakes prepotent responses on infrequent No-Go cues (w = 0.80).' },
+        { regionId: 'acc_presma', weight: 0.75, hemisphere: 'bilateral', source: 'Mostofsky & Simmonds (2008)', rationale: 'pre-SMA and dorsal ACC mediate rapid action selection vs. withholding (w = 0.75).' },
+        { regionId: 'basal_ganglia', weight: 0.40, hemisphere: 'bilateral', source: 'Aron & Poldrack (2006)', rationale: 'Frontostriatal indirect/hyperdirect pathways gate motor execution (w = 0.40).' }
+      ]
+    },
+    iat: {
+      comparisonGroup: 'Project Implicit Flowers/Insects cohort (Nosek et al., 2007)',
+      metricLabel: 'D-score (0 for all regions in percentile calculation)',
+      excludeFromColorScale: true,
+      skills: ['implicit_semantic_assoc', 'cognitive_shifting'],
+      regions: [
+        { regionId: 'temporal_lang', weight: 0, hemisphere: 'left', source: 'Greenwald et al. (1998); Phelps et al. (2000)', rationale: 'Retrieves automatic semantic and evaluative associations (weight 0 in percentile scale).' },
+        { regionId: 'acc_presma', weight: 0, hemisphere: 'bilateral', source: 'Chee et al. (2000) NeuroReport', rationale: 'Engaged during incompatible pairing blocks where habitual associations conflict (weight 0 in percentile scale).' },
+        { regionId: 'vlpfc', weight: 0, hemisphere: 'left', source: 'Cunningham et al. (2004)', rationale: 'Supports controlled semantic categorization under reversed rules (weight 0 in percentile scale).' }
+      ]
+    },
+    melodytap: {
+      comparisonGroup: 'Adult auditory-motor synchronization norms (Zatorre et al., 2002; Repp & Su, 2013)',
+      metricLabel: 'Pitch sequence accuracy + left-hand inter-tap beat timing',
+      skills: ['melodic_pitch_contour', 'left_hand_rhythm_motor', 'serial_order_recall'],
+      regions: [
+        { regionId: 'temporal_lang', weight: 0.85, hemisphere: 'right', source: 'Zatorre, Belin & Penhune (2002) TiCS', rationale: 'Right superior temporal gyrus encodes fine pitch contours and melodic intervals (w = 0.85).' },
+        { regionId: 'motor_somato', weight: 0.80, hemisphere: 'right', source: 'Chen, Penhune & Zatorre (2008) J. Cogn. Neurosci.', rationale: 'Contralateral right primary sensorimotor cortex (M1/S1) executes left-hand A/S/D/F tapping (w = 0.80).' },
+        { regionId: 'cerebellum', weight: 0.45, hemisphere: 'left', source: 'Ivry & Spencer (2004); Repp & Su (2013)', rationale: 'Ipsilateral left cerebellum calibrates millisecond inter-tap rhythm intervals for the left hand (w = 0.45).' }
+      ]
+    },
+    mentalrotation: {
+      comparisonGroup: 'Adult chronometric rotation norms (Cooper & Shepard)',
+      metricLabel: 'RT increase with rotation angle on correct trials',
+      skills: ['mental_rotation_2d'],
+      regions: [
+        { regionId: 'spl', weight: 0.95, hemisphere: 'bilateral', source: 'Zacks (2008) J. Cogn. Neurosci. meta-analysis', rationale: 'SPL/IPS computes continuous analog spatial transformations across angular disparities (w = 0.95).' },
+        { regionId: 'fef_premotor', weight: 0.45, hemisphere: 'bilateral', source: 'Kosslyn et al. (2001)', rationale: 'Dorsal premotor cortex simulates motor-assisted mental rotation of characters (w = 0.45).' }
+      ]
+    },
+    number: {
+      comparisonGroup: 'Digit span benchmark cohort (N = 24,000+ runs)',
+      metricLabel: 'Forward digit recall',
+      skills: ['phonological_span', 'serial_order_recall'],
+      regions: [
+        { regionId: 'ipl_tpj', weight: 0.75, hemisphere: 'left', source: 'Baddeley (2003) Nat. Rev. Neurosci.', rationale: 'Left supramarginal gyrus serves as the phonological short-term store (w = 0.75).' },
+        { regionId: 'vlpfc', weight: 0.70, hemisphere: 'left', source: 'Paulesu et al. (1993) Nature', rationale: 'Left IFG / Broca’s area drives subvocal articulatory rehearsal of digit strings (w = 0.70).' },
+        { regionId: 'dlpfc', weight: 0.25, hemisphere: 'left', source: 'Owen et al. (2000)', rationale: 'Left DLPFC chunks and organizes multi-digit sequences exceeding immediate span (w = 0.25).' },
+        { regionId: 'cerebellum', weight: 0.20, hemisphere: 'bilateral', source: 'Marvel & Desmond (2010) Neuropsychol. Rev.', rationale: 'Cerebellum supports articulatory timing and inner-speech phonological rehearsal (w = 0.20).' }
+      ]
+    },
+    objectlocation: {
+      comparisonGroup: 'Adult spatial paired-associates norms (Burgess et al., 2002; Crane & Milner, 2005)',
+      metricLabel: 'Object-to-grid location recall accuracy across 4–7 item loads',
+      skills: ['object_location_binding', 'static_visuospatial'],
+      regions: [
+        { regionId: 'hippocampus_mtl', weight: 0.85, hemisphere: 'right', source: 'Burgess et al. (2002); Crane & Milner (2005) Neuropsychologia', rationale: 'Right hippocampus & parahippocampal gyrus bind distinct object identities to allocentric grid locations (w = 0.85).' },
+        { regionId: 'spl', weight: 0.65, hemisphere: 'right', source: 'Todd & Marois (2004) Nature', rationale: 'Right SPL/IPS maintains spatial coordinate slots across the 4×4 array (w = 0.65).' },
+        { regionId: 'temporal_lang', weight: 0.40, hemisphere: 'right', source: 'Ungerleider & Haxby (1994)', rationale: 'Right ventral occipitotemporal cortex encodes distinct visual object identities (w = 0.40).' }
+      ]
+    },
+    ospan: {
+      comparisonGroup: 'Adult Automated O-Span norms (Redick et al., 2012, N = 6,217)',
+      metricLabel: 'Letter recall with adequate arithmetic accuracy',
+      skills: ['dual_task_maintenance', 'serial_order_recall', 'wm_updating'],
+      regions: [
+        { regionId: 'dlpfc', weight: 0.85, hemisphere: 'bilateral', source: 'Kane & Engle (2002); Osaka et al. (2003)', rationale: 'Coordinates executive attention between arithmetic verification and letter maintenance (w = 0.85).' },
+        { regionId: 'spl', weight: 0.65, hemisphere: 'bilateral', source: 'Rottschy et al. (2012)', rationale: 'SPL/IPS supports attentional refreshing across interleaved processing steps (w = 0.65).' },
+        { regionId: 'vlpfc', weight: 0.45, hemisphere: 'left', source: 'Unsworth et al. (2005)', rationale: 'Left IFG drives subvocal rehearsal of target consonants during math verification (w = 0.45).' },
+        { regionId: 'ipl_tpj', weight: 0.40, hemisphere: 'left', source: 'Unsworth et al. (2005)', rationale: 'Left supramarginal gyrus maintains phonological letter traces across distractions (w = 0.40).' },
+        { regionId: 'acc_presma', weight: 0.35, hemisphere: 'bilateral', source: 'Osaka et al. (2003) NeuroImage', rationale: 'Supports dual-task resource allocation and interference control (w = 0.35).' }
+      ]
+    },
+    posner: {
+      comparisonGroup: 'Adult spatial cueing norms (PMC7377885, N = 94)',
+      metricLabel: 'Valid-cue benefit and invalid-cue cost',
+      skills: ['covert_orienting', 'visuomotor_speed'],
+      regions: [
+        { regionId: 'spl', weight: 0.85, hemisphere: 'bilateral', source: 'Corbetta & Shulman (2002) Nat. Rev. Neurosci.', rationale: 'SPL/IPS shifts covert spatial attention following central cues during orienting (w = 0.85).' },
+        { regionId: 'fef_premotor', weight: 0.80, hemisphere: 'bilateral', source: 'Hopfinger et al. (2000)', rationale: 'FEF maintains spatial attention priority at the cued peripheral box (w = 0.80).' },
+        { regionId: 'ipl_tpj', weight: 0.75, hemisphere: 'right', source: 'Corbetta et al. (2008)', rationale: 'Right TPJ disengages and reorients attention on invalid-cue cost trials (w = 0.75).' }
+      ]
+    },
+    reaction: {
+      comparisonGroup: 'Human Benchmark cohort (81M+ trials, median 273 ms)',
+      metricLabel: 'Simple visual RT',
+      skills: ['visuomotor_speed', 'sustained_monitoring'],
+      regions: [
+        { regionId: 'occipital', weight: 0.45, hemisphere: 'bilateral', source: 'Thorpe et al. (1996)', rationale: 'Visual cortex rapidly detects global luminance/color shift from red to green (w = 0.45).' },
+        { regionId: 'motor_somato', weight: 0.40, hemisphere: 'bilateral', source: 'Naito et al. (2000)', rationale: 'Sensorimotor cortex triggers immediate corticospinal motor output upon onset (w = 0.40).' },
+        { regionId: 'cerebellum', weight: 0.15, hemisphere: 'bilateral', source: 'Ivry & Spencer (2004)', rationale: 'Cerebellum tracks variable foreperiod timing to prime readiness (w = 0.15).' }
+      ]
+    },
+    sequence: {
+      comparisonGroup: 'Spatial sequence benchmark cohort (N = 36,000+ runs)',
+      metricLabel: 'Ordered spatial sequence recall',
+      skills: ['spatiotemporal_seq', 'visuospatial_seq_span'],
+      regions: [
+        { regionId: 'spl', weight: 0.80, hemisphere: 'bilateral', source: 'Toepper et al. (2010)', rationale: 'SPL/IPS tracks sequential Corsi-style spatial transitions across the 3×3 grid (w = 0.80).' },
+        { regionId: 'dlpfc', weight: 0.50, hemisphere: 'bilateral', source: 'Bor et al. (2003) Neuron', rationale: 'Chunks sequential spatial steps into structured working-memory representations (w = 0.50).' }
+      ]
+    },
+    stopsignal: {
+      comparisonGroup: 'Adult SSRT norms (Friedman et al., 2016, N = 735)',
+      metricLabel: 'Valid stop-signal reaction time (SSRT)',
+      skills: ['action_cancellation', 'visuomotor_speed'],
+      regions: [
+        { regionId: 'vlpfc', weight: 1.00, hemisphere: 'right', source: 'Aron, Robbins & Poldrack (2014) TiCS', rationale: 'Right IFG initiates rapid stopping once the delayed red stop signal appears (w = 1.00).' },
+        { regionId: 'acc_presma', weight: 0.95, hemisphere: 'bilateral', source: 'Sharp et al. (2010) J. Neurosci.', rationale: 'pre-SMA interacts with rIFG to halt initiated motor commands (w = 0.95).' },
+        { regionId: 'basal_ganglia', weight: 0.85, hemisphere: 'bilateral', source: 'Aron & Poldrack (2006) J. Neurosci.', rationale: 'Subthalamic nucleus (STN) & basal ganglia hyperdirect loop cancels motor drive (w = 0.85).' }
+      ]
+    },
+    stroop: {
+      comparisonGroup: 'Adult 4-choice Stroop norms (Friedman et al., 2016, N = 737)',
+      metricLabel: 'Incongruent vs. congruent cost',
+      skills: ['semantic_conflict', 'distractor_filtering'],
+      regions: [
+        { regionId: 'acc_presma', weight: 0.85, hemisphere: 'bilateral', source: 'MacDonald et al. (2000) Science', rationale: 'ACC/pre-SMA detects conflict between automatic word reading and ink naming (w = 0.85).' },
+        { regionId: 'dlpfc', weight: 0.65, hemisphere: 'bilateral', source: 'MacDonald et al. (2000); Kerns et al. (2004)', rationale: 'DLPFC biases processing toward task-relevant ink color goals (w = 0.65).' },
+        { regionId: 'vlpfc', weight: 0.50, hemisphere: 'left', source: 'Nee et al. (2007)', rationale: 'Left IFG resolves lexical-semantic interference during color-word competition (w = 0.50).' }
+      ]
+    },
+    taskswitching: {
+      comparisonGroup: 'Adult Number-Letter norms (Friedman et al., 2016, N = 748)',
+      metricLabel: 'Switch vs. repeat cost',
+      skills: ['cognitive_shifting', 'alternating_num_letter'],
+      regions: [
+        { regionId: 'vlpfc', weight: 0.85, hemisphere: 'left', source: 'Brass & von Cramon (2004); Derrfuss et al. (2005)', rationale: 'Left inferior frontal junction (IFJ / VLPFC) updates and reconfigures active task rules (w = 0.85).' },
+        { regionId: 'spl', weight: 0.75, hemisphere: 'bilateral', source: 'Wager et al. (2004) NeuroImage', rationale: 'SPL/IPS shifts spatial-attentional focus between top and bottom grid quadrants (w = 0.75).' },
+        { regionId: 'dlpfc', weight: 0.45, hemisphere: 'bilateral', source: 'Braver et al. (2003); Monsell (2003)', rationale: 'Maintains active task-set goals across rule transitions (w = 0.45).' },
+        { regionId: 'basal_ganglia', weight: 0.35, hemisphere: 'bilateral', source: 'Cools et al. (2004)', rationale: 'Facilitates flexible gating when task rules switch across consecutive trials (w = 0.35).' }
+      ]
+    },
+    toweroflondon: {
+      comparisonGroup: 'Adult ToL norms (Culbertson & Zillmer, 2001)',
+      metricLabel: 'Planning accuracy / excess moves',
+      skills: ['lookahead_planning', 'dual_task_maintenance'],
+      regions: [
+        { regionId: 'dlpfc', weight: 0.95, hemisphere: 'bilateral', source: 'Newman et al. (2003); van den Heuvel et al. (2003)', rationale: 'Mid-DLPFC generates multi-step look-ahead move trees and resolves sub-goal conflicts (w = 0.95).' },
+        { regionId: 'spl', weight: 0.60, hemisphere: 'bilateral', source: 'van den Heuvel et al. (2003)', rationale: 'Posterior parietal cortex (SPL/IPS) simulates visuospatial ball configurations (w = 0.60).' },
+        { regionId: 'basal_ganglia', weight: 0.50, hemisphere: 'bilateral', source: 'Dagher et al. (1999) Brain', rationale: 'Frontostriatal loops sequence intermediate moves toward the goal arrangement (w = 0.50).' }
+      ]
+    },
+    trailmaking: {
+      comparisonGroup: 'Adult TMT B−A norms (Tombaugh, 2004)',
+      metricLabel: 'Part A completion time & Part B switching cost (B − A)',
+      skills: ['visual_search_scan', 'alternating_num_letter', 'ordered_sequence_follow', 'visuomotor_speed'],
+      regions: [
+        { regionId: 'spl', weight: 0.85, hemisphere: 'bilateral', source: 'Jacobson et al. (2011)', rationale: 'SPL/IPS maps spatial layout during Part A (w = 0.50) and Part B switching (w = 0.35).' },
+        { regionId: 'dlpfc', weight: 0.65, hemisphere: 'bilateral', source: 'Zakzanis et al. (2005) JINS', rationale: 'Coordinates alternating number-letter set-shifting during Part B (w = 0.65).' },
+        { regionId: 'fef_premotor', weight: 0.45, hemisphere: 'bilateral', source: 'Allen et al. (2011)', rationale: 'Guides rapid visual search saccades during Part A scanning (w = 0.45).' },
+        { regionId: 'vlpfc', weight: 0.40, hemisphere: 'left', source: 'Moll et al. (2002)', rationale: 'Left IFG supports sequential alphanumeric tracking during Part B (w = 0.40).' },
+        { regionId: 'motor_somato', weight: 0.30, hemisphere: 'bilateral', source: 'Zakzanis et al. (2005)', rationale: 'Sensorimotor cortex drives rapid pointer/tap trajectories during Part A (w = 0.30).' }
+      ]
+    },
+    ufov: {
+      comparisonGroup: 'Adult UFOV Subtest 2/3 norms (Edwards et al., 2006)',
+      metricLabel: 'Exposure threshold for center identification plus peripheral localization',
+      skills: ['divided_visual_attention', 'visual_search_scan', 'visuomotor_speed'],
+      regions: [
+        { regionId: 'spl', weight: 0.80, hemisphere: 'bilateral', source: 'Scalf et al. (2007) Neuropsychology', rationale: 'SPL/IPS expands the spatial spotlight across central and peripheral fields (w = 0.80).' },
+        { regionId: 'fef_premotor', weight: 0.70, hemisphere: 'bilateral', source: 'Corbetta & Shulman (2002)', rationale: 'FEF allocates parallel attentional priority across radial spokes (w = 0.70).' },
+        { regionId: 'occipital', weight: 0.50, hemisphere: 'bilateral', source: 'Owsley et al. (1998); Ball et al. (2002)', rationale: 'Visual cortex extracts rapid form and peripheral features prior to masking (w = 0.50).' },
+        { regionId: 'dlpfc', weight: 0.35, hemisphere: 'bilateral', source: 'Scalf et al. (2007)', rationale: 'Coordinates dual-task central discrimination and peripheral localization (w = 0.35).' },
+        { regionId: 'temporal_lang', weight: 0.15, hemisphere: 'bilateral', source: 'Ungerleider & Haxby (1994); Grill-Spector & Weiner (2014)', rationale: 'Ventral occipitotemporal cortex discriminates central Car vs. Truck silhouettes (w = 0.15).' }
+      ]
+    },
+    verbal: {
+      comparisonGroup: 'Verbal recognition cohort (N = 25,000+ runs)',
+      metricLabel: 'Old/new word discrimination',
+      skills: ['verbal_recognition'],
+      regions: [
+        { regionId: 'temporal_lang', weight: 0.65, hemisphere: 'left', source: 'Binder et al. (2009)', rationale: 'Left temporal cortex processes lexical and semantic word representations (w = 0.65).' },
+        { regionId: 'hippocampus_mtl', weight: 0.55, hemisphere: 'left', source: 'Squire et al. (2004); Diana et al. (2007)', rationale: 'Left medial temporal lobe distinguishes studied words from novel foils (w = 0.55).' },
+        { regionId: 'vlpfc', weight: 0.40, hemisphere: 'left', source: 'Wagner et al. (1998) Science', rationale: 'Left IFG supports deep semantic encoding and recognition familiarity evaluation (w = 0.40).' }
+      ]
+    },
+    visual: {
+      comparisonGroup: 'Visual pattern memory cohort (N = 26,000+ runs)',
+      metricLabel: 'Grid-pattern recall accuracy',
+      skills: ['static_visuospatial'],
+      regions: [
+        { regionId: 'spl', weight: 0.85, hemisphere: 'bilateral', source: 'Todd & Marois (2004) Nature', rationale: 'SPL/IPS encodes simultaneous multi-item visual grid arrays (w = 0.85).' },
+        { regionId: 'occipital', weight: 0.55, hemisphere: 'bilateral', source: 'Harrison & Tong (2009)', rationale: 'Visual cortex retains sensory pattern traces across the retention delay (w = 0.55).' },
+        { regionId: 'dlpfc', weight: 0.40, hemisphere: 'bilateral', source: 'Courtney et al. (1998)', rationale: 'Maintains high-load grid configurations in active working memory (w = 0.40).' }
+      ]
+    },
+    visualsearch: {
+      comparisonGroup: 'Adult conjunction search norms (Wolfe, 1998)',
+      metricLabel: 'RT increase per added distractor on correct trials',
+      skills: ['conjunction_search', 'visual_search_scan'],
+      regions: [
+        { regionId: 'spl', weight: 0.85, hemisphere: 'bilateral', source: 'Donner et al. (2000); Nobre et al. (2003)', rationale: 'SPL/IPS guides serial spatial shifts across rotated T and L distractors (w = 0.85).' },
+        { regionId: 'fef_premotor', weight: 0.80, hemisphere: 'bilateral', source: 'Corbetta et al. (1995)', rationale: 'FEF controls covert and overt visual search scanning across set sizes (w = 0.80).' },
+        { regionId: 'occipital', weight: 0.45, hemisphere: 'bilateral', source: 'Treisman & Gelade (1980)', rationale: 'Visual cortex binds T-junction line features during discrimination (w = 0.45).' }
+      ]
+    },
+    visualtracking: {
+      comparisonGroup: 'Adult MOT capacity norms (Pylyshyn & Storm, 1988; Alvarez & Franconeri, 2007)',
+      metricLabel: 'Tracking accuracy across target loads',
+      skills: ['multifocal_tracking', 'sustained_monitoring'],
+      regions: [
+        { regionId: 'spl', weight: 1.00, hemisphere: 'bilateral', source: 'Culham et al. (1998) J. Neurophysiol.; Howe et al. (2009)', rationale: 'SPL/IPS maintains continuous spatial indices for multiple moving targets (w = 1.00).' },
+        { regionId: 'fef_premotor', weight: 0.75, hemisphere: 'bilateral', source: 'Jovicich et al. (2001) J. Cogn. Neurosci.', rationale: 'FEF updates dynamic attentional pointers along moving trajectories (w = 0.75).' },
+        { regionId: 'occipital', weight: 0.70, hemisphere: 'bilateral', source: 'Culham et al. (2001)', rationale: 'Extrastriate motion cortex (MT+/V5) tracks continuous object velocity vectors (w = 0.70).' },
+        { regionId: 'dlpfc', weight: 0.35, hemisphere: 'bilateral', source: 'Tomasi et al. (2004)', rationale: 'Sustains multifocal attentional load and suppresses identical moving distractors (w = 0.35).' }
+      ]
+    }
+  };
+
+  const brainMapState = {
+    activeTab: 'table', // 'table' | 'brain'
+    mode: 'region', // 'region' | 'game'
+    view: 'outside', // 'outside' | 'inside'
+    hemisphere: 'left', // 'left' | 'right'
+    selectedGameId: 'chimp',
+    selectedRegionId: 'dlpfc'
+  };
+
+  function getComparableGamePercentile(taskId) {
+    const mapCfg = GAME_BRAIN_MAPPINGS[taskId];
+    if (mapCfg && mapCfg.excludeFromColorScale) return null;
+
+    const row = getTaskScoreRowData(taskId);
+    if (!row || !row.completed) return null;
+    const bestPctRaw = row.bestPercentile || row.percentile;
+    if (!bestPctRaw || bestPctRaw === '—') return null;
+    const parsed = parseFloat(String(bestPctRaw).replace('%', ''));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  function computeRegionStats(regionId, hemisphere = brainMapState.hemisphere) {
+    const linkedEntries = [];
+    for (const task of TASKS_CATALOG) {
+      const mapping = GAME_BRAIN_MAPPINGS[task.id];
+      if (!mapping || !Array.isArray(mapping.regions)) continue;
+      const link = mapping.regions.find((r) => r.regionId === regionId);
+      if (!link) continue;
+      if (hemisphere && link.hemisphere !== 'bilateral' && link.hemisphere !== hemisphere) continue;
+
+      const row = getTaskScoreRowData(task.id);
+      const pct = getComparableGamePercentile(task.id);
+      linkedEntries.push({
+        task,
+        link,
+        mapping,
+        row,
+        comparablePercentile: pct
+      });
+    }
+
+    // Weighted average across linked games with an eligible percentile and weight > 0
+    const weightedEntries = linkedEntries.filter(
+      (e) => e.comparablePercentile !== null && (e.link.weight ?? 1) > 0
+    );
+
+    const totalWeight = weightedEntries.reduce((acc, e) => acc + (e.link.weight ?? 1), 0);
+    const weightedSum = weightedEntries.reduce(
+      (acc, e) => acc + e.comparablePercentile * (e.link.weight ?? 1),
+      0
+    );
+
+    const avgPercentile = totalWeight > 0
+      ? weightedSum / totalWeight
+      : null;
+
+    return {
+      linkedEntries,
+      contributingCount: weightedEntries.length,
+      avgPercentile
+    };
+  }
+
+  const HEMISPHERE_REGION_OVERRIDES = {
+    dlpfc: {
+      left: { name: 'Left Dorsolateral Prefrontal Cortex (Left DLPFC)', description: 'Drives rule-set reconfiguration, multi-step look-ahead planning, sequential alphanumeric switching, and top-down Stroop color-goal biasing.' },
+      right: { name: 'Right Dorsolateral Prefrontal Cortex (Right DLPFC)', description: 'Maintains high-load visuospatial configurations, chunks spatial sequences, and sustains attentional vigilance across trials.' }
+    },
+    vlpfc: {
+      left: { name: 'Left Ventrolateral Prefrontal / Broca’s Area (Left IFG)', description: 'Controls subvocal articulatory rehearsal, phonological digit/letter maintenance, and lexical-semantic conflict resolution.' },
+      right: { name: 'Right Ventrolateral Prefrontal Cortex (Right IFG)', description: 'Primary motor braking hub responsible for cancelling initiated actions (Stop-Signal) and restraining prepotent responses (Go / No-Go).' }
+    },
+    motor_somato: {
+      left: { name: 'Left Primary Sensorimotor Cortex (Left M1 / S1)', description: 'Executes rapid corticospinal motor output and keypress responses during raw visuomotor speed tasks.' },
+      right: { name: 'Right Primary Sensorimotor Cortex (Right M1 / S1)', description: 'Executes rapid corticospinal motor output and keypress responses during raw visuomotor speed tasks.' }
+    },
+    spl: {
+      left: { name: 'Left Superior Parietal Lobule (Left SPL)', description: 'Coordinates dorsal attentional shifts, quadrant rule transitions, and spatial search guidance.' },
+      right: { name: 'Right Superior Parietal Lobule (Right SPL)', description: 'Dominant for 2D mental spatial rotation, parallel coordinate encoding, and serial visuospatial search arrays.' }
+    },
+    ipl_tpj: {
+      left: { name: 'Left Inferior Parietal / Supramarginal Gyrus (Left IPL)', description: 'Houses the phonological short-term store for digit span and dual-task Operation Span letter rehearsal.' },
+      right: { name: 'Right Temporoparietal Junction (Right TPJ)', description: 'Ventral attention hub that disengages and reorients focus when spatial cues are invalid.' }
+    },
+    temporal_lang: {
+      left: { name: 'Left Lateral Temporal & Ventral Visual-Semantic Cortex', description: 'Stores lexical word representations, verbal recognition familiarity, and ventral-stream object-form discrimination.' },
+      right: { name: 'Right Lateral Temporal & Ventral Visual-Form Cortex', description: 'Processes rapid ventral-stream visual object geometry and silhouette discrimination under brief exposure.' }
+    },
+    spl: {
+      left: { name: 'Left Superior Parietal Lobule (Left SPL)', description: 'Coordinates dorsal attentional shifts, quadrant rule transitions, and spatial search guidance.' },
+      right: { name: 'Right Superior Parietal Lobule (Right SPL)', description: 'Dominant for 2D mental spatial rotation, parallel coordinate encoding, and serial visuospatial search arrays.' }
+    },
+    ipl_tpj: {
+      left: { name: 'Left Inferior Parietal / Supramarginal Gyrus (Left IPL)', description: 'Houses the phonological short-term store for digit span and dual-task Operation Span letter rehearsal.' },
+      right: { name: 'Right Temporoparietal Junction (Right TPJ)', description: 'Ventral attention hub that disengages and reorients focus when spatial cues are invalid.' }
+    },
+    temporal_lang: {
+      left: { name: 'Left Lateral Temporal & Semantic Cortex', description: 'Stores lexical word representations, verbal recognition familiarity, and automatic concept-valence associations.' },
+      right: { name: 'Right Lateral Temporal Cortex', description: 'Secondary bilateral semantic/perceptual processing; primary lexical-semantic task links are left-lateralized.' }
+    },
+    hippocampus_mtl: {
+      left: { name: 'Left Hippocampus & Medial Temporal Lobe', description: 'Specializes in verbal episodic word recognition and distinguishing studied words from novel foils.' },
+      right: { name: 'Right Hippocampus & Medial Temporal Lobe', description: 'Binds spatial tile locations and temporal order across multi-step spatial sequences.' }
+    }
+  };
+
+  function getHemisphereRegionMeta(region, hemisphere) {
+    const override = HEMISPHERE_REGION_OVERRIDES[region.id]?.[hemisphere];
+    const hemiPrefix = hemisphere === 'right' ? 'Right' : 'Left';
+    return {
+      name: override ? override.name : `${hemiPrefix} ${region.name}`,
+      description: override ? override.description : region.description
+    };
+  }
+
+  function percentileToRegionFill(avgPct) {
+    if (avgPct === null || !Number.isFinite(avgPct)) {
+      return '#4b5563'; // Gray when no eligible scores exist
+    }
+    const t = Math.max(0, Math.min(100, avgPct)) / 100;
+    // 0th = Red (#ef4444) -> 50th = Yellow (#eab308) -> 100th = Green (#22c55e)
+    const lerp = (a, b, u) => Math.round(a + (b - a) * u);
+    let r, g, b;
+    if (t < 0.5) {
+      const u = t / 0.5;
+      r = lerp(239, 234, u);
+      g = lerp(68, 179, u);
+      b = lerp(68, 8, u);
+    } else {
+      const u = (t - 0.5) / 0.5;
+      r = lerp(234, 34, u);
+      g = lerp(179, 197, u);
+      b = lerp(8, 94, u);
+    }
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  function getRegionHighlightStyle(regionId) {
+    const stats = computeRegionStats(regionId);
+
+    if (brainMapState.mode === 'game') {
+      const mapping = GAME_BRAIN_MAPPINGS[brainMapState.selectedGameId];
+      const link = mapping && mapping.regions ? mapping.regions.find((r) => r.regionId === regionId) : null;
+      const baseFill = percentileToRegionFill(stats.avgPercentile);
+      const matchesSide = Boolean(link && (link.hemisphere === 'bilateral' || link.hemisphere === brainMapState.hemisphere));
+      if (!matchesSide) {
+        return {
+          fill: baseFill,
+          fillOpacity: 0.16,
+          stroke: 'rgba(255,255,255,0.14)',
+          strokeWidth: 1,
+          badgeText: '',
+          isHighlighted: false
+        };
+      }
+      return {
+        fill: baseFill,
+        fillOpacity: 0.42,
+        stroke: 'var(--btn-gold)',
+        strokeWidth: 3,
+        badgeText: link.hemisphere === 'bilateral' ? 'BILAT' : link.hemisphere.toUpperCase(),
+        isHighlighted: true
+      };
+    }
+
+    // 'region' mode: color all regions by percentile and outline the active region
+    const isSelected = brainMapState.selectedRegionId === regionId;
+    return {
+      fill: percentileToRegionFill(stats.avgPercentile),
+      fillOpacity: isSelected ? 0.92 : (stats.avgPercentile === null ? 0.56 : 0.78),
+      stroke: isSelected ? 'var(--btn-gold)' : 'rgba(255, 255, 255, 0.26)',
+      strokeWidth: isSelected ? 3 : 1.4,
+      badgeText: stats.avgPercentile !== null ? `${Math.round(stats.avgPercentile)}%` : '—',
+      isHighlighted: isSelected
+    };
+  }
+
+  function renderBrainMapSvg() {
+    if (!bmSvgContainer) return;
+    const isOutside = brainMapState.view === 'outside';
+    const isRight = brainMapState.hemisphere === 'right';
+    const hemiTitle = isRight ? 'Right Hemisphere' : 'Left Hemisphere';
+    bmCanvasSubtitle.textContent = isOutside
+      ? `Lateral Cortical Surface · ${hemiTitle}`
+      : `Medial Cutaway & Subcortical Structures · ${hemiTitle}`;
+
+    // Gap-free, anatomically proportioned lateral cortex regions (shared boundary vertices eliminate holes)
+    const outsideRegions = [
+      {
+        id: 'dlpfc',
+        label: 'DLPFC',
+        lx: 122, ly: 106,
+        d: 'M 72 138 C 72 88, 114 54, 174 48 L 180 120 L 106 138 Z'
+      },
+      {
+        id: 'vlpfc',
+        label: 'VLPFC / IFG',
+        lx: 124, ly: 162,
+        d: 'M 72 138 L 106 138 L 180 120 L 180 174 C 138 192, 82 184, 72 138 Z'
+      },
+      {
+        id: 'fef_premotor',
+        label: 'FEF / PMC',
+        lx: 204, ly: 104,
+        d: 'M 174 48 C 194 46, 214 46, 230 48 L 230 162 L 180 174 L 180 120 Z'
+      },
+      {
+        id: 'motor_somato',
+        label: 'M1 / S1',
+        lx: 252, ly: 102,
+        d: 'M 230 48 C 248 48, 264 50, 278 54 L 272 154 L 230 162 Z'
+      },
+      {
+        id: 'spl',
+        label: 'SPL',
+        lx: 318, ly: 88,
+        d: 'M 278 54 C 318 60, 354 78, 376 108 L 274 114 Z'
+      },
+      {
+        id: 'ipl_tpj',
+        label: 'IPL / TPJ',
+        lx: 324, ly: 142,
+        d: 'M 274 114 L 376 108 C 384 128, 384 150, 374 170 L 272 154 Z'
+      },
+      {
+        id: 'occipital',
+        label: 'Visual',
+        lx: 392, ly: 174,
+        d: 'M 376 108 C 408 134, 420 176, 404 212 C 390 228, 368 232, 348 226 L 374 170 C 384 150, 384 128, 376 108 Z'
+      },
+      {
+        id: 'temporal_lang',
+        label: 'Temporal',
+        lx: 256, ly: 198,
+        d: 'M 180 174 L 230 162 L 272 154 L 374 170 L 348 226 C 294 242, 210 244, 166 222 C 154 206, 162 186, 180 174 Z'
+      },
+      {
+        id: 'cerebellum',
+        label: 'Cerebellum',
+        lx: 334, ly: 256,
+        d: 'M 284 236 C 308 234, 330 231, 348 226 C 368 232, 382 238, 386 252 C 390 272, 354 286, 308 282 C 282 278, 274 254, 284 236 Z'
+      }
+    ];
+
+    // Gap-free medial cutaway structures including interactive Corpus Callosum
+    const insideRegions = [
+      {
+        id: 'acc_presma',
+        label: 'ACC / pre-SMA',
+        lx: 174, ly: 86,
+        d: 'M 102 142 C 108 82, 164 54, 244 58 L 244 102 C 188 100, 146 118, 138 148 Z'
+      },
+      {
+        id: 'corpus_callosum',
+        label: 'Corpus Callosum',
+        lx: 222, ly: 122,
+        d: 'M 138 148 C 146 118, 188 100, 244 102 C 276 104, 298 122, 302 142 C 288 146, 272 136, 244 134 C 198 132, 164 140, 138 148 Z'
+      },
+      {
+        id: 'basal_ganglia',
+        label: 'Basal Ganglia',
+        lx: 220, ly: 156,
+        d: 'M 164 146 C 182 134, 232 134, 266 144 C 274 158, 260 176, 224 178 C 188 178, 160 164, 164 146 Z'
+      },
+      {
+        id: 'hippocampus_mtl',
+        label: 'Hippocampus',
+        lx: 244, ly: 198,
+        d: 'M 176 186 C 198 174, 256 174, 296 186 C 304 202, 286 218, 244 218 C 202 218, 170 204, 176 186 Z'
+      },
+      {
+        id: 'cerebellum',
+        label: 'Cerebellum',
+        lx: 334, ly: 256,
+        d: 'M 284 236 C 308 234, 330 231, 348 226 C 368 232, 382 238, 386 252 C 390 272, 354 286, 308 282 C 282 278, 274 254, 284 236 Z'
+      }
+    ];
+
+    const activeRegions = isOutside ? outsideRegions : insideRegions;
+
+    // Sort so highlighted / selected regions render LAST (on top of neighbor shared lines)
+    const orderedRegions = activeRegions
+      .map((reg) => ({ reg, st: getRegionHighlightStyle(reg.id) }))
+      .sort((a, b) => (a.st.isHighlighted === b.st.isHighlighted ? 0 : a.st.isHighlighted ? 1 : -1));
+
+    const regionsSvg = orderedRegions.map(({ reg, st }) => {
+      const meta = BRAIN_REGIONS_CATALOG.find((r) => r.id === reg.id);
+      const isSel = brainMapState.mode === 'region' && brainMapState.selectedRegionId === reg.id;
+      const labelTransform = isRight ? `translate(${reg.lx * 2}, 0) scale(-1, 1)` : '';
+
+      return `
+        <g>
+          <path
+            d="${reg.d}"
+            fill="${st.fill}"
+            fill-opacity="${st.fillOpacity}"
+            stroke="${st.stroke}"
+            stroke-width="${st.strokeWidth}"
+            stroke-linejoin="round"
+            class="bm-region-shape${isSel ? ' is-selected' : ''}"
+            data-region-id="${reg.id}"
+            tabindex="0"
+            role="button"
+            aria-label="${meta ? meta.name : reg.label}"
+          />
+          <g transform="${labelTransform}" pointer-events="none">
+            <text x="${reg.lx}" y="${reg.ly - 2}" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, sans-serif" text-anchor="middle" style="text-shadow:0 1px 3px rgba(0,0,0,0.8);">${reg.label}</text>
+            ${st.badgeText ? `<text x="${reg.lx}" y="${reg.ly + 10}" fill="rgba(255,255,255,0.85)" font-size="8.5" font-weight="700" font-family="Inter, sans-serif" text-anchor="middle">${st.badgeText}</text>` : ''}
+          </g>
+        </g>
+      `;
+    }).join('');
+
+    // In Outside view, the cortex regions themselves form the exact outer contour (avoiding double-stroke mismatches);
+    // in Inside view, draw the outer cerebral silhouette around the internal subcortical structures.
+    const brainSilhouetteSvg = isOutside
+      ? `<path d="M 244 238 L 284 236 L 266 286 L 236 286 Z" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.24)" stroke-width="1.3" pointer-events="none" />`
+      : `
+        <path d="M 72 138 C 72 88, 114 54, 174 48 C 194 46, 214 46, 230 48 C 248 48, 264 50, 278 54 C 318 60, 354 78, 376 108 C 408 134, 420 176, 404 212 C 390 228, 368 232, 348 226 C 294 242, 210 244, 166 222 C 154 206, 162 186, 180 174 C 138 192, 82 184, 72 138 Z" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.28)" stroke-width="1.6" pointer-events="none" />
+        <path d="M 244 238 L 284 236 L 266 286 L 236 286 Z" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.24)" stroke-width="1.3" pointer-events="none" />
+      `;
+
+    const mirrorTransform = isRight ? 'translate(480, 0) scale(-1, 1)' : '';
+    const frontLabel = isRight ? 'Posterior (Back)' : 'Anterior (Front)';
+    const backLabel = isRight ? 'Anterior (Front)' : 'Posterior (Back)';
+
+    bmSvgContainer.innerHTML = `
+      <svg class="bm-brain-svg" viewBox="0 0 480 295" role="img" aria-label="Interactive 2D Anatomical Brain Map">
+        <text x="16" y="20" fill="rgba(255,255,255,0.52)" font-size="10" font-weight="700" font-family="Inter, sans-serif">${frontLabel}</text>
+        <text x="464" y="20" fill="rgba(255,255,255,0.52)" font-size="10" font-weight="700" font-family="Inter, sans-serif" text-anchor="end">${backLabel}</text>
+        <g transform="${mirrorTransform}">
+          ${brainSilhouetteSvg}
+          ${regionsSvg}
+        </g>
+      </svg>
+    `;
+
+    bmSvgContainer.querySelectorAll('.bm-region-shape').forEach((el) => {
+      const selectRegion = () => {
+        const rId = el.dataset.regionId;
+        if (!rId) return;
+        brainMapState.selectedRegionId = rId;
+        brainMapState.mode = 'region';
+        renderBrainMapWorkspace();
+      };
+      el.addEventListener('click', selectRegion);
+      el.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          selectRegion();
+        }
+      });
+    });
+  }
+
+  function renderBrainMapDetailPanel() {
+    if (!bmDetailPanel) return;
+
+    // Always show a keyboard/tap accessible region directory at the bottom of the panel for mobile & keyboard parity
+    const regionDirectoryHtml = `
+      <div class="bm-subpanel">
+        <div style="font-size:0.74rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:rgba(255,255,255,0.58);margin-bottom:8px;">
+          Regions (${brainMapState.hemisphere === 'right' ? 'Right' : 'Left'} Hemisphere)
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;">
+          ${BRAIN_REGIONS_CATALOG.map((reg) => {
+            const st = computeRegionStats(reg.id, brainMapState.hemisphere);
+            const activeCls = brainMapState.mode === 'region' && brainMapState.selectedRegionId === reg.id ? ' active' : '';
+            const viewTag = reg.view === 'inside' ? 'Inside' : 'Outside';
+            const avgBadge = st.avgPercentile !== null ? `${st.avgPercentile.toFixed(1)}%` : 'Gray';
+            return `
+              <button type="button" class="bm-region-list-btn${activeCls}" data-dir-region="${reg.id}">
+                <span>${reg.shortLabel} <span style="opacity:0.55;font-size:0.74rem;">(${viewTag})</span></span>
+                <span style="color:${st.avgPercentile !== null ? 'var(--accent-highlight)' : 'rgba(255,255,255,0.48)'};font-weight:700;">${avgBadge}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    `;
+
+    if (brainMapState.mode === 'game') {
+      const selectedTask = TASKS_CATALOG.find((t) => t.id === brainMapState.selectedGameId) || TASKS_CATALOG[0];
+      const mapping = GAME_BRAIN_MAPPINGS[selectedTask.id];
+      const row = getTaskScoreRowData(selectedTask.id);
+      const isIat = selectedTask.id === 'iat';
+
+      const skillsHtml = mapping && Array.isArray(mapping.skills)
+        ? mapping.skills.map((sid) => {
+            const sk = SKILLS_CATALOG[sid];
+            return sk ? `<span class="bm-skill-chip">${sk.label}</span>` : '';
+          }).join('')
+        : '<span style="font-size:0.8rem;color:rgba(255,255,255,0.5);">No specific skills mapped yet.</span>';
+
+      const regionsHtml = mapping && Array.isArray(mapping.regions) && mapping.regions.length > 0
+        ? mapping.regions.map((link) => {
+            const reg = BRAIN_REGIONS_CATALOG.find((r) => r.id === link.regionId);
+            if (!reg) return '';
+            const wVal = typeof link.weight === 'number' ? link.weight.toFixed(2) : '1.00';
+            const hemiLabel = link.hemisphere === 'bilateral' ? 'Bilateral' : `${link.hemisphere[0].toUpperCase()}${link.hemisphere.slice(1)} hemisphere`;
+            return `
+              <div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <strong style="font-size:0.85rem;color:var(--text-pure);">${reg.name}</strong>
+                  <span style="font-size:0.72rem;font-weight:700;color:var(--accent-highlight);white-space:nowrap;">w = ${wVal} · ${hemiLabel}</span>
+                </div>
+                <p style="font-size:0.8rem;color:rgba(255,255,255,0.78);margin:4px 0 3px;line-height:1.45;">${link.rationale}</p>
+                <div style="font-size:0.71rem;color:rgba(255,255,255,0.5);">Source: ${link.source}</div>
+              </div>
+            `;
+          }).join('')
+        : '<p style="font-size:0.82rem;color:rgba(255,255,255,0.55);">Uncertain or unassigned neural mapping for this game.</p>';
+
+      bmDetailPanel.innerHTML = `
+        <div class="bm-subpanel">
+          <div style="display:block;font-size:0.74rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent-highlight);margin-bottom:6px;">Select a Game</div>
+          <div class="task-dropdown bm-game-dropdown" id="bm-game-dropdown">
+            <button type="button" class="task-dropdown-trigger" id="bm-game-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
+              <span class="task-dropdown-trigger-left">
+                <span class="task-trigger-num">#${selectedTask.number}</span>
+                <span class="task-trigger-body">
+                  <span style="font-size:0.84rem;font-weight:700;line-height:1.15;color:var(--text-pure);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">${selectedTask.name}</span>
+                  <span style="font-size:0.68rem;font-weight:500;line-height:1.15;color:rgba(255,255,255,0.56);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">${selectedTask.tag}</span>
+                </span>
+              </span>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="task-dropdown-menu hidden" id="bm-game-dropdown-menu" role="listbox" aria-label="Select a Game">
+              <div class="task-search-wrap">
+                <svg class="task-search-icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="bm-game-search-input" class="task-search-input" placeholder="Search games..." autocomplete="off" />
+              </div>
+              <div class="task-option-list" id="bm-game-option-list"></div>
+            </div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:12px;">
+            <div>
+              <div style="font-size:1.05rem;font-weight:800;color:var(--text-pure);">${selectedTask.name}</div>
+              <div style="font-size:0.74rem;color:rgba(255,255,255,0.58);margin-top:2px;">
+                Comparison group: ${mapping ? mapping.comparisonGroup : 'Adult web cohort'}
+              </div>
+              ${mapping && mapping.metricLabel ? `<div style="font-size:0.74rem;color:rgba(255,255,255,0.72);margin-top:2px;">Voting metric: <strong style="color:var(--text-pure);">${mapping.metricLabel}</strong></div>` : ''}
+            </div>
+            <div style="text-align:right;flex-shrink:0;">
+              <div style="font-size:0.7rem;text-transform:uppercase;color:rgba(255,255,255,0.55);font-weight:700;">${isIat ? 'IAT Result' : 'Percentile'}</div>
+              <div style="font-size:1.05rem;font-weight:800;color:var(--accent-highlight);">${isIat ? (row.completed ? row.best : 'Not played') : row.percentile}</div>
+            </div>
+          </div>
+
+          ${isIat ? `<div style="margin-top:8px;font-size:0.76rem;color:#38bdf8;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);padding:6px 8px;border-radius:7px;">IAT measures implicit association direction/strength and is excluded from higher-is-better regional color averages.</div>` : ''}
+
+          <div style="margin-top:10px;">
+            <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:rgba(255,255,255,0.58);">Specific Skills Drawn On</div>
+            <div class="bm-chip-list">${skillsHtml}</div>
+          </div>
+
+          <div style="margin-top:10px;">
+            <button type="button" class="scores-play-mini" id="bm-launch-selected-game">Play ${selectedTask.name}</button>
+          </div>
+        </div>
+
+        <div class="bm-subpanel">
+          <div style="font-size:0.74rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:rgba(255,255,255,0.62);margin-bottom:4px;">Associated Brain Regions</div>
+          ${regionsHtml}
+        </div>
+      `;
+
+      const bmDropdown = document.getElementById('bm-game-dropdown');
+      const bmDropdownTrigger = document.getElementById('bm-game-dropdown-trigger');
+      const bmDropdownMenu = document.getElementById('bm-game-dropdown-menu');
+      const bmSearchInput = document.getElementById('bm-game-search-input');
+      const bmOptionList = document.getElementById('bm-game-option-list');
+
+      const selectBmGame = (gameId) => {
+        brainMapState.selectedGameId = gameId;
+        const nextMap = GAME_BRAIN_MAPPINGS[brainMapState.selectedGameId];
+        if (nextMap && nextMap.regions.length > 0) {
+          const firstReg = BRAIN_REGIONS_CATALOG.find((r) => r.id === nextMap.regions[0].regionId);
+          if (firstReg) brainMapState.view = firstReg.view;
+          if (nextMap.regions[0].hemisphere === 'right') brainMapState.hemisphere = 'right';
+          else if (nextMap.regions[0].hemisphere === 'left') brainMapState.hemisphere = 'left';
+        }
+        renderBrainMapWorkspace();
+      };
+
+      const renderBmGameOptions = (filterQuery = '') => {
+        if (!bmOptionList) return;
+        const q = filterQuery.trim().toLowerCase();
+        const matches = TASKS_CATALOG.filter(
+          (t) =>
+            t.name.toLowerCase().includes(q) ||
+            t.tag.toLowerCase().includes(q) ||
+            `#${t.number}`.includes(q)
+        );
+        bmOptionList.innerHTML = '';
+        if (matches.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'task-empty-msg';
+          empty.textContent = 'No matching games found';
+          bmOptionList.appendChild(empty);
+          return;
+        }
+        matches.forEach((t, idx) => {
+          const hasMap = Boolean(GAME_BRAIN_MAPPINGS[t.id] && GAME_BRAIN_MAPPINGS[t.id].regions.length > 0);
+          const optBtn = document.createElement('button');
+          optBtn.type = 'button';
+          optBtn.dataset.gameId = t.id;
+          optBtn.className = `task-option${t.id === selectedTask.id ? ' active' : ''}${q && idx === 0 ? ' highlighted' : ''}`;
+          optBtn.innerHTML = `<span class="task-option-num">#${t.number}</span><span class="task-option-body"><span>${t.name}${hasMap ? '' : ' (Unmapped)'}</span><span class="task-option-tag">${t.tag}</span></span>`;
+          optBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            selectBmGame(t.id);
+          });
+          bmOptionList.appendChild(optBtn);
+        });
+      };
+
+      const openBmDropdown = () => {
+        if (!bmDropdown || !bmDropdownMenu || !bmDropdownTrigger || !bmSearchInput) return;
+        bmDropdown.classList.add('open');
+        bmDropdownMenu.classList.remove('hidden');
+        bmDropdownTrigger.setAttribute('aria-expanded', 'true');
+        bmSearchInput.value = '';
+        renderBmGameOptions('');
+        requestAnimationFrame(() => bmSearchInput.focus());
+      };
+
+      const closeBmDropdown = () => {
+        if (!bmDropdown || !bmDropdownMenu || !bmDropdownTrigger) return;
+        bmDropdown.classList.remove('open');
+        bmDropdownMenu.classList.add('hidden');
+        bmDropdownTrigger.setAttribute('aria-expanded', 'false');
+      };
+
+      if (bmDropdownTrigger) {
+        bmDropdownTrigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (bmDropdownMenu.classList.contains('hidden')) {
+            openBmDropdown();
+          } else {
+            closeBmDropdown();
+          }
+        });
+      }
+
+      if (bmSearchInput) {
+        bmSearchInput.addEventListener('input', () => {
+          renderBmGameOptions(bmSearchInput.value);
+        });
+        bmSearchInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const firstOpt = bmOptionList.querySelector('.task-option');
+            if (firstOpt && firstOpt.dataset.gameId) {
+              selectBmGame(firstOpt.dataset.gameId);
+            }
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            closeBmDropdown();
+            bmDropdownTrigger.focus();
+          }
+        });
+      }
+
+      if (bmDropdownMenu) {
+        bmDropdownMenu.addEventListener('wheel', (e) => {
+          e.stopPropagation();
+          const atTop = bmDropdownMenu.scrollTop <= 0 && e.deltaY < 0;
+          const atBottom = bmDropdownMenu.scrollTop + bmDropdownMenu.clientHeight >= bmDropdownMenu.scrollHeight - 1 && e.deltaY > 0;
+          if (atTop || atBottom) e.preventDefault();
+        }, { passive: false });
+
+        let bmMenuTouchY = 0;
+        bmDropdownMenu.addEventListener('touchstart', (e) => {
+          e.stopPropagation();
+          if (e.touches && e.touches.length > 0) bmMenuTouchY = e.touches[0].clientY;
+        }, { passive: true });
+
+        bmDropdownMenu.addEventListener('touchmove', (e) => {
+          e.stopPropagation();
+          const deltaY = bmMenuTouchY - e.touches[0].clientY;
+          const atTop = bmDropdownMenu.scrollTop <= 0 && deltaY < 0;
+          const atBottom = bmDropdownMenu.scrollTop + bmDropdownMenu.clientHeight >= bmDropdownMenu.scrollHeight - 1 && deltaY > 0;
+          if (atTop || atBottom) e.preventDefault();
+        }, { passive: false });
+      }
+
+      const launchBtn = document.getElementById('bm-launch-selected-game');
+      if (launchBtn) {
+        launchBtn.addEventListener('click', () => switchTask(selectedTask.id));
+      }
+    } else {
+      // By Region View (filtered by active Left / Right hemisphere)
+      const region = BRAIN_REGIONS_CATALOG.find((r) => r.id === brainMapState.selectedRegionId) || BRAIN_REGIONS_CATALOG[0];
+      const hemiMeta = getHemisphereRegionMeta(region, brainMapState.hemisphere);
+      const stats = computeRegionStats(region.id, brainMapState.hemisphere);
+
+      const linkedGamesHtml = stats.linkedEntries.length > 0
+        ? stats.linkedEntries.map(({ task, link, mapping, row, comparablePercentile }) => {
+            const isIat = task.id === 'iat';
+            const wVal = typeof link.weight === 'number' ? link.weight.toFixed(2) : '1.00';
+            const pctDisplay = isIat
+              ? (row.completed ? `${row.best} (Weight 0)` : 'Not played · Weight 0')
+              : (comparablePercentile !== null ? `${comparablePercentile.toFixed(1)}%` : 'Not played yet');
+            return `
+              <div style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <div>
+                    <strong style="font-size:0.86rem;color:var(--text-pure);">#${task.number} ${task.name}</strong>
+                    <div style="font-size:0.72rem;color:rgba(255,255,255,0.56);">
+                      Weight: <strong style="color:var(--accent-highlight);">w = ${wVal}</strong> · ${isIat ? 'IAT Result' : 'Percentile'}: <strong style="color:${comparablePercentile !== null ? 'var(--accent-highlight)' : 'rgba(255,255,255,0.5)'};">${pctDisplay}</strong>
+                    </div>
+                  </div>
+                  <button type="button" class="scores-play-mini" data-bm-jump-task="${task.id}">Play</button>
+                </div>
+                <p style="font-size:0.8rem;color:rgba(255,255,255,0.78);margin:5px 0 3px;line-height:1.45;">${link.rationale}</p>
+                <div style="font-size:0.71rem;color:rgba(255,255,255,0.5);">Source: ${link.source}</div>
+              </div>
+            `;
+          }).join('')
+        : `<p style="font-size:0.82rem;color:rgba(255,255,255,0.55);">No ${brainMapState.hemisphere}-hemisphere tasks mapped to this region.</p>`;
+
+      bmDetailPanel.innerHTML = `
+        <div class="bm-subpanel">
+          <div style="font-size:0.74rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent-highlight);margin-bottom:4px;">${brainMapState.hemisphere === 'right' ? 'Right' : 'Left'} Hemisphere · ${region.view === 'inside' ? 'Inside View' : 'Outside View'}</div>
+          <div style="font-size:1.05rem;font-weight:800;color:var(--text-pure);margin-bottom:4px;">${hemiMeta.name}</div>
+          <p style="font-size:0.83rem;color:rgba(255,255,255,0.78);line-height:1.5;margin-bottom:10px;">${hemiMeta.description}</p>
+
+          <div style="display:flex;gap:16px;flex-wrap:wrap;background:rgba(0,0,0,0.24);padding:8px 10px;border-radius:8px;font-size:0.82rem;">
+            <div>
+              <span style="color:rgba(255,255,255,0.6);">Weighted percentile:</span>
+              <strong style="color:var(--accent-highlight);margin-left:4px;">${stats.avgPercentile !== null ? `${stats.avgPercentile.toFixed(1)}%` : 'Gray (No scores)'}</strong>
+            </div>
+            <div>
+              <span style="color:rgba(255,255,255,0.6);">Contributing games:</span>
+              <strong style="color:var(--text-pure);margin-left:4px;">${stats.contributingCount} of ${stats.linkedEntries.length}</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="bm-subpanel">
+          <div style="font-size:0.74rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:rgba(255,255,255,0.62);margin-bottom:4px;">Linked Games &amp; Research Rationales</div>
+          ${linkedGamesHtml}
+        </div>
+
+        ${regionDirectoryHtml}
+      `;
+    }
+
+    bmDetailPanel.querySelectorAll('[data-dir-region]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetRegId = btn.dataset.dirRegion;
+        const regMeta = BRAIN_REGIONS_CATALOG.find((r) => r.id === targetRegId);
+        brainMapState.selectedRegionId = targetRegId;
+        brainMapState.mode = 'region';
+        if (regMeta) brainMapState.view = regMeta.view;
+        renderBrainMapWorkspace();
+      });
+    });
+
+    bmDetailPanel.querySelectorAll('[data-bm-jump-task]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchTask(btn.dataset.bmJumpTask);
+      });
+    });
+  }
+
+  function renderBrainMapWorkspace() {
+    document.querySelectorAll('[data-bm-mode]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.bmMode === brainMapState.mode);
+    });
+    document.querySelectorAll('[data-bm-view]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.bmView === brainMapState.view);
+    });
+    document.querySelectorAll('[data-bm-hemi]').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.bmHemi === brainMapState.hemisphere);
+    });
+
+    renderBrainMapSvg();
+    renderBrainMapDetailPanel();
+  }
+
+  function switchScoresSubTab(tabName) {
+    brainMapState.activeTab = tabName;
+    const isBrain = tabName === 'brain';
+    tabScoreTableBtn.classList.toggle('active', !isBrain);
+    tabScoreTableBtn.setAttribute('aria-selected', String(!isBrain));
+    tabBrainMapBtn.classList.toggle('active', isBrain);
+    tabBrainMapBtn.setAttribute('aria-selected', String(isBrain));
+
+    scoresTableView.classList.toggle('hidden', isBrain);
+    brainMapView.classList.toggle('hidden', !isBrain);
+    if (scoresMainHeading) {
+      scoresMainHeading.textContent = isBrain ? 'Cognitive Brain Map' : 'All Task Scores';
+    }
+
+    if (isBrain) {
+      renderBrainMapWorkspace();
+    } else {
+      renderScoresTableRows();
+    }
+  }
+
+  function updateChimpBoardDimensions() {
+    const cols = prefs.cols;
+    const rows = prefs.rows;
+    const baseTile = 80;
+    const baseGap = 10;
+    const baseRadius = 10;
+    const baseNumeral = 50;
+
+    const naturalWidth = cols * baseTile + (cols - 1) * baseGap;
+    const naturalHeight = rows * baseTile + (rows - 1) * baseGap;
+
+    const availWidth = Math.max(260, window.innerWidth - 32);
+    const availHeight = Math.max(220, window.innerHeight - 130);
+
+    const scale = Math.min(1, availWidth / naturalWidth, availHeight / naturalHeight);
+
+    const tileSize = Math.floor(baseTile * scale);
+    const gapSize = Math.max(4, Math.round(baseGap * scale));
+    const radiusSize = Math.max(5, Math.round(baseRadius * scale));
+    const numeralSize = Math.max(18, Math.round(baseNumeral * scale));
+
+    const boardWidth = cols * tileSize + (cols - 1) * gapSize;
+    const boardHeight = rows * tileSize + (rows - 1) * gapSize;
+
+    const root = document.documentElement;
+    root.style.setProperty('--grid-cols', String(cols));
+    root.style.setProperty('--grid-rows', String(rows));
+    root.style.setProperty('--tile-size', `${tileSize}px`);
+    root.style.setProperty('--grid-gap', `${gapSize}px`);
+    root.style.setProperty('--tile-radius', `${radiusSize}px`);
+    root.style.setProperty('--numeral-size', `${numeralSize}px`);
+    root.style.setProperty('--board-width', `${boardWidth}px`);
+    root.style.setProperty('--board-height', `${boardHeight}px`);
+  }
+
+  function showChimpScreen(name) {
+    hideAllScreens();
+    if (name === 'start') screenStart.classList.remove('hidden');
+    if (name === 'board') {
+      screenBoard.classList.remove('hidden');
+      updateChimpBoardDimensions();
+    }
+    if (name === 'intermission') screenIntermission.classList.remove('hidden');
+    if (name === 'results') screenResults.classList.remove('hidden');
+    updateChimpHud();
+  }
+
+  function updateChimpHud() {
+    if (hudLevel) hudLevel.textContent = String(chimpState.currentLevel);
+    if (hudStrikes) {
+      hudStrikes.textContent = prefs.maxStrikes >= 999
+        ? `${chimpState.strikes} / ∞`
+        : `${chimpState.strikes} / ${prefs.maxStrikes}`;
+    }
+    if (hudBest) hudBest.textContent = String(chimpState.bestScore);
+
+    const showRetry = chimpState.phase === 'study' || chimpState.phase === 'recall' || chimpState.phase === 'intermission';
+    if (hudRetryBtn) hudRetryBtn.classList.toggle('hidden', !showRetry);
+  }
+
+  function shufflePositions(totalCells) {
+    const indices = Array.from({ length: totalCells }, (_, i) => i);
+    for (let i = indices.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = indices[i];
+      indices[i] = indices[j];
+      indices[j] = tmp;
+    }
+    return indices;
+  }
+
+  function startChimpRound(reuseLayout = false) {
+    clearChimpTimers();
+
+    const totalCells = prefs.cols * prefs.rows;
+    const count = Math.min(chimpState.currentLevel, totalCells);
+    chimpState.currentLevel = count;
+    chimpState.nextExpected = 1;
+    chimpState.phase = 'study';
+
+    const gridData = Array.from({ length: totalCells }, (_, idx) => ({
+      index: idx,
+      number: null,
+      removed: false,
+      state: 'empty'
+    }));
+
+    let assignedSlots = [];
+    if (reuseLayout && chimpState.lastRoundLayout.length === count) {
+      assignedSlots = [...chimpState.lastRoundLayout];
+    } else {
+      const shuffled = shufflePositions(totalCells);
+      assignedSlots = shuffled.slice(0, count);
+      chimpState.lastRoundLayout = [...assignedSlots];
+    }
+
+    for (let n = 1; n <= count; n++) {
+      const cellIndex = assignedSlots[n - 1];
+      gridData[cellIndex].number = n;
+      gridData[cellIndex].state = 'visible';
+    }
+
+    chimpState.cells = gridData;
+    chimpState.focusedIndex = assignedSlots[0];
+
+    renderChimpBoard();
+    showChimpScreen('board');
+
+    if (prefs.studyTimeMs > 0) {
+      timerBarWrap.classList.remove('hidden');
+      timerBarFill.style.transition = 'none';
+      timerBarFill.style.transform = 'scaleX(1)';
+      void timerBarFill.offsetWidth;
+      timerBarFill.style.transition = `transform ${prefs.studyTimeMs}ms linear`;
+      timerBarFill.style.transform = 'scaleX(0)';
+
+      chimpState.studyTimerId = setTimeout(() => {
+        if (chimpState.phase === 'study') {
+          maskRemainingTiles();
+        }
+      }, prefs.studyTimeMs);
+    }
+  }
+
+  function maskRemainingTiles() {
+    chimpState.phase = 'recall';
+    timerBarWrap.classList.add('hidden');
+
+    for (let i = 0; i < chimpState.cells.length; i++) {
+      const cell = chimpState.cells[i];
+      if (cell.number !== null && !cell.removed) {
+        cell.state = 'masked';
+      }
+    }
+    renderChimpBoard();
+  }
+
+  function renderChimpBoard() {
+    gridBoard.innerHTML = '';
+    const frag = document.createDocumentFragment();
+
+    for (let i = 0; i < chimpState.cells.length; i++) {
+      const cell = chimpState.cells[i];
+      const el = document.createElement('div');
+      el.setAttribute('role', 'gridcell');
+      el.dataset.index = String(i);
+
+      if (cell.number === null || cell.removed) {
+        el.className = 'cell empty';
+        el.setAttribute('aria-hidden', 'true');
+      } else {
+        el.className = `cell occupied ${cell.state}`;
+        if (i === chimpState.focusedIndex && (chimpState.phase === 'study' || chimpState.phase === 'recall')) {
+          el.classList.add('kbd-focus');
+        }
+        el.tabIndex = 0;
+
+        if (cell.state === 'visible' || cell.state.startsWith('reveal-')) {
+          el.textContent = String(cell.number);
+          el.setAttribute('aria-label', `Tile ${cell.number}`);
+        } else {
+          el.textContent = '';
+          el.setAttribute('aria-label', 'Hidden tile');
+        }
+
+        el.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          handleChimpTileSelect(i);
+        });
+      }
+
+      frag.appendChild(el);
+    }
+
+    gridBoard.appendChild(frag);
+  }
+
+  function handleChimpTileSelect(cellIndex) {
+    if (chimpState.phase !== 'study' && chimpState.phase !== 'recall') return;
+
+    const cell = chimpState.cells[cellIndex];
+    if (!cell || cell.number === null || cell.removed) return;
+
+    chimpState.focusedIndex = cellIndex;
+
+    if (cell.number === chimpState.nextExpected) {
+      playChimpTone('pick', chimpState.nextExpected);
+      cell.removed = true;
+      cell.state = 'empty';
+
+      if (chimpState.nextExpected === 1) {
+        if (chimpState.studyTimerId !== null) {
+          clearTimeout(chimpState.studyTimerId);
+          chimpState.studyTimerId = null;
+        }
+        timerBarWrap.classList.add('hidden');
+        chimpState.phase = 'recall';
+        for (let i = 0; i < chimpState.cells.length; i++) {
+          if (chimpState.cells[i].number !== null && !chimpState.cells[i].removed) {
+            chimpState.cells[i].state = 'masked';
+          }
+        }
+      }
+
+      chimpState.nextExpected += 1;
+
+      if (chimpState.nextExpected > chimpState.currentLevel) {
+        handleChimpRoundWin();
+      } else {
+        renderChimpBoard();
+      }
+    } else {
+      handleChimpRoundLoss(cellIndex);
+    }
+  }
+
+  function handleChimpRoundWin() {
+    clearChimpTimers();
+    chimpState.phase = 'intermission';
+    chimpState.lastRoundWon = true;
+    playChimpTone('win');
+
+    if (chimpState.currentLevel > chimpState.highestPassed) {
+      chimpState.highestPassed = chimpState.currentLevel;
+    }
+    if (chimpState.currentLevel > chimpState.bestScore) {
+      chimpState.bestScore = chimpState.currentLevel;
+      saveBest(STORAGE_KEYS.chimpBest, chimpState.bestScore);
+    }
+
+    const totalCells = prefs.cols * prefs.rows;
+    if (chimpState.currentLevel >= totalCells) {
+      finishChimpRun(chimpState.currentLevel);
+      return;
+    }
+
+    chimpState.currentLevel += 1;
+
+    intermissionNumbers.textContent = String(chimpState.currentLevel);
+    intermissionStrikes.textContent = prefs.maxStrikes >= 999
+      ? `STRIKES ${chimpState.strikes} of ∞`
+      : `STRIKES ${chimpState.strikes} of ${prefs.maxStrikes}`;
+    replayLayoutBtn.classList.add('hidden');
+    showChimpScreen('intermission');
+    continueBtn.focus();
+  }
+
+  function handleChimpRoundLoss(wrongCellIndex) {
+    clearChimpTimers();
+    chimpState.phase = 'feedback';
+    chimpState.lastRoundWon = false;
+    chimpState.strikes += 1;
+    playChimpTone('error');
+
+    for (let i = 0; i < chimpState.cells.length; i++) {
+      const c = chimpState.cells[i];
+      if (c.number !== null && !c.removed) {
+        if (i === wrongCellIndex) {
+          c.state = 'reveal-wrong';
+        } else if (c.number === chimpState.nextExpected) {
+          c.state = 'reveal-expected';
+        } else {
+          c.state = 'reveal-missed';
+        }
+      }
+    }
+    renderChimpBoard();
+    updateChimpHud();
+
+    chimpState.feedbackTimerId = setTimeout(() => {
+      if (chimpState.strikes >= prefs.maxStrikes) {
+        finishChimpRun(chimpState.currentLevel);
+      } else {
+        chimpState.phase = 'intermission';
+        intermissionNumbers.textContent = String(chimpState.currentLevel);
+        intermissionStrikes.textContent = prefs.maxStrikes >= 999
+          ? `STRIKES ${chimpState.strikes} of ∞`
+          : `STRIKES ${chimpState.strikes} of ${prefs.maxStrikes}`;
+        replayLayoutBtn.classList.remove('hidden');
+        showChimpScreen('intermission');
+        continueBtn.focus();
+      }
+    }, 1200);
+  }
+
+  function finishChimpRun(finalScore) {
+    clearChimpTimers();
+    chimpState.phase = 'gameover';
+
+    const isNewBest = chimpState.highestPassed > 0 && chimpState.highestPassed >= chimpState.bestScore;
+    const percentile = computeChimpPercentile(finalScore);
+    recordTaskScore('chimp', `${finalScore} numbers`, percentile, finalScore, false);
+
+    newRecordBadge.classList.toggle('hidden', !isNewBest);
+    resultsScore.textContent = String(finalScore);
+    resultsPassed.textContent = String(chimpState.highestPassed);
+    resultsPercentile.textContent = `${percentile.toFixed(1)}%`;
+    resultsBest.textContent = String(chimpState.bestScore);
+    renderChimpStatsChart(finalScore);
+    showChimpScreen('results');
+    playAgainBtn.focus();
+  }
+
+  function renderDistributionChart(containerEl, countsArray, maxCount, highlightScore, gradId, ariaLabel, maxAxisLevel = 24, yCeiling = 1.0, labelStep = 1, labelOffset = 0, formatLabelFn = null) {
+    if (!containerEl) return;
+    const chartPoints = countsArray.slice(0, maxAxisLevel + 1).map((count, level) => ({
+      x: labelOffset + level * labelStep,
+      binIndex: level,
+      y: Math.min(yCeiling, count / maxCount) / yCeiling
+    }));
+
+    const width = 440;
+    const height = 228;
+    const padLeft = 14;
+    const padRight = 14;
+    const padTop = 22;
+    const padBottom = 28;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+
+    const coords = chartPoints.map((pt, idx) => {
+      const px = padLeft + (idx / Math.max(1, chartPoints.length - 1)) * plotW;
+      const py = padTop + (1 - pt.y) * plotH;
+      return { x: px, y: py, level: pt.x, binIndex: pt.binIndex };
+    });
+
+    function buildSmoothPath(pts) {
+      if (pts.length === 0) return '';
+      let d = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i === 0 ? i : i - 1];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[i + 2 < pts.length ? i + 2 : i + 1];
+
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        const cp1y = Math.min(padTop + plotH, Math.max(padTop, p1.y + (p2.y - p0.y) / 6));
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        const cp2y = Math.min(padTop + plotH, Math.max(padTop, p2.y - (p3.y - p1.y) / 6));
+
+        d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+      }
+      return d;
+    }
+
+    const linePath = buildSmoothPath(coords);
+    const baselineY = (padTop + plotH).toFixed(2);
+    const areaPath = `${linePath} L ${coords[coords.length - 1].x.toFixed(2)} ${baselineY} L ${coords[0].x.toFixed(2)} ${baselineY} Z`;
+
+    // Clean horizontal dashed guides (3 tiers)
+    let horizGuides = '';
+    [0.25, 0.55, 0.85].forEach((ratio) => {
+      const gy = (padTop + (1 - ratio) * plotH).toFixed(2);
+      horizGuides += `<line x1="${padLeft}" y1="${gy}" x2="${width - padRight}" y2="${gy}" stroke="rgba(255,255,255,0.055)" stroke-width="1" stroke-dasharray="3 4" />`;
+    });
+    horizGuides += `<line x1="${padLeft}" y1="${baselineY}" x2="${width - padRight}" y2="${baselineY}" stroke="rgba(255,255,255,0.12)" stroke-width="1" />`;
+
+    // Intelligently thinned horizontal x-axis labels (no awkward tilted text)
+    const maxVisibleLabels = 8;
+    const stride = Math.max(1, Math.ceil((coords.length - 1) / (maxVisibleLabels - 1)));
+    let xLabels = '';
+    coords.forEach((pt, idx) => {
+      const isFirst = idx === 0;
+      const isLast = idx === coords.length - 1;
+      const showTick = isFirst || isLast || (idx % stride === 0 && (coords.length - 1 - idx) >= Math.ceil(stride * 0.55));
+      if (!showTick) return;
+
+      const labelStr = formatLabelFn ? formatLabelFn(pt.level) : String(pt.level);
+      const anchor = isFirst ? 'start' : isLast ? 'end' : 'middle';
+      xLabels += `<line x1="${pt.x.toFixed(2)}" y1="${baselineY}" x2="${pt.x.toFixed(2)}" y2="${(padTop + plotH + 4).toFixed(2)}" stroke="rgba(255,255,255,0.16)" stroke-width="1" />`;
+      xLabels += `<text x="${pt.x.toFixed(2)}" y="${(padTop + plotH + 18).toFixed(2)}" fill="#7f8794" font-size="10.5" font-weight="600" font-family="Inter, sans-serif" text-anchor="${anchor}">${labelStr}</text>`;
+    });
+
+    // Subtle nodes + highlighted user callout pin
+    let dots = '';
+    let userOverlay = '';
+    coords.forEach((pt) => {
+      const isUser = highlightScore !== null && Math.min(maxAxisLevel, highlightScore) === pt.binIndex;
+      if (isUser) {
+        const pillW = 36;
+        const pillH = 16;
+        const clampedX = Math.max(padLeft + pillW / 2, Math.min(width - padRight - pillW / 2, pt.x));
+        const pillY = Math.max(2, pt.y - 24);
+        userOverlay += `
+          <line x1="${pt.x.toFixed(2)}" y1="${(pillY + pillH).toFixed(2)}" x2="${pt.x.toFixed(2)}" y2="${baselineY}" stroke="var(--accent-highlight)" stroke-width="1.4" stroke-dasharray="2.5 2.5" opacity="0.7" />
+          <rect x="${(clampedX - pillW / 2).toFixed(2)}" y="${pillY.toFixed(2)}" width="${pillW}" height="${pillH}" rx="8" fill="var(--accent-highlight)" />
+          <text x="${clampedX.toFixed(2)}" y="${(pillY + 11.5).toFixed(2)}" fill="#11141a" font-size="9" font-weight="800" letter-spacing="0.04em" font-family="Inter, sans-serif" text-anchor="middle">YOU</text>
+          <circle cx="${pt.x.toFixed(2)}" cy="${pt.y.toFixed(2)}" r="7.5" fill="var(--accent-highlight)" opacity="0.22" />
+          <circle cx="${pt.x.toFixed(2)}" cy="${pt.y.toFixed(2)}" r="4.5" fill="var(--accent-highlight)" stroke="#ffffff" stroke-width="2" />
+        `;
+      } else {
+        dots += `<circle cx="${pt.x.toFixed(2)}" cy="${pt.y.toFixed(2)}" r="2" fill="#181b20" stroke="var(--chart-line)" stroke-width="1.5" opacity="0.85" />`;
+      }
+    });
+
+    containerEl.innerHTML = `
+      <svg class="stats-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${ariaLabel}">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--chart-line)" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="var(--chart-line)" stop-opacity="0.01" />
+          </linearGradient>
+        </defs>
+        ${horizGuides}
+        <path d="${areaPath}" fill="url(#${gradId})" />
+        <path d="${linePath}" fill="none" stroke="var(--chart-line)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+        ${dots}
+        ${userOverlay}
+        ${xLabels}
+      </svg>
+    `;
+  }
+
+  function renderChimpStatsChart(highlightScore = null) {
+    renderDistributionChart(chimpStatsChart, chimpCounts, 5739, highlightScore, 'chimpAreaGrad', 'Chimp Test Score Distribution Chart', 24, 1.0, 1);
+  }
+
+  function renderVisualStatsChart(highlightLevel = null) {
+    renderDistributionChart(vmStatsChart, countsByLevel, 5268, highlightLevel, 'vmAreaGrad', 'Visual Memory Level Distribution Chart', 24, 1.0, 1);
+  }
+
+  function renderNumberStatsChart(highlightScore = null) {
+    renderDistributionChart(nmStatsChart, numberMemoryCounts, 5461, highlightScore, 'nmAreaGrad', 'Number Memory Score Distribution Chart', 19, 1.1, 1);
+  }
+
+  function renderSequenceStatsChart(highlightScore = null) {
+    renderDistributionChart(smStatsChart, sequenceMemoryCounts, 4142, highlightScore, 'smAreaGrad', 'Sequence Memory Score Distribution Chart', 29, 1.1, 1);
+  }
+
+  function renderVerbalStatsChart(highlightScore = null) {
+    const highlightBin = highlightScore === null ? null : Math.min(19, Math.floor(Math.max(0, highlightScore) / 10));
+    renderDistributionChart(vbmStatsChart, verbalMemoryCounts, 3660, highlightBin, 'vbmAreaGrad', 'Verbal Memory Score Distribution Chart', 19, 1.1, 10);
+  }
+
+  function renderReactionStatsChart(highlightMeanMs = null) {
+    const highlightBin = highlightMeanMs === null ? null : Math.min(19, Math.floor(Math.max(0, highlightMeanMs) / 25));
+    renderDistributionChart(rtStatsChart, reactionTimeCounts, 15342, highlightBin, 'rtAreaGrad', 'Reaction Time Score Distribution Chart', 19, 1.1, 25);
+  }
+
+  function renderFlankerStatsChart(highlightEffectMs = null) {
+    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.floor(highlightEffectMs / 10)));
+    renderDistributionChart(fkStatsChart, flankerEffectCounts, 1180, bin, 'fkAreaGrad', 'Flanker Effect Distribution Chart', 14, 1.1, 10, 0);
+  }
+
+  function renderPosnerStatsChart(highlightEffectMs = null) {
+    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.floor((highlightEffectMs + 20) / 15)));
+    renderDistributionChart(pcStatsChart, posnerEffectCounts, 1120, bin, 'pcAreaGrad', 'Posner Cueing Effect Distribution Chart', 14, 1.1, 15, -20);
+  }
+
+  function renderStopSignalStatsChart(highlightSsrtMs = null) {
+    const bin = highlightSsrtMs === null ? null : Math.max(0, Math.min(13, Math.floor((highlightSsrtMs - 100) / 20)));
+    renderDistributionChart(sstStatsChart, stopSignalSsrtCounts, 1240, bin, 'sstAreaGrad', 'Adult SSRT Distribution Chart', 13, 1.1, 20, 100);
+  }
+
+  function renderGoNoGoStatsChart(highlightMeanRtMs = null) {
+    const bin = highlightMeanRtMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMeanRtMs - 200) / 25)));
+    renderDistributionChart(gngStatsChart, goNoGoRtCounts, 1260, bin, 'gngAreaGrad', 'Go/No-Go Hit RT Distribution Chart', 15, 1.1, 25, 200);
+  }
+
+  function renderVisualSearchStatsChart(highlightSlope = null) {
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, Math.floor(highlightSlope / 4)));
+    renderDistributionChart(vsStatsChart, visualSearchSlopeCounts, 1220, bin, 'vsAreaGrad', 'Visual Search Slope Distribution Chart', 14, 1.1, 4, 0);
+  }
+
+  function renderMentalRotationStatsChart(highlightSlope = null) {
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, Math.floor(highlightSlope / 0.4)));
+    renderDistributionChart(mrStatsChart, mentalRotationSlopeCounts, 1190, bin, 'mrAreaGrad', 'Mental Rotation Slope Distribution Chart', 14, 1.1, 0.4, 0, (v) => v.toFixed(1));
+  }
+
+  function renderNBackStatsChart(highlightDPrime = null) {
+    const bin = highlightDPrime === null ? null : Math.max(0, Math.min(14, Math.floor(highlightDPrime / 0.3)));
+    renderDistributionChart(nbStatsChart, nBackDPrimeCounts, 1290, bin, 'nbAreaGrad', 'Continuous N-Back Sensitivity d-prime Distribution Chart', 14, 1.1, 0.3, 0, (v) => v.toFixed(1));
+  }
+
+  function renderTaskSwitchingStatsChart(highlightSwitchCost = null) {
+    const bin = highlightSwitchCost === null ? null : Math.max(0, Math.min(14, Math.floor(highlightSwitchCost / 50)));
+    renderDistributionChart(tsStatsChart, taskSwitchCostCounts, 1210, bin, 'tsAreaGrad', 'Task-Switching Switch Cost Distribution Chart', 14, 1.1, 50, 0);
+  }
+
+  function renderStroopStatsChart(highlightEffectMs = null) {
+    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.floor(highlightEffectMs / 25)));
+    renderDistributionChart(stStatsChart, stroopInterferenceCounts, 1240, bin, 'stAreaGrad', 'Stroop Interference Distribution Chart', 14, 1.1, 25, 0);
+  }
+
+  function renderIatStatsChart(highlightDScore = null) {
+    const bin = highlightDScore === null ? null : Math.max(0, Math.min(13, Math.floor((highlightDScore + 1.0) / 0.2)));
+    renderDistributionChart(iatStatsChart, iatDScoreCounts, 1260, bin, 'iatAreaGrad', 'IAT Group D-Score Distribution Chart', 13, 1.1, 0.2, -1.0, (v) => (v >= 0 ? `+${v.toFixed(1)}` : v.toFixed(1)));
+  }
+
+  function renderTowerOfLondonStatsChart(highlightExcessMoves = null) {
+    const bin = highlightExcessMoves === null ? null : Math.max(0, Math.min(14, Math.floor(highlightExcessMoves / 3)));
+    renderDistributionChart(tolStatsChart, towerOfLondonExcessCounts, 1230, bin, 'tolAreaGrad', 'Tower of London Total Excess Moves Distribution Chart', 14, 1.1, 3, 0);
+  }
+
+  function renderTrailMakingStatsChart(highlightDiffSec = null) {
+    const bin = highlightDiffSec === null ? null : Math.max(0, Math.min(14, Math.floor((highlightDiffSec - 5) / 5)));
+    renderDistributionChart(tmtStatsChart, trailMakingDiffCounts, 1220, bin, 'tmtAreaGrad', 'Trail Making B minus A Extra Time Distribution Chart', 14, 1.1, 5, 5, (v) => `${v}s`);
+  }
+
+  function renderOspanStatsChart(highlightPartialPct = null) {
+    const bin = highlightPartialPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightPartialPct - 30) / 5)));
+    renderDistributionChart(ospanStatsChart, ospanPartialPctCounts, 1250, bin, 'ospanAreaGrad', 'Operation Span Partial Recall Percentage Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
+  }
+
+  function renderUfovStatsChart(highlightThresholdMs = null) {
+    const bin = highlightThresholdMs === null ? null : Math.max(0, Math.min(14, Math.floor((highlightThresholdMs - 20) / 20)));
+    renderDistributionChart(ufovStatsChart, ufovThresholdCounts, 1240, bin, 'ufovAreaGrad', 'UFOV Divided Attention Threshold Distribution Chart', 14, 1.1, 20, 20, (v) => `${v}`);
+  }
+
+  function renderMotStatsChart(highlightCapacity = null) {
+    const bin = highlightCapacity === null ? null : Math.max(0, Math.min(14, Math.floor((highlightCapacity - 1.5) / 0.35)));
+    renderDistributionChart(motStatsChart, motCapacityCounts, 1230, bin, 'motAreaGrad', 'Visual Tracking Capacity Distribution Chart', 14, 1.1, 0.35, 1.5, (v) => v.toFixed(1));
+  }
+
+  function renderMtStatsChart(highlightScore = null) {
+    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, Math.floor((highlightScore - 25) / 5)));
+    renderDistributionChart(mtStatsChart, melodyTapScoreCounts, 1230, bin, 'mtAreaGrad', 'Left-Hand Melody and Rhythm Score Distribution Chart', 14, 1.1, 5, 25);
+  }
+
+  function renderOlStatsChart(highlightAccPct = null) {
+    const bin = highlightAccPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAccPct - 30) / 5)));
+    renderDistributionChart(olStatsChart, objectLocationAccCounts, 1240, bin, 'olAreaGrad', 'Object-Location Memory Accuracy Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
+  }
+
+  function startNewChimpRun() {
+    clearChimpTimers();
+    const maxCells = prefs.cols * prefs.rows;
+    const clampedStart = Math.max(1, Math.min(maxCells, Number(startLevelInput.value) || prefs.startLevel));
+    prefs.startLevel = clampedStart;
+    savePrefs(prefs);
+    syncStartLevelUI(clampedStart);
+
+    chimpState.currentLevel = clampedStart;
+    chimpState.highestPassed = Math.max(0, clampedStart - 1);
+    chimpState.strikes = 0;
+    startChimpRound(false);
+  }
+
+  function retryCurrentChimpLevel() {
+    if (activeTask !== 'chimp') return;
+    if (chimpState.phase !== 'study' && chimpState.phase !== 'recall' && chimpState.phase !== 'intermission') return;
+    startChimpRound(false);
+  }
+
+  function resetChimpToStart() {
+    clearChimpTimers();
+    chimpState.phase = 'start';
+    chimpState.currentLevel = prefs.startLevel;
+    chimpState.strikes = 0;
+    syncStartLevelUI(prefs.startLevel);
+    showChimpScreen('start');
+  }
+
+  /* =========================================================
+     VISUAL MEMORY IMPLEMENTATION
+     ========================================================= */
+  function getVisualSide(level) {
+    return Math.floor(Math.sqrt(9 + 3 * level));
+  }
+
+  function getVisualTargetCount(level, side) {
+    return Math.min(side * side, level + 2);
+  }
+
+  function updateVisualBoardDimensions() {
+    const side = vmState.side;
+    const maxSidePx = Math.min(390, window.innerWidth - 36, window.innerHeight - 210);
+    const gap = Math.max(5, Math.round(12 * (3 / side)));
+    const tile = Math.max(24, Math.floor((maxSidePx - gap * (side - 1)) / side));
+    const boardSize = tile * side + gap * (side - 1);
+    const radius = Math.max(4, Math.min(10, Math.round(tile * 0.11)));
+
+    const root = document.documentElement;
+    root.style.setProperty('--vm-side', String(side));
+    root.style.setProperty('--vm-tile', `${tile}px`);
+    root.style.setProperty('--vm-gap', `${gap}px`);
+    root.style.setProperty('--vm-radius', `${radius}px`);
+    root.style.setProperty('--vm-board-size', `${boardSize}px`);
+  }
+
+  function updateVisualHud() {
+    if (vmHudLevel) vmHudLevel.textContent = String(vmState.level);
+    if (vmHudLives) vmHudLives.textContent = `${vmState.lives} / 3`;
+    if (vmHudBest) vmHudBest.textContent = String(vmState.bestLevel);
+    if (vmBoardLevel) vmBoardLevel.textContent = String(vmState.level);
+
+    vmHearts.innerHTML = '';
+    for (let i = 0; i < 3; i++) {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'currentColor');
+      svg.setAttribute('class', i < vmState.lives ? 'vm-heart' : 'vm-heart lost');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z');
+      svg.appendChild(path);
+      vmHearts.appendChild(svg);
+    }
+  }
+
+  function showVisualScreen(name) {
+    hideAllScreens();
+    if (name === 'start') vmScreenStart.classList.remove('hidden');
+    if (name === 'board') {
+      vmScreenBoard.classList.remove('hidden');
+      updateVisualBoardDimensions();
+    }
+    if (name === 'results') vmScreenResults.classList.remove('hidden');
+    updateVisualHud();
+  }
+
+  function buildVisualBoardDOM(totalCells) {
+    vmBoard.innerHTML = '';
+    const frag = document.createDocumentFragment();
+
+    for (let i = 0; i < totalCells; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'vm-cell disabled';
+      cell.setAttribute('role', 'gridcell');
+      cell.dataset.index = String(i);
+
+      cell.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        handleVisualCellTap(i);
+      });
+
+      frag.appendChild(cell);
+    }
+
+    vmBoard.appendChild(frag);
+  }
+
+  function renderVisualBoard() {
+    const totalCells = vmState.side * vmState.side;
+    if (vmBoard.children.length !== totalCells) {
+      buildVisualBoardDOM(totalCells);
+    }
+
+    const cells = vmBoard.children;
+    for (let i = 0; i < totalCells; i++) {
+      const cell = cells[i];
+      const isRecall = vmState.phase === 'recall';
+      const isLit = vmState.phase === 'reveal'
+        ? vmState.targets.has(i)
+        : (vmState.phase === 'recall' || vmState.phase === 'feedback') && vmState.pickedCorrect.has(i);
+      const isWrong = (vmState.phase === 'recall' || vmState.phase === 'feedback') && vmState.pickedWrong.has(i);
+      const isMissed = vmState.phase === 'feedback' && !vmState.pickedCorrect.has(i) && vmState.targets.has(i);
+
+      cell.classList.toggle('disabled', !isRecall);
+      cell.classList.toggle('lit', isLit);
+      cell.classList.toggle('wrong', isWrong);
+      cell.classList.toggle('missed-target', isMissed);
+    }
+  }
+
+  function startVisualAttempt() {
+    clearVisualTimers();
+
+    const side = getVisualSide(vmState.level);
+    const totalCells = side * side;
+    const targetCount = getVisualTargetCount(vmState.level, side);
+
+    vmState.side = side;
+    vmState.targets = new Set(shufflePositions(totalCells).slice(0, targetCount));
+    vmState.pickedCorrect.clear();
+    vmState.pickedWrong.clear();
+    vmState.lastShakenTile = null;
+    vmState.phase = 'blank';
+
+    vmBoard.classList.remove('board-success');
+    buildVisualBoardDOM(totalCells);
+    renderVisualBoard();
+    showVisualScreen('board');
+
+    scheduleVisualTimer(() => {
+      vmState.phase = 'reveal';
+      playVisualCue('reveal');
+      renderVisualBoard();
+
+      scheduleVisualTimer(() => {
+        vmState.phase = 'recall';
+        renderVisualBoard();
+      }, 1200);
+    }, 500);
+  }
+
+  function handleVisualCellTap(index) {
+    if (vmState.phase !== 'recall') return;
+    if (vmState.pickedCorrect.has(index) || vmState.pickedWrong.has(index)) return;
+
+    if (vmState.targets.has(index)) {
+      vmState.lastShakenTile = null;
+      vmState.pickedCorrect.add(index);
+      playVisualCue('recall', vmState.pickedCorrect.size);
+      renderVisualBoard();
+
+      if (vmState.pickedCorrect.size === vmState.targets.size) {
+        vmState.phase = 'feedback';
+        vmBoard.classList.add('board-success');
+        playVisualCue('success');
+        renderVisualBoard();
+
+        if (vmState.level > vmState.bestLevel) {
+          vmState.bestLevel = vmState.level;
+          saveBest(STORAGE_KEYS.vmBest, vmState.bestLevel);
+          updateVisualHud();
+        }
+
+        scheduleVisualTimer(() => {
+          vmState.level += 1;
+          startVisualAttempt();
+        }, 500);
+      }
+    } else {
+      vmState.pickedWrong.add(index);
+      vmState.lastShakenTile = index;
+      playVisualCue('mistake');
+      renderVisualBoard();
+
+      const tappedCell = vmBoard.children[index];
+      if (tappedCell) {
+        tappedCell.classList.remove('shake-once');
+        void tappedCell.offsetWidth;
+        tappedCell.classList.add('shake-once');
+        scheduleVisualTimer(() => {
+          tappedCell.classList.remove('shake-once');
+          if (vmState.lastShakenTile === index) {
+            vmState.lastShakenTile = null;
+          }
+        }, 240);
+      }
+
+      if (vmState.pickedWrong.size >= 3) {
+        vmState.phase = 'feedback';
+        vmState.lives -= 1;
+        updateVisualHud();
+        renderVisualBoard();
+
+        scheduleVisualTimer(() => {
+          if (vmState.lives <= 0) {
+            finishVisualRun();
+          } else {
+            startVisualAttempt();
+          }
+        }, 500);
+      }
+    }
+  }
+
+  function finishVisualRun() {
+    clearVisualTimers();
+    vmState.phase = 'gameover';
+
+    const finalLevel = vmState.level;
+    const percentile = computeVisualPercentile(finalLevel);
+    const isNewBest = finalLevel > vmState.bestLevel;
+    if (isNewBest) {
+      vmState.bestLevel = finalLevel;
+      saveBest(STORAGE_KEYS.vmBest, vmState.bestLevel);
+    }
+    recordTaskScore('visual', `Level ${finalLevel}`, percentile, finalLevel, false);
+
+    vmNewRecordBadge.classList.toggle('hidden', !isNewBest);
+    vmResultsScore.textContent = `Level ${finalLevel}`;
+    vmResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
+    vmResultsBest.textContent = `Level ${vmState.bestLevel}`;
+    renderVisualStatsChart(finalLevel);
+    showVisualScreen('results');
+    vmPlayAgainBtn.focus();
+  }
+
+  function startNewVisualRun() {
+    clearVisualTimers();
+    const clampedStart = Math.max(1, Math.min(50, Number(vmStartLevelInput.value) || prefs.vmStartLevel));
+    prefs.vmStartLevel = clampedStart;
+    savePrefs(prefs);
+    syncVmStartLevelUI(clampedStart);
+
+    vmState.level = clampedStart;
+    vmState.lives = 3;
+    startVisualAttempt();
+  }
+
+  function resetVisualToStart() {
+    clearVisualTimers();
+    vmState.phase = 'start';
+    vmState.level = prefs.vmStartLevel;
+    vmState.lives = 3;
+    syncVmStartLevelUI(prefs.vmStartLevel);
+    showVisualScreen('start');
+  }
+
+  /* =========================================================
+     NUMBER MEMORY IMPLEMENTATION
+     ========================================================= */
+  function generateRandomDigits(length) {
+    const digits = [];
+    digits.push(String(Math.floor(Math.random() * 9) + 1));
+    for (let i = 1; i < length; i++) {
+      digits.push(String(Math.floor(Math.random() * 10)));
+    }
+    return digits.join('');
+  }
+
+  function updateNumberHud() {
+    if (nmHudLevel) nmHudLevel.textContent = String(nmState.level);
+    if (nmHudBest) nmHudBest.textContent = String(nmState.bestScore);
+  }
+
+  function showNumberScreen(name) {
+    hideAllScreens();
+    if (name === 'start') nmScreenStart.classList.remove('hidden');
+    if (name === 'reveal') nmScreenReveal.classList.remove('hidden');
+    if (name === 'recall') nmScreenRecall.classList.remove('hidden');
+    if (name === 'feedback') nmScreenFeedback.classList.remove('hidden');
+    updateNumberHud();
+  }
+
+  function startNumberRound() {
+    clearNumberTimers();
+    const digitsCount = nmState.level;
+    const target = generateRandomDigits(digitsCount);
+    const revealDurationMs = 1000 + 800 * digitsCount;
+
+    nmState.phase = 'reveal';
+    nmState.targetNumber = target;
+    nmState.userAnswer = '';
+    nmState.buttonsReady = false;
+
+    nmDisplayNumber.textContent = target;
+    showNumberScreen('reveal');
+
+    nmProgressFill.style.transition = 'none';
+    nmProgressFill.style.transform = 'scaleX(1)';
+    void nmProgressFill.offsetWidth;
+    nmProgressFill.style.transition = `transform ${revealDurationMs}ms linear`;
+    nmProgressFill.style.transform = 'scaleX(0)';
+
+    scheduleNumberTimer(() => {
+      enterNumberRecall();
+    }, revealDurationMs);
+  }
+
+  function enterNumberRecall() {
+    if (nmState.phase !== 'reveal') return;
+    clearNumberTimers();
+    nmState.phase = 'recall';
+    nmAnswerInput.value = '';
+    showNumberScreen('recall');
+    nmAnswerInput.focus();
+  }
+
+  function buildNumberComparisonHTML(targetStr, answerStr) {
+    let html = '';
+    for (let i = 0; i < answerStr.length; i++) {
+      const ch = answerStr[i];
+      const safeChar = ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch === '&' ? '&amp;' : ch;
+      if (i < targetStr.length && ch === targetStr[i]) {
+        html += `<span>${safeChar}</span>`;
+      } else {
+        html += `<span class="nm-digit-wrong">${safeChar}</span>`;
+      }
+    }
+    return html;
+  }
+
+  function handleNumberSubmit() {
+    if (nmState.phase !== 'recall') return;
+    const rawAnswer = nmAnswerInput.value;
+    if (!rawAnswer || rawAnswer.trim() === '') {
+      nmAnswerInput.focus();
+      return;
+    }
+
+    clearNumberTimers();
+    nmState.userAnswer = rawAnswer;
+    const isExactMatch = rawAnswer === nmState.targetNumber;
+    nmState.wasCorrect = isExactMatch;
+    nmState.phase = isExactMatch ? 'feedback' : 'gameover';
+    nmState.buttonsReady = false;
+
+    nmFbCorrectWrap.classList.remove('visible');
+    nmFbAnswerWrap.classList.remove('visible');
+    nmFbLevelWrap.classList.remove('visible');
+    nmFbActionsWrap.classList.remove('visible');
+
+    nmFbCorrect.textContent = nmState.targetNumber;
+    nmFbAnswer.innerHTML = buildNumberComparisonHTML(nmState.targetNumber, rawAnswer);
+    nmFbLevel.textContent = `Level ${nmState.level}`;
+
+    if (isExactMatch) {
+      playChimpTone('win');
+      if (nmState.level > nmState.bestScore) {
+        nmState.bestScore = nmState.level;
+        saveBest(STORAGE_KEYS.nmBest, nmState.bestScore);
+      }
+      nmNewRecordBadge.classList.add('hidden');
+      nmFailMeta.classList.add('hidden');
+      nmNextBtn.classList.remove('hidden');
+      nmPlayAgainBtn.classList.add('hidden');
+      nmCustomizeBtn.classList.add('hidden');
+    } else {
+      playChimpTone('error');
+      const recordedScore = nmState.level;
+      const percentile = computeNumberMemoryPercentile(recordedScore);
+      const isNewBest = recordedScore > nmState.bestScore;
+      if (isNewBest) {
+        nmState.bestScore = recordedScore;
+        saveBest(STORAGE_KEYS.nmBest, nmState.bestScore);
+      }
+
+      nmNewRecordBadge.classList.toggle('hidden', !isNewBest);
+      nmFailMeta.classList.remove('hidden');
+      nmResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
+      nmResultsBest.textContent = `Level ${nmState.bestScore}`;
+      recordTaskScore('number', `Level ${recordedScore}`, percentile, recordedScore, false);
+      renderNumberStatsChart(recordedScore);
+
+      nmNextBtn.classList.add('hidden');
+      nmPlayAgainBtn.classList.remove('hidden');
+      nmCustomizeBtn.classList.remove('hidden');
+    }
+
+    showNumberScreen('feedback');
+
+    requestAnimationFrame(() => {
+      nmFbCorrectWrap.classList.add('visible');
+    });
+    scheduleNumberTimer(() => {
+      nmFbAnswerWrap.classList.add('visible');
+    }, 300);
+    scheduleNumberTimer(() => {
+      nmFbLevelWrap.classList.add('visible');
+    }, 600);
+    scheduleNumberTimer(() => {
+      nmFbActionsWrap.classList.add('visible');
+      nmState.buttonsReady = true;
+      if (isExactMatch) {
+        nmNextBtn.focus();
+      } else {
+        nmPlayAgainBtn.focus();
+      }
+    }, 900);
+  }
+
+  function advanceNumberRound() {
+    if (!nmState.wasCorrect || nmState.phase !== 'feedback') return;
+    nmState.level += 1;
+    startNumberRound();
+  }
+
+  function startNewNumberRun() {
+    clearNumberTimers();
+    const clampedStart = Math.max(1, Math.min(40, Number(nmStartLevelInput.value) || prefs.nmStartLevel));
+    prefs.nmStartLevel = clampedStart;
+    savePrefs(prefs);
+    syncNmStartLevelUI(clampedStart);
+
+    nmState.level = clampedStart;
+    startNumberRound();
+  }
+
+  function resetNumberToStart() {
+    clearNumberTimers();
+    nmState.phase = 'start';
+    nmState.level = prefs.nmStartLevel;
+    syncNmStartLevelUI(prefs.nmStartLevel);
+    showNumberScreen('start');
+  }
+
+  /* =========================================================
+     SEQUENCE MEMORY IMPLEMENTATION
+     ========================================================= */
+  function updateSequenceBoardDimensions() {
+    const maxSidePx = Math.min(390, window.innerWidth - 36, window.innerHeight - 210);
+    const gap = 14;
+    const tile = Math.max(76, Math.floor((maxSidePx - gap * 2) / 3));
+    const boardSize = tile * 3 + gap * 2;
+
+    const root = document.documentElement;
+    root.style.setProperty('--sm-tile', `${tile}px`);
+    root.style.setProperty('--sm-gap', `${gap}px`);
+    root.style.setProperty('--sm-board-size', `${boardSize}px`);
+  }
+
+  function updateSequenceHud() {
+    if (smHudLevel) smHudLevel.textContent = String(smState.level);
+    if (smHudBest) smHudBest.textContent = String(smState.bestScore);
+    if (smBoardLevel) smBoardLevel.textContent = String(smState.level);
+  }
+
+  function showSequenceScreen(name) {
+    hideAllScreens();
+    if (name === 'start') smScreenStart.classList.remove('hidden');
+    if (name === 'board') {
+      smScreenBoard.classList.remove('hidden');
+      updateSequenceBoardDimensions();
+    }
+    if (name === 'results') smScreenResults.classList.remove('hidden');
+    updateSequenceHud();
+  }
+
+  function pickNextSequenceTile(previousTile) {
+    if (previousTile === null || previousTile === undefined) {
+      return Math.floor(Math.random() * 9);
+    }
+    const offset = Math.floor(Math.random() * 8);
+    return offset >= previousTile ? offset + 1 : offset;
+  }
+
+  function buildSequenceBoardDOM() {
+    smBoard.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < 9; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'sm-cell';
+      cell.setAttribute('role', 'gridcell');
+      cell.dataset.index = String(i);
+
+      cell.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        handleSequenceTileDown(i);
+      });
+
+      frag.appendChild(cell);
+    }
+    smBoard.appendChild(frag);
+  }
+
+  function syncSequenceBoardClasses() {
+    const cells = smBoard.children;
+    for (let i = 0; i < cells.length; i++) {
+      const cell = cells[i];
+      cell.classList.toggle('disabled', smState.phase !== 'recall');
+      cell.classList.toggle('lit', smState.litTile === i);
+      cell.classList.toggle('wrong', smState.wrongTile === i);
+    }
+    smLast4Btn.classList.toggle('hidden', smState.phase !== 'playback' || smState.sequence.length <= 4);
+  }
+
+  function playSequenceSlice(subSequence, startDelayMs) {
+    clearSequenceTimers();
+    smState.phase = 'playback';
+    smState.recallIndex = 0;
+    smState.litTile = null;
+    smState.wrongTile = null;
+    syncSequenceBoardClasses();
+
+    const stepDurationMs = 500;
+
+    subSequence.forEach((tileIdx, step) => {
+      scheduleSequenceTimer(() => {
+        smState.litTile = tileIdx;
+        playSequenceTileTone(tileIdx);
+        syncSequenceBoardClasses();
+      }, startDelayMs + step * stepDurationMs);
+    });
+
+    const totalPlaybackEndMs = startDelayMs + subSequence.length * stepDurationMs;
+    scheduleSequenceTimer(() => {
+      smState.litTile = null;
+      smState.phase = 'recall';
+      syncSequenceBoardClasses();
+    }, totalPlaybackEndMs);
+  }
+
+  function startSequenceLevel() {
+    clearSequenceTimers();
+
+    while (smState.sequence.length < smState.level) {
+      const prev = smState.sequence.length > 0 ? smState.sequence[smState.sequence.length - 1] : null;
+      smState.sequence.push(pickNextSequenceTile(prev));
+    }
+
+    smBoard.classList.remove('board-success');
+
+    if (smBoard.children.length !== 9) {
+      buildSequenceBoardDOM();
+    }
+    showSequenceScreen('board');
+
+    playSequenceSlice(smState.sequence, 1000);
+  }
+
+  function playLastFourSequence() {
+    if (smState.phase !== 'playback' || smState.sequence.length <= 4) return;
+    const lastFour = smState.sequence.slice(-4);
+    playSequenceSlice(lastFour, 1000);
+  }
+
+  function handleSequenceTileDown(tileIndex) {
+    if (smState.phase !== 'recall') return;
+
+    const expectedTile = smState.sequence[smState.recallIndex];
+
+    if (tileIndex === expectedTile) {
+      playSequenceTileTone(tileIndex);
+      smState.litTile = tileIndex;
+      syncSequenceBoardClasses();
+
+      scheduleSequenceTimer(() => {
+        if (smState.litTile === tileIndex && smState.phase !== 'gameover') {
+          smState.litTile = null;
+          syncSequenceBoardClasses();
+        }
+      }, 140);
+
+      smState.recallIndex += 1;
+
+      if (smState.recallIndex >= smState.sequence.length) {
+        smState.phase = 'transition';
+        smBoard.classList.add('board-success');
+        syncSequenceBoardClasses();
+
+        if (smState.level > smState.bestScore) {
+          smState.bestScore = smState.level;
+          saveBest(STORAGE_KEYS.smBest, smState.bestScore);
+          updateSequenceHud();
+        }
+
+        scheduleSequenceTimer(() => {
+          smState.level += 1;
+          startSequenceLevel();
+        }, 350);
+      }
+    } else {
+      clearSequenceTimers();
+      smState.phase = 'gameover';
+      smState.litTile = null;
+      smState.wrongTile = tileIndex;
+      playChimpTone('error');
+      syncSequenceBoardClasses();
+
+      scheduleSequenceTimer(() => {
+        finishSequenceRun();
+      }, 420);
+    }
+  }
+
+  function finishSequenceRun() {
+    clearSequenceTimers();
+    smState.phase = 'gameover';
+
+    const recordedScore = smState.level;
+    const percentile = computeSequenceMemoryPercentile(recordedScore);
+    const isNewBest = recordedScore > smState.bestScore;
+    if (isNewBest) {
+      smState.bestScore = recordedScore;
+      saveBest(STORAGE_KEYS.smBest, smState.bestScore);
+    }
+
+    smNewRecordBadge.classList.toggle('hidden', !isNewBest);
+    smResultsScore.textContent = `Level ${recordedScore}`;
+    smResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
+    smResultsBest.textContent = `Level ${smState.bestScore}`;
+    recordTaskScore('sequence', `Level ${recordedScore}`, percentile, recordedScore, false);
+    renderSequenceStatsChart(recordedScore);
+    showSequenceScreen('results');
+    smPlayAgainBtn.focus();
+  }
+
+  function startNewSequenceRun() {
+    clearSequenceTimers();
+    const clampedStart = Math.max(1, Math.min(50, Number(smStartLevelInput.value) || prefs.smStartLevel));
+    prefs.smStartLevel = clampedStart;
+    savePrefs(prefs);
+    syncSmStartLevelUI(clampedStart);
+
+    smState.level = clampedStart;
+    smState.sequence = [];
+    startSequenceLevel();
+  }
+
+  function resetSequenceToStart() {
+    clearSequenceTimers();
+    smState.phase = 'start';
+    smState.level = prefs.smStartLevel;
+    smState.sequence = [];
+    syncSmStartLevelUI(prefs.smStartLevel);
+    showSequenceScreen('start');
+  }
+
+  /* =========================================================
+     VERBAL MEMORY IMPLEMENTATION
+     ========================================================= */
+  function updateVerbalHud() {
+    if (vbmHudLives) vbmHudLives.textContent = String(vbmState.lives);
+    if (vbmHudScore) vbmHudScore.textContent = String(vbmState.score);
+    if (vbmHudBest) vbmHudBest.textContent = String(vbmState.bestScore);
+    if (vbmPlayLives) vbmPlayLives.textContent = String(vbmState.lives);
+    if (vbmPlayScore) vbmPlayScore.textContent = String(vbmState.score);
+  }
+
+  function showVerbalScreen(name) {
+    hideAllScreens();
+    if (name === 'start') vbmScreenStart.classList.remove('hidden');
+    if (name === 'play') vbmScreenPlay.classList.remove('hidden');
+    if (name === 'results') vbmScreenResults.classList.remove('hidden');
+    updateVerbalHud();
+  }
+
+  function drawNextVerbalWord() {
+    const seenList = Array.from(vbmState.seenWords);
+    let candidate = '';
+
+    while (true) {
+      const useSeenPool = seenList.length > 0 && Math.random() < 0.5;
+      if (useSeenPool) {
+        candidate = seenList[Math.floor(Math.random() * seenList.length)];
+      } else {
+        candidate = verbalDictionary[Math.floor(Math.random() * verbalDictionary.length)];
+      }
+
+      if (candidate !== vbmState.currentWord) {
+        break;
+      }
+    }
+
+    vbmState.currentWord = candidate;
+    vbmWordDisplay.textContent = candidate;
+  }
+
+  function handleVerbalChoice(choseSeen) {
+    if (vbmState.phase !== 'play') return;
+
+    const word = vbmState.currentWord;
+    const isActuallySeen = vbmState.seenWords.has(word);
+    const isCorrect = choseSeen === isActuallySeen;
+
+    vbmState.seenWords.add(word);
+
+    if (isCorrect) {
+      vbmState.score += 1;
+      playChimpTone('pick', Math.min(20, (vbmState.score % 12) + 1));
+      if (vbmState.score > vbmState.bestScore) {
+        vbmState.bestScore = vbmState.score;
+        saveBest(STORAGE_KEYS.vbmBest, vbmState.bestScore);
+      }
+      updateVerbalHud();
+      drawNextVerbalWord();
+    } else {
+      vbmState.lives -= 1;
+      playChimpTone('error');
+      updateVerbalHud();
+
+      if (vbmState.lives <= 0) {
+        finishVerbalRun();
+      } else {
+        drawNextVerbalWord();
+      }
+    }
+  }
+
+  function finishVerbalRun() {
+    vbmState.phase = 'gameover';
+    const finalScore = vbmState.score;
+    const percentile = computeVerbalMemoryPercentile(finalScore);
+    const isNewBest = finalScore > 0 && finalScore >= vbmState.bestScore;
+
+    vbmNewRecordBadge.classList.toggle('hidden', !isNewBest);
+    vbmResultsScore.textContent = `${finalScore} words`;
+    vbmResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
+    vbmResultsBest.textContent = `${vbmState.bestScore} words`;
+    recordTaskScore('verbal', `${finalScore} words`, percentile, finalScore, false);
+    renderVerbalStatsChart(finalScore);
+    showVerbalScreen('results');
+    vbmPlayAgainBtn.focus();
+  }
+
+  function startNewVerbalRun() {
+    vbmState.phase = 'play';
+    vbmState.lives = 3;
+    vbmState.score = 0;
+    vbmState.currentWord = null;
+    vbmState.seenWords.clear();
+    drawNextVerbalWord();
+    showVerbalScreen('play');
+  }
+
+  function resetVerbalToStart() {
+    vbmState.phase = 'start';
+    vbmState.lives = 3;
+    vbmState.score = 0;
+    vbmState.currentWord = null;
+    vbmState.seenWords.clear();
+    showVerbalScreen('start');
+  }
+
+  /* =========================================================
+     REACTION TIME IMPLEMENTATION
+     ========================================================= */
+  function updateReactionHud() {
+    if (rtHudAttempt) rtHudAttempt.textContent = `${rtState.times.length} / 5`;
+    if (rtHudBest) rtHudBest.textContent = rtState.bestMean > 0 ? `${Math.round(rtState.bestMean)} ms` : '—';
+
+    const dotEls = rtDots.children;
+    for (let i = 0; i < dotEls.length; i++) {
+      dotEls[i].classList.toggle('done', i < rtState.times.length);
+    }
+  }
+
+  function showReactionScreen(name) {
+    hideAllScreens();
+    if (name === 'start') {
+      rtScreenStart.classList.remove('hidden');
+      stageEl.classList.add('rt-interactive');
+    } else if (name === 'play') {
+      rtScreenPlay.classList.remove('hidden');
+      stageEl.classList.add('rt-interactive');
+      if (rtState.phase === 'wait') {
+        stageEl.classList.add('rt-wait');
+      } else if (rtState.phase === 'go') {
+        stageEl.classList.add('rt-go');
+      }
+    } else if (name === 'results') {
+      rtScreenResults.classList.remove('hidden');
+    }
+    updateReactionHud();
+  }
+
+  function startReactionAttempt() {
+    clearReactionTimers();
+    rtState.phase = 'wait';
+    rtPlayIcon.innerHTML = `
+      <svg width="64" height="64" viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="5" cy="12" r="2.4"></circle>
+        <circle cx="12" cy="12" r="2.4"></circle>
+        <circle cx="19" cy="12" r="2.4"></circle>
+      </svg>
+    `;
+    rtPlayTitle.textContent = 'Wait for green';
+    rtPlaySub.textContent = '';
+    showReactionScreen('play');
+
+    const delayMs = 2500 + Math.floor(Math.random() * 2500);
+    rtState.waitTimerId = setTimeout(() => {
+      rtState.waitTimerId = null;
+      if (rtState.phase !== 'wait' || activeTask !== 'reaction') return;
+      rtState.phase = 'go';
+      rtState.goTimestamp = performance.now();
+      rtPlayIcon.innerHTML = `
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="5" cy="12" r="2.4"></circle>
+          <circle cx="12" cy="12" r="2.4"></circle>
+          <circle cx="19" cy="12" r="2.4"></circle>
+        </svg>
+      `;
+      rtPlayTitle.textContent = 'Click!';
+      rtPlaySub.textContent = '';
+      showReactionScreen('play');
+    }, delayMs);
+  }
+
+  function handleReactionPress() {
+    if (activeTask !== 'reaction') return;
+
+    if (rtState.phase === 'start') {
+      rtState.times = [];
+      startReactionAttempt();
+      return;
+    }
+
+    if (rtState.phase === 'wait') {
+      clearReactionTimers();
+      rtState.phase = 'early';
+      playChimpTone('error');
+      rtPlayIcon.innerHTML = `
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="8" x2="12" y2="12"></line>
+          <line x1="12" y1="16" x2="12.01" y2="16"></line>
+        </svg>
+      `;
+      rtPlayTitle.textContent = 'Too soon!';
+      rtPlaySub.textContent = 'Click to try again.';
+      showReactionScreen('play');
+      return;
+    }
+
+    if (rtState.phase === 'go') {
+      const elapsedMs = Math.max(1, Math.round(performance.now() - rtState.goTimestamp));
+      rtState.times.push(elapsedMs);
+      playChimpTone('pick', rtState.times.length * 2);
+
+      if (rtState.times.length >= 5) {
+        finishReactionRun();
+      } else {
+        rtState.phase = 'step';
+        rtPlayIcon.innerHTML = `
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+        `;
+        rtPlayTitle.textContent = `${elapsedMs} ms`;
+        rtPlaySub.textContent = 'Click to keep going';
+        showReactionScreen('play');
+      }
+      return;
+    }
+
+    if (rtState.phase === 'early' || rtState.phase === 'step') {
+      startReactionAttempt();
+    }
+  }
+
+  function finishReactionRun() {
+    clearReactionTimers();
+    rtState.phase = 'gameover';
+
+    const sum = rtState.times.reduce((acc, v) => acc + v, 0);
+    const unroundedMean = sum / rtState.times.length;
+    const roundedMean = Math.round(unroundedMean);
+    const percentile = computeReactionTimePercentile(unroundedMean);
+
+    const isNewBest = rtState.bestMean === 0 || unroundedMean < rtState.bestMean;
+    if (isNewBest) {
+      rtState.bestMean = unroundedMean;
+      saveBest(STORAGE_KEYS.rtBest, unroundedMean);
+    }
+
+    rtNewRecordBadge.classList.toggle('hidden', !isNewBest);
+    rtResultsScore.textContent = `${roundedMean} ms`;
+    rtResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
+    rtResultsBest.textContent = `${Math.round(rtState.bestMean)} ms`;
+    recordTaskScore('reaction', `${roundedMean} ms`, percentile, unroundedMean, true);
+    renderReactionStatsChart(unroundedMean);
+    showReactionScreen('results');
+    rtPlayAgainBtn.focus();
+  }
+
+  function resetReactionToStart() {
+    clearReactionTimers();
+    rtState.phase = 'start';
+    rtState.times = [];
+    showReactionScreen('start');
+  }
+
+  /* =========================================================
+     FLANKER TASK IMPLEMENTATION
+     ========================================================= */
+  const FLANKER_TRIAL_TEMPLATES = [
+    { stimulus: '←←←←←', condition: 'congruent', targetDirection: 'left' },
+    { stimulus: '→→→→→', condition: 'congruent', targetDirection: 'right' },
+    { stimulus: '→→←→→', condition: 'incongruent', targetDirection: 'left' },
+    { stimulus: '←←→←←', condition: 'incongruent', targetDirection: 'right' }
+  ];
+
+  function buildShuffledFlankerTrials(mode) {
+    const repsPerType = mode === 'full' ? 10 : 4;
+    const list = [];
+    for (let r = 0; r < repsPerType; r++) {
+      for (const tpl of FLANKER_TRIAL_TEMPLATES) {
+        list.push({ ...tpl });
+      }
+    }
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = list[i];
+      list[i] = list[j];
+      list[j] = tmp;
+    }
+    return list;
+  }
+
+  function updateFlankerHud() {
+    const total = prefs.fkMode === 'full' ? 40 : 16;
+    const currentShown = fkState.phase === 'start'
+      ? 0
+      : Math.min(total, fkState.currentIndex + (fkState.phase === 'results' ? 0 : 1));
+    if (fkHudTrial) fkHudTrial.textContent = `${currentShown} / ${total}`;
+    if (fkHudMode) fkHudMode.textContent = prefs.fkMode === 'full' ? 'Full (40)' : 'Quick (16)';
+  }
+
+  function showFlankerScreen(name) {
+    hideAllScreens();
+    if (name === 'start') fkScreenStart.classList.remove('hidden');
+    if (name === 'play') fkScreenPlay.classList.remove('hidden');
+    if (name === 'results') fkScreenResults.classList.remove('hidden');
+    updateFlankerHud();
+  }
+
+  function runNextFlankerTrial() {
+    clearFlankerTimers();
+    if (fkState.currentIndex >= fkState.trials.length) {
+      finishFlankerRun();
+      return;
+    }
+
+    const trial = fkState.trials[fkState.currentIndex];
+    fkState.phase = 'fixation';
+    fkTrialCounter.textContent = `TRIAL ${fkState.currentIndex + 1} OF ${fkState.trials.length}`;
+    fkFixation.classList.remove('hidden');
+    fkArrows.classList.add('hidden');
+    showFlankerScreen('play');
+
+    scheduleFlankerTimer(() => {
+      if (fkState.phase !== 'fixation' || activeTask !== 'flanker') return;
+      fkState.phase = 'stimulus';
+      fkState.stimulusTimestamp = performance.now();
+      fkFixation.classList.add('hidden');
+      fkArrows.textContent = trial.stimulus;
+      fkArrows.classList.remove('hidden');
+
+      scheduleFlankerTimer(() => {
+        if (fkState.phase !== 'stimulus' || activeTask !== 'flanker') return;
+        recordFlankerOutcome(null, true);
+      }, 2000);
+    }, 500);
+  }
+
+  function recordFlankerOutcome(responseDir, timedOut) {
+    clearFlankerTimers();
+    const trial = fkState.trials[fkState.currentIndex];
+    const rtMs = timedOut ? null : Math.max(0, performance.now() - fkState.stimulusTimestamp);
+    const correct = !timedOut && responseDir === trial.targetDirection;
+
+    fkState.records.push({
+      condition: trial.condition,
+      targetDirection: trial.targetDirection,
+      response: responseDir,
+      correct,
+      reactionTime: rtMs,
+      timedOut
+    });
+
+    if (timedOut) {
+      playChimpTone('error');
+    } else {
+      playChimpTone(correct ? 'pick' : 'error', 6);
+    }
+
+    fkState.currentIndex += 1;
+
+    if (fkState.currentIndex >= fkState.trials.length) {
+      finishFlankerRun();
+      return;
+    }
+
+    fkState.phase = 'iti';
+    fkFixation.classList.add('hidden');
+    fkArrows.classList.add('hidden');
+
+    if (prefs.fkPauseMs > 0) {
+      scheduleFlankerTimer(() => {
+        if (activeTask !== 'flanker') return;
+        runNextFlankerTrial();
+      }, prefs.fkPauseMs);
+    } else {
+      runNextFlankerTrial();
+    }
+  }
+
+  function handleFlankerResponse(direction) {
+    if (activeTask !== 'flanker') return;
+    if (fkState.phase !== 'stimulus') return;
+    recordFlankerOutcome(direction, false);
+  }
+
+  function summarizeFlankerCondition(records, conditionName) {
+    const subset = records.filter((r) => r.condition === conditionName);
+    const totalCount = subset.length;
+    const correctCount = subset.filter((r) => r.correct).length;
+    const accuracyPct = totalCount > 0 ? (correctCount / totalCount) * 100 : 0;
+    const errorRatePct = 100 - accuracyPct;
+
+    const eligibleRts = subset
+      .filter((r) => r.correct && !r.timedOut && r.reactionTime !== null && r.reactionTime >= 150)
+      .map((r) => r.reactionTime);
+
+    const meanRt = eligibleRts.length > 0
+      ? eligibleRts.reduce((acc, v) => acc + v, 0) / eligibleRts.length
+      : null;
+
+    return {
+      totalCount,
+      accuracyPct,
+      errorRatePct,
+      meanRt
+    };
+  }
+
+  function finishFlankerRun() {
+    clearFlankerTimers();
+    fkState.phase = 'results';
+
+    const cong = summarizeFlankerCondition(fkState.records, 'congruent');
+    const incong = summarizeFlankerCondition(fkState.records, 'incongruent');
+
+    fkCongCount.textContent = String(cong.totalCount);
+    fkCongAcc.textContent = `${cong.accuracyPct.toFixed(1)}%`;
+    fkCongRt.textContent = cong.meanRt !== null ? `${Math.round(cong.meanRt)} ms` : 'Not enough data';
+
+    fkIncongCount.textContent = String(incong.totalCount);
+    fkIncongAcc.textContent = `${incong.accuracyPct.toFixed(1)}%`;
+    fkIncongRt.textContent = incong.meanRt !== null ? `${Math.round(incong.meanRt)} ms` : 'Not enough data';
+
+    if (cong.meanRt !== null && incong.meanRt !== null) {
+      const diffMs = Math.round(incong.meanRt - cong.meanRt);
+      const pct = computeLowerIsBetterPercentile(flankerEffectCounts, diffMs, 0, 10);
+      fkResEffect.textContent = `${diffMs >= 0 ? '+' : ''}${diffMs} ms`;
+      fkResPercentile.textContent = `${pct.toFixed(1)}%`;
+      recordTaskScore('flanker', `${diffMs >= 0 ? '+' : ''}${diffMs} ms`, pct, diffMs, true);
+      renderFlankerStatsChart(diffMs);
+    } else {
+      fkResEffect.textContent = 'Not enough data';
+      fkResPercentile.textContent = '—';
+      renderFlankerStatsChart(null);
+    }
+
+    const accCost = incong.errorRatePct - cong.errorRatePct;
+    fkResCost.textContent = `${accCost >= 0 ? '+' : ''}${accCost.toFixed(1)}%`;
+
+    showFlankerScreen('results');
+    fkRunAgainBtn.focus();
+  }
+
+  function startNewFlankerRun() {
+    clearFlankerTimers();
+    fkState.trials = buildShuffledFlankerTrials(prefs.fkMode);
+    fkState.currentIndex = 0;
+    fkState.records = [];
+    runNextFlankerTrial();
+  }
+
+  function resetFlankerToStart() {
+    clearFlankerTimers();
+    fkState.phase = 'start';
+    fkState.trials = [];
+    fkState.currentIndex = 0;
+    fkState.records = [];
+    syncFkModeUI(prefs.fkMode);
+    showFlankerScreen('start');
+  }
+
+  /* =========================================================
+     POSNER CUEING IMPLEMENTATION
+     ========================================================= */
+  function buildShuffledPosnerTrials(mode) {
+    const validPerSide = mode === 'full' ? 16 : 8;
+    const invalidPerSide = mode === 'full' ? 4 : 2;
+    const list = [];
+
+    for (let i = 0; i < validPerSide; i++) {
+      list.push({ validity: 'valid', cueSide: 'left', targetSide: 'left' });
+      list.push({ validity: 'valid', cueSide: 'right', targetSide: 'right' });
+    }
+    for (let i = 0; i < invalidPerSide; i++) {
+      list.push({ validity: 'invalid', cueSide: 'right', targetSide: 'left' });
+      list.push({ validity: 'invalid', cueSide: 'left', targetSide: 'right' });
+    }
+
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = list[i];
+      list[i] = list[j];
+      list[j] = tmp;
+    }
+    return list;
+  }
+
+  function updatePosnerHud() {
+    const total = prefs.pcMode === 'full' ? 40 : 20;
+    const currentShown = pcState.phase === 'start'
+      ? 0
+      : Math.min(total, pcState.currentIndex + (pcState.phase === 'results' ? 0 : 1));
+    if (pcHudTrial) pcHudTrial.textContent = `${currentShown} / ${total}`;
+    if (pcHudMode) pcHudMode.textContent = prefs.pcMode === 'full' ? 'Full (40)' : 'Quick (20)';
+  }
+
+  function showPosnerScreen(name) {
+    hideAllScreens();
+    if (name === 'start') pcScreenStart.classList.remove('hidden');
+    if (name === 'play') pcScreenPlay.classList.remove('hidden');
+    if (name === 'results') pcScreenResults.classList.remove('hidden');
+    updatePosnerHud();
+  }
+
+  function runNextPosnerTrial() {
+    clearPosnerTimers();
+    if (pcState.currentIndex >= pcState.trials.length) {
+      finishPosnerRun();
+      return;
+    }
+
+    const trial = pcState.trials[pcState.currentIndex];
+    pcState.phase = 'fixation';
+    pcTrialCounter.textContent = `TRIAL ${pcState.currentIndex + 1} OF ${pcState.trials.length}`;
+
+    pcDotLeft.classList.add('hidden');
+    pcDotRight.classList.add('hidden');
+    pcCueArrow.classList.add('hidden');
+    pcFixation.classList.remove('hidden');
+    showPosnerScreen('play');
+
+    schedulePosnerTimer(() => {
+      if (pcState.phase !== 'fixation' || activeTask !== 'posner') return;
+
+      pcState.phase = 'cue';
+      pcFixation.classList.add('hidden');
+      pcCueArrow.textContent = trial.cueSide === 'left' ? '←' : '→';
+      pcCueArrow.classList.remove('hidden');
+
+      schedulePosnerTimer(() => {
+        if (pcState.phase !== 'cue' || activeTask !== 'posner') return;
+
+        pcState.phase = 'target';
+        pcState.targetTimestamp = performance.now();
+        pcCueArrow.classList.add('hidden');
+        pcFixation.classList.remove('hidden');
+        if (trial.targetSide === 'left') {
+          pcDotLeft.classList.remove('hidden');
+        } else {
+          pcDotRight.classList.remove('hidden');
+        }
+
+        schedulePosnerTimer(() => {
+          if (pcState.phase !== 'target' || activeTask !== 'posner') return;
+          recordPosnerOutcome({ falseStart: false, timedOut: true, correct: false, reactionTime: null });
+        }, 1500);
+      }, 300);
+    }, 500);
+  }
+
+  function recordPosnerOutcome({ falseStart, timedOut, correct, reactionTime }) {
+    clearPosnerTimers();
+    const trial = pcState.trials[pcState.currentIndex];
+
+    pcState.records.push({
+      validity: trial.validity,
+      cueSide: trial.cueSide,
+      targetSide: trial.targetSide,
+      falseStart,
+      timedOut,
+      correct,
+      reactionTime
+    });
+
+    if (falseStart || timedOut || !correct) {
+      playChimpTone('error');
+    } else {
+      playChimpTone('pick', 6);
+    }
+
+    pcState.currentIndex += 1;
+
+    if (pcState.currentIndex >= pcState.trials.length) {
+      finishPosnerRun();
+      return;
+    }
+
+    pcState.phase = 'iti';
+    pcDotLeft.classList.add('hidden');
+    pcDotRight.classList.add('hidden');
+    pcCueArrow.classList.add('hidden');
+    pcFixation.classList.remove('hidden');
+
+    schedulePosnerTimer(() => {
+      if (activeTask !== 'posner') return;
+      runNextPosnerTrial();
+    }, 300);
+  }
+
+  function handlePosnerResponse(side) {
+    if (activeTask !== 'posner') return;
+    if (pcState.phase === 'fixation' || pcState.phase === 'cue') {
+      recordPosnerOutcome({ falseStart: true, timedOut: false, correct: false, reactionTime: null });
+      return;
+    }
+    if (pcState.phase === 'target') {
+      const trial = pcState.trials[pcState.currentIndex];
+      const rtMs = Math.max(0, performance.now() - pcState.targetTimestamp);
+      const isCorrect = side === trial.targetSide;
+      recordPosnerOutcome({ falseStart: false, timedOut: false, correct: isCorrect, reactionTime: rtMs });
+    }
+  }
+
+  function summarizePosnerCondition(records, validityName) {
+    const subset = records.filter((r) => r.validity === validityName);
+    const totalTrials = subset.length;
+    const usable = subset.filter(
+      (r) => !r.falseStart && !r.timedOut && r.correct && r.reactionTime !== null && r.reactionTime >= 150
+    );
+    const meanRt = usable.length > 0
+      ? usable.reduce((acc, r) => acc + r.reactionTime, 0) / usable.length
+      : null;
+
+    return {
+      totalTrials,
+      usableCount: usable.length,
+      meanRt
+    };
+  }
+
+  function finishPosnerRun() {
+    clearPosnerTimers();
+    pcState.phase = 'results';
+
+    const validStats = summarizePosnerCondition(pcState.records, 'valid');
+    const invalidStats = summarizePosnerCondition(pcState.records, 'invalid');
+    const missedTrials = pcState.records.filter((r) => r.falseStart || r.timedOut || !r.correct).length;
+
+    pcValidRt.textContent = validStats.meanRt !== null ? `${Math.round(validStats.meanRt)} ms` : 'Not enough data';
+    pcValidUsed.textContent = `${validStats.usableCount} / ${validStats.totalTrials}`;
+
+    pcInvalidRt.textContent = invalidStats.meanRt !== null ? `${Math.round(invalidStats.meanRt)} ms` : 'Not enough data';
+    pcInvalidUsed.textContent = `${invalidStats.usableCount} / ${invalidStats.totalTrials}`;
+
+    pcResMissed.textContent = String(missedTrials);
+
+    if (validStats.meanRt !== null && invalidStats.meanRt !== null) {
+      const effectMs = Math.round(invalidStats.meanRt - validStats.meanRt);
+      const pct = computeLowerIsBetterPercentile(posnerEffectCounts, effectMs, -20, 15);
+      pcResEffect.textContent = `${effectMs >= 0 ? '+' : ''}${effectMs} ms`;
+      pcResPercentile.textContent = `${pct.toFixed(1)}%`;
+      recordTaskScore('posner', `${effectMs >= 0 ? '+' : ''}${effectMs} ms`, pct, effectMs, true);
+      renderPosnerStatsChart(effectMs);
+    } else {
+      pcResEffect.textContent = 'Not enough data';
+      pcResPercentile.textContent = '—';
+      renderPosnerStatsChart(null);
+    }
+
+    showPosnerScreen('results');
+    pcRunAgainBtn.focus();
+  }
+
+  function startNewPosnerRun() {
+    clearPosnerTimers();
+    pcState.trials = buildShuffledPosnerTrials(prefs.pcMode);
+    pcState.currentIndex = 0;
+    pcState.records = [];
+    runNextPosnerTrial();
+  }
+
+  function resetPosnerToStart() {
+    clearPosnerTimers();
+    pcState.phase = 'start';
+    pcState.trials = [];
+    pcState.currentIndex = 0;
+    pcState.records = [];
+    syncPcModeUI(prefs.pcMode);
+    showPosnerScreen('start');
+  }
+
+  /* =========================================================
+     STOP-SIGNAL TASK IMPLEMENTATION
+     ========================================================= */
+  function buildBalancedStopSignalBlock(blockTrialsCount) {
+    const goCount = Math.round(blockTrialsCount * 0.75);
+    const stopCount = blockTrialsCount - goCount;
+    const goPerDir = Math.floor(goCount / 2);
+    const stopPerDir = Math.floor(stopCount / 2);
+    const list = [];
+
+    for (let i = 0; i < goPerDir; i++) {
+      list.push({ type: 'go', direction: 'left' });
+      list.push({ type: 'go', direction: 'right' });
+    }
+    for (let i = 0; i < stopPerDir; i++) {
+      list.push({ type: 'stop', direction: 'left' });
+      list.push({ type: 'stop', direction: 'right' });
+    }
+
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = list[i];
+      list[i] = list[j];
+      list[j] = tmp;
+    }
+    return list;
+  }
+
+  function updateStopSignalHud() {
+    const total = prefs.sstMode === 'full' ? 200 : 40;
+    const shownTrial = sstState.phase === 'start'
+      ? 0
+      : Math.min(total, sstState.completedTrials + (sstState.phase === 'results' || sstState.phase === 'break' ? 0 : 1));
+    if (sstHudTrial) sstHudTrial.textContent = `${shownTrial} / ${total}`;
+    if (sstHudSsd) sstHudSsd.textContent = `${sstState.ssdMs} ms`;
+    if (sstHudMode) sstHudMode.textContent = prefs.sstMode === 'full' ? 'Full (200)' : 'Quick (40)';
+  }
+
+  function showStopSignalScreen(name) {
+    hideAllScreens();
+    if (name === 'start') sstScreenStart.classList.remove('hidden');
+    if (name === 'play') sstScreenPlay.classList.remove('hidden');
+    if (name === 'break') sstScreenBreak.classList.remove('hidden');
+    if (name === 'results') sstScreenResults.classList.remove('hidden');
+    updateStopSignalHud();
+  }
+
+  function runNextStopSignalTrial() {
+    clearStopSignalTimers();
+
+    if (sstState.blockIndex >= sstState.blocks.length) {
+      finishStopSignalRun();
+      return;
+    }
+
+    const currentBlock = sstState.blocks[sstState.blockIndex];
+    if (sstState.trialInBlockIndex >= currentBlock.length) {
+      sstState.blockIndex += 1;
+      sstState.trialInBlockIndex = 0;
+
+      if (sstState.blockIndex >= sstState.blocks.length) {
+        finishStopSignalRun();
+        return;
+      }
+
+      sstState.phase = 'break';
+      sstBreakKicker.textContent = `BLOCK ${sstState.blockIndex} OF ${sstState.blocks.length} COMPLETE`;
+      showStopSignalScreen('break');
+      sstContinueBlockBtn.focus();
+      return;
+    }
+
+    const trial = currentBlock[sstState.trialInBlockIndex];
+    sstState.phase = 'fixation';
+    sstState.stopShown = false;
+    sstState.respondedThisTrial = false;
+
+    const blockLabel = sstState.blocks.length > 1 ? ` · BLOCK ${sstState.blockIndex + 1}/${sstState.blocks.length}` : '';
+    sstTrialCounter.textContent = `TRIAL ${sstState.completedTrials + 1} OF ${sstState.totalTrials}${blockLabel}`;
+
+    sstFixation.classList.remove('hidden');
+    sstArrow.classList.add('hidden');
+    sstArrow.classList.remove('stop-active');
+    sstStopBadge.classList.add('hidden');
+    showStopSignalScreen('play');
+
+    scheduleStopSignalTimer(() => {
+      if (sstState.phase !== 'fixation' || activeTask !== 'stopsignal') return;
+
+      sstState.phase = 'stimulus';
+      sstState.stimulusTimestamp = performance.now();
+      sstFixation.classList.add('hidden');
+      sstArrow.textContent = trial.direction === 'left' ? '←' : '→';
+      sstArrow.classList.remove('hidden', 'stop-active');
+      sstStopBadge.classList.add('hidden');
+
+      const trialSsd = sstState.ssdMs;
+
+      if (trial.type === 'stop') {
+        scheduleStopSignalTimer(() => {
+          if (sstState.phase !== 'stimulus' || activeTask !== 'stopsignal') return;
+          sstState.stopShown = true;
+          sstArrow.classList.add('stop-active');
+          sstStopBadge.classList.remove('hidden');
+        }, trialSsd);
+      }
+
+      scheduleStopSignalTimer(() => {
+        if (sstState.phase !== 'stimulus' || activeTask !== 'stopsignal') return;
+        finalizeStopSignalTrial(null);
+      }, 1000);
+    }, 500);
+  }
+
+  function finalizeStopSignalTrial(responseDir) {
+    clearStopSignalTimers();
+    const currentBlock = sstState.blocks[sstState.blockIndex];
+    const trial = currentBlock[sstState.trialInBlockIndex];
+    const trialSsd = sstState.ssdMs;
+    const rtMs = responseDir !== null ? Math.max(0, performance.now() - sstState.stimulusTimestamp) : null;
+
+    if (trial.type === 'go') {
+      const correct = responseDir === trial.direction;
+      const missed = responseDir === null;
+      sstState.records.push({
+        type: 'go',
+        direction: trial.direction,
+        response: responseDir,
+        correct,
+        missed,
+        reactionTime: rtMs,
+        ssdUsed: null
+      });
+      playChimpTone(correct ? 'pick' : 'error', 6);
+    } else {
+      const stopSuccess = responseDir === null;
+      sstState.records.push({
+        type: 'stop',
+        direction: trial.direction,
+        response: responseDir,
+        stopSuccess,
+        reactionTime: rtMs,
+        ssdUsed: trialSsd
+      });
+
+      if (stopSuccess) {
+        playChimpTone('pick', 10);
+        sstState.ssdMs = Math.min(900, sstState.ssdMs + 50);
+      } else {
+        playChimpTone('error');
+        sstState.ssdMs = Math.max(50, sstState.ssdMs - 50);
+      }
+    }
+
+    sstState.trialInBlockIndex += 1;
+    sstState.completedTrials += 1;
+    updateStopSignalHud();
+
+    sstState.phase = 'iti';
+    sstFixation.classList.add('hidden');
+    sstArrow.classList.add('hidden');
+    sstArrow.classList.remove('stop-active');
+    sstStopBadge.classList.add('hidden');
+
+    scheduleStopSignalTimer(() => {
+      if (activeTask !== 'stopsignal') return;
+      runNextStopSignalTrial();
+    }, 300);
+  }
+
+  function handleStopSignalResponse(direction) {
+    if (activeTask !== 'stopsignal') return;
+    if (sstState.phase !== 'stimulus') return;
+    if (sstState.respondedThisTrial) return;
+    sstState.respondedThisTrial = true;
+    finalizeStopSignalTrial(direction);
+  }
+
+  function computeIntegrationSSRT(goRecords, meanSsdMs, pRespondStop) {
+    if (goRecords.length === 0) return null;
+    const observedRts = goRecords
+      .filter((r) => r.reactionTime !== null)
+      .map((r) => r.reactionTime);
+
+    if (observedRts.length === 0) return null;
+    const maxObservedRt = Math.max(...observedRts);
+
+    const allGoDistribution = goRecords
+      .map((r) => (r.reactionTime !== null ? r.reactionTime : maxObservedRt))
+      .sort((a, b) => a - b);
+
+    const clampedP = Math.min(1, Math.max(0, pRespondStop));
+    const nthIndex = Math.min(
+      allGoDistribution.length - 1,
+      Math.max(0, Math.ceil(clampedP * allGoDistribution.length) - 1)
+    );
+    const nthGoRt = allGoDistribution[nthIndex];
+    return Math.round(nthGoRt - meanSsdMs);
+  }
+
+  function finishStopSignalRun() {
+    clearStopSignalTimers();
+    sstState.phase = 'results';
+
+    const goRecords = sstState.records.filter((r) => r.type === 'go');
+    const stopRecords = sstState.records.filter((r) => r.type === 'stop');
+
+    const correctGo = goRecords.filter((r) => r.correct);
+    const missedGoCount = goRecords.filter((r) => r.missed).length;
+    const goAccPct = goRecords.length > 0 ? (correctGo.length / goRecords.length) * 100 : 0;
+
+    const meanCorrectGoRt = correctGo.length > 0
+      ? correctGo.reduce((acc, r) => acc + r.reactionTime, 0) / correctGo.length
+      : null;
+
+    const successfulStops = stopRecords.filter((r) => r.stopSuccess).length;
+    const stopSuccessRatePct = stopRecords.length > 0 ? (successfulStops / stopRecords.length) * 100 : 0;
+    const pRespondStop = stopRecords.length > 0 ? (stopRecords.length - successfulStops) / stopRecords.length : 0;
+
+    const meanSsd = stopRecords.length > 0
+      ? stopRecords.reduce((acc, r) => acc + r.ssdUsed, 0) / stopRecords.length
+      : sstState.ssdMs;
+
+    sstResStopRate.textContent = `${stopSuccessRatePct.toFixed(1)}%`;
+    sstResMeanSsd.textContent = `${Math.round(meanSsd)} ms`;
+    sstResGoAcc.textContent = `${goAccPct.toFixed(1)}%`;
+    sstResGoRt.textContent = meanCorrectGoRt !== null ? `${Math.round(meanCorrectGoRt)} ms` : 'Not enough data';
+    sstResGoMissed.textContent = String(missedGoCount);
+    sstResStopCount.textContent = `${successfulStops} / ${stopRecords.length}`;
+    sstResFinalSsd.textContent = `${sstState.ssdMs} ms`;
+    sstResModeLabel.textContent = prefs.sstMode === 'full' ? 'Full (200)' : 'Quick (40)';
+
+    const estimatedSsrt = computeIntegrationSSRT(goRecords, meanSsd, pRespondStop);
+    sstSsrtMetaBlock.classList.remove('hidden');
+    sstPercentileMetaBlock.classList.remove('hidden');
+    if (estimatedSsrt !== null) {
+      const pct = computeLowerIsBetterPercentile(stopSignalSsrtCounts, estimatedSsrt, 100, 20);
+      sstResSsrt.textContent = `${estimatedSsrt} ms`;
+      sstResPercentile.textContent = `${pct.toFixed(1)}%`;
+      recordTaskScore('stopsignal', `${estimatedSsrt} ms SSRT`, pct, estimatedSsrt, true);
+      renderStopSignalStatsChart(estimatedSsrt);
+    } else {
+      sstResSsrt.textContent = 'Not enough data';
+      sstResPercentile.textContent = '—';
+      renderStopSignalStatsChart(null);
+    }
+
+    showStopSignalScreen('results');
+    sstRunAgainBtn.focus();
+  }
+
+  function startNewStopSignalRun() {
+    clearStopSignalTimers();
+    sstState.ssdMs = 250;
+    sstState.records = [];
+    sstState.blockIndex = 0;
+    sstState.trialInBlockIndex = 0;
+    sstState.completedTrials = 0;
+
+    if (prefs.sstMode === 'full') {
+      sstState.blocks = [
+        buildBalancedStopSignalBlock(50),
+        buildBalancedStopSignalBlock(50),
+        buildBalancedStopSignalBlock(50),
+        buildBalancedStopSignalBlock(50)
+      ];
+      sstState.totalTrials = 200;
+    } else {
+      sstState.blocks = [buildBalancedStopSignalBlock(40)];
+      sstState.totalTrials = 40;
+    }
+
+    runNextStopSignalTrial();
+  }
+
+  function resetStopSignalToStart() {
+    clearStopSignalTimers();
+    sstState.phase = 'start';
+    sstState.ssdMs = 250;
+    sstState.blocks = [];
+    sstState.blockIndex = 0;
+    sstState.trialInBlockIndex = 0;
+    sstState.completedTrials = 0;
+    sstState.records = [];
+    syncSstModeUI(prefs.sstMode);
+    showStopSignalScreen('start');
+  }
+
+  /* =========================================================
+     GO / NO-GO IMPLEMENTATION
+     ========================================================= */
+  function buildShuffledGoNoGoTrials() {
+    const list = [];
+    for (let i = 0; i < 38; i++) {
+      list.push('go');
+    }
+    for (let i = 0; i < 12; i++) {
+      list.push('nogo');
+    }
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = list[i];
+      list[i] = list[j];
+      list[j] = tmp;
+    }
+    return list;
+  }
+
+  function updateGoNoGoHud() {
+    const shownTrial = gngState.phase === 'start'
+      ? 0
+      : Math.min(50, gngState.currentIndex + (gngState.phase === 'results' ? 0 : 1));
+    if (gngHudTrial) gngHudTrial.textContent = `${shownTrial} / 50`;
+  }
+
+  function showGoNoGoScreen(name) {
+    hideAllScreens();
+    if (name === 'start') gngScreenStart.classList.remove('hidden');
+    if (name === 'play') gngScreenPlay.classList.remove('hidden');
+    if (name === 'results') gngScreenResults.classList.remove('hidden');
+    updateGoNoGoHud();
+  }
+
+  function runNextGoNoGoTrial() {
+    clearGoNoGoTimers();
+    if (gngState.currentIndex >= gngState.trials.length) {
+      finishGoNoGoRun();
+      return;
+    }
+
+    const trialType = gngState.trials[gngState.currentIndex];
+    gngState.phase = 'fixation';
+    gngState.respondedThisTrial = false;
+    gngTrialCounter.textContent = `TRIAL ${gngState.currentIndex + 1} OF 50`;
+
+    gngCircle.classList.add('hidden');
+    gngCircle.classList.remove('go', 'nogo', 'pressed');
+    gngFixation.classList.remove('hidden');
+    showGoNoGoScreen('play');
+
+    scheduleGoNoGoTimer(() => {
+      if (gngState.phase !== 'fixation' || activeTask !== 'gonogo') return;
+
+      gngState.phase = 'circle';
+      gngState.circleTimestamp = performance.now();
+      gngFixation.classList.add('hidden');
+
+      if (trialType === 'go') {
+        gngCircle.classList.add('go');
+        gngIconGo.classList.remove('hidden');
+        gngIconNogo.classList.add('hidden');
+      } else {
+        gngCircle.classList.add('nogo');
+        gngIconGo.classList.add('hidden');
+        gngIconNogo.classList.remove('hidden');
+      }
+      gngCircle.classList.remove('hidden');
+
+      scheduleGoNoGoTimer(() => {
+        if (gngState.phase !== 'circle' || activeTask !== 'gonogo') return;
+        if (!gngState.respondedThisTrial) {
+          gngState.records.push({
+            trialType,
+            pressed: false,
+            reactionTime: null
+          });
+        }
+        gngState.currentIndex += 1;
+        runNextGoNoGoTrial();
+      }, 1000);
+    }, 500);
+  }
+
+  function handleGoNoGoPress() {
+    if (activeTask !== 'gonogo') return;
+    if (gngState.phase !== 'circle' || gngState.respondedThisTrial) return;
+
+    gngState.respondedThisTrial = true;
+    const rtMs = Math.max(0, performance.now() - gngState.circleTimestamp);
+    const trialType = gngState.trials[gngState.currentIndex];
+
+    gngCircle.classList.add('pressed');
+    if (trialType === 'go') {
+      playChimpTone('pick', 7);
+    } else {
+      playChimpTone('error');
+    }
+
+    gngState.records.push({
+      trialType,
+      pressed: true,
+      reactionTime: rtMs
+    });
+  }
+
+  function finishGoNoGoRun() {
+    clearGoNoGoTimers();
+    gngState.phase = 'results';
+
+    const goTrials = gngState.records.filter((r) => r.trialType === 'go');
+    const nogoTrials = gngState.records.filter((r) => r.trialType === 'nogo');
+
+    const greenHits = goTrials.filter((r) => r.pressed);
+    const missedGreen = goTrials.length - greenHits.length;
+    const hitRatePct = goTrials.length > 0 ? (greenHits.length / goTrials.length) * 100 : 0;
+
+    const redFalseAlarms = nogoTrials.filter((r) => r.pressed);
+    const withheldRed = nogoTrials.length - redFalseAlarms.length;
+    const faRatePct = nogoTrials.length > 0 ? (redFalseAlarms.length / nogoTrials.length) * 100 : 0;
+
+    const hitRts = greenHits.map((r) => r.reactionTime).filter((v) => v !== null);
+    const meanHitRt = hitRts.length > 0
+      ? hitRts.reduce((acc, v) => acc + v, 0) / hitRts.length
+      : null;
+
+    if (meanHitRt !== null) {
+      const roundedHitRt = Math.round(meanHitRt);
+      const pct = computeLowerIsBetterPercentile(goNoGoRtCounts, roundedHitRt, 200, 25);
+      gngResMeanRt.textContent = `${roundedHitRt} ms`;
+      gngResPercentile.textContent = `${pct.toFixed(1)}%`;
+      recordTaskScore('gonogo', `${roundedHitRt} ms`, pct, roundedHitRt, true);
+      renderGoNoGoStatsChart(roundedHitRt);
+    } else {
+      gngResMeanRt.textContent = 'No hits';
+      gngResPercentile.textContent = '—';
+      renderGoNoGoStatsChart(null);
+    }
+    gngResHitRate.textContent = `${hitRatePct.toFixed(1)}%`;
+    gngResFaRate.textContent = `${faRatePct.toFixed(1)}%`;
+    gngResHits.textContent = `${greenHits.length} / ${goTrials.length}`;
+    gngResMissed.textContent = String(missedGreen);
+    gngResFaCount.textContent = `${redFalseAlarms.length} / ${nogoTrials.length}`;
+    gngResWithheld.textContent = `${withheldRed} / ${nogoTrials.length}`;
+
+    showGoNoGoScreen('results');
+    gngRunAgainBtn.focus();
+  }
+
+  function startNewGoNoGoRun() {
+    clearGoNoGoTimers();
+    gngState.trials = buildShuffledGoNoGoTrials();
+    gngState.currentIndex = 0;
+    gngState.respondedThisTrial = false;
+    gngState.records = [];
+    runNextGoNoGoTrial();
+  }
+
+  function resetGoNoGoToStart() {
+    clearGoNoGoTimers();
+    gngState.phase = 'start';
+    gngState.trials = [];
+    gngState.currentIndex = 0;
+    gngState.respondedThisTrial = false;
+    gngState.records = [];
+    showGoNoGoScreen('start');
+  }
+
+  /* =========================================================
+     VISUAL SEARCH IMPLEMENTATION
+     ========================================================= */
+  function buildShuffledVisualSearchTrials() {
+    const setSizes = [4, 8, 16];
+    const list = [];
+    for (const size of setSizes) {
+      for (let i = 0; i < 5; i++) {
+        list.push({ setSize: size, hasT: true });
+        list.push({ setSize: size, hasT: false });
+      }
+    }
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = list[i];
+      list[i] = list[j];
+      list[j] = tmp;
+    }
+    return list;
+  }
+
+  function updateVisualSearchHud() {
+    const shownTrial = vsState.phase === 'start'
+      ? 0
+      : Math.min(30, vsState.currentIndex + (vsState.phase === 'results' ? 0 : 1));
+    if (vsHudTrial) vsHudTrial.textContent = `${shownTrial} / 30`;
+  }
+
+  function showVisualSearchScreen(name) {
+    hideAllScreens();
+    if (name === 'start') vsScreenStart.classList.remove('hidden');
+    if (name === 'play') vsScreenPlay.classList.remove('hidden');
+    if (name === 'results') vsScreenResults.classList.remove('hidden');
+    updateVisualSearchHud();
+  }
+
+  function renderVisualSearchStimulus(setSize, hasT) {
+    vsArena.innerHTML = '';
+    const cols = 6;
+    const rows = 4;
+    const totalSlots = cols * rows;
+    const pickedSlots = shufflePositions(totalSlots).slice(0, setSize);
+    const tSlotIdx = hasT ? Math.floor(Math.random() * setSize) : -1;
+    const rotations = [0, 90, 180, 270];
+
+    const cellW = 100 / cols;
+    const cellH = 100 / rows;
+    const frag = document.createDocumentFragment();
+
+    pickedSlots.forEach((slot, idx) => {
+      const r = Math.floor(slot / cols);
+      const c = slot % cols;
+      const isT = idx === tSlotIdx;
+      const rot = rotations[Math.floor(Math.random() * rotations.length)];
+
+      const jitterX = (Math.random() - 0.5) * 4.2;
+      const jitterY = (Math.random() - 0.5) * 4.2;
+      const leftPct = (c + 0.5) * cellW + jitterX;
+      const topPct = (r + 0.5) * cellH + jitterY;
+
+      const item = document.createElement('div');
+      item.className = 'vs-item';
+      item.style.left = `calc(${leftPct.toFixed(2)}% - 17px)`;
+      item.style.top = `calc(${topPct.toFixed(2)}% - 17px)`;
+      item.style.transform = `rotate(${rot}deg)`;
+
+      item.innerHTML = isT
+        ? `<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"><line x1="4" y1="5" x2="22" y2="5"/><line x1="13" y1="5" x2="13" y2="22"/></svg>`
+        : `<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="square"><line x1="7" y1="4" x2="7" y2="21"/><line x1="7" y1="21" x2="21" y2="21"/></svg>`;
+
+      frag.appendChild(item);
+    });
+
+    vsArena.appendChild(frag);
+  }
+
+  function runNextVisualSearchTrial() {
+    clearVisualSearchTimers();
+    if (vsState.currentIndex >= vsState.trials.length) {
+      finishVisualSearchRun();
+      return;
+    }
+
+    const trial = vsState.trials[vsState.currentIndex];
+    vsState.phase = 'search';
+    vsState.respondedThisTrial = false;
+    vsTrialCounter.textContent = `TRIAL ${vsState.currentIndex + 1} OF 30`;
+
+    showVisualSearchScreen('play');
+    renderVisualSearchStimulus(trial.setSize, trial.hasT);
+    vsState.stimulusTimestamp = performance.now();
+
+    scheduleVisualSearchTimer(() => {
+      if (vsState.phase !== 'search' || activeTask !== 'visualsearch') return;
+      finalizeVisualSearchTrial(null, true);
+    }, 5000);
+  }
+
+  function finalizeVisualSearchTrial(userSaidPresent, timedOut) {
+    clearVisualSearchTimers();
+    const trial = vsState.trials[vsState.currentIndex];
+    const rtMs = timedOut ? null : Math.max(0, performance.now() - vsState.stimulusTimestamp);
+    const correct = !timedOut && userSaidPresent === trial.hasT;
+
+    vsState.records.push({
+      setSize: trial.setSize,
+      hasT: trial.hasT,
+      correct,
+      timedOut,
+      reactionTime: rtMs
+    });
+
+    if (timedOut) {
+      playChimpTone('error');
+    } else {
+      playChimpTone(correct ? 'pick' : 'error', 7);
+    }
+
+    vsState.currentIndex += 1;
+    runNextVisualSearchTrial();
+  }
+
+  function handleVisualSearchResponse(userSaidPresent) {
+    if (activeTask !== 'visualsearch') return;
+    if (vsState.phase !== 'search' || vsState.respondedThisTrial) return;
+    vsState.respondedThisTrial = true;
+    finalizeVisualSearchTrial(userSaidPresent, false);
+  }
+
+  function fitVisualSearchLinearSlope(points) {
+    if (points.some((p) => p.meanRt === null)) {
+      return null;
+    }
+    const n = points.length;
+    const meanX = points.reduce((acc, p) => acc + p.setSize, 0) / n;
+    const meanY = points.reduce((acc, p) => acc + p.meanRt, 0) / n;
+
+    let num = 0;
+    let den = 0;
+    for (const p of points) {
+      num += (p.setSize - meanX) * (p.meanRt - meanY);
+      den += (p.setSize - meanX) * (p.setSize - meanX);
+    }
+    if (den === 0) return null;
+    const slope = num / den;
+    const intercept = meanY - slope * meanX;
+    return { slope, intercept };
+  }
+
+  function renderVisualSearchChart(presentPoints, absentPoints, presentFit, absentFit) {
+    if (!vsSlopeChart) return;
+    const width = 460;
+    const height = 165;
+    const padLeft = 52;
+    const padRight = 22;
+    const padTop = 12;
+    const padBottom = 28;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+
+    const allY = [
+      ...presentPoints.filter((p) => p.meanRt !== null).map((p) => p.meanRt),
+      ...absentPoints.filter((p) => p.meanRt !== null).map((p) => p.meanRt)
+    ];
+    const minY = allY.length > 0 ? Math.max(0, Math.floor((Math.min(...allY) - 100) / 100) * 100) : 0;
+    const maxY = allY.length > 0 ? Math.ceil((Math.max(...allY) + 100) / 100) * 100 : 2000;
+    const spanY = Math.max(200, maxY - minY);
+
+    const mapX = (setSize) => padLeft + ((setSize - 4) / (16 - 4)) * plotW;
+    const mapY = (rtMs) => padTop + (1 - (rtMs - minY) / spanY) * plotH;
+
+    let gridSvg = '';
+    const yTicks = 4;
+    for (let i = 0; i <= yTicks; i++) {
+      const val = minY + (spanY * i) / yTicks;
+      const py = mapY(val);
+      gridSvg += `<line x1="${padLeft}" y1="${py.toFixed(1)}" x2="${width - padRight}" y2="${py.toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+      gridSvg += `<text x="${padLeft - 8}" y="${(py + 3).toFixed(1)}" fill="rgba(255,255,255,0.65)" font-size="10" font-family="Inter, sans-serif" text-anchor="end">${Math.round(val)} ms</text>`;
+    }
+
+    [4, 8, 16].forEach((sz) => {
+      const px = mapX(sz);
+      gridSvg += `<line x1="${px.toFixed(1)}" y1="${padTop}" x2="${px.toFixed(1)}" y2="${padTop + plotH}" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+      gridSvg += `<text x="${px.toFixed(1)}" y="${(padTop + plotH + 18).toFixed(1)}" fill="rgba(255,255,255,0.75)" font-size="11" font-weight="600" font-family="Inter, sans-serif" text-anchor="middle">${sz} letters</text>`;
+    });
+
+    function buildSeriesSvg(points, fit, color) {
+      let svg = '';
+      if (fit) {
+        const y4 = fit.intercept + fit.slope * 4;
+        const y16 = fit.intercept + fit.slope * 16;
+        svg += `<line x1="${mapX(4).toFixed(1)}" y1="${mapY(y4).toFixed(1)}" x2="${mapX(16).toFixed(1)}" y2="${mapY(y16).toFixed(1)}" stroke="${color}" stroke-width="1.6" stroke-dasharray="4 4" opacity="0.65" />`;
+      }
+      const validCoords = points
+        .filter((p) => p.meanRt !== null)
+        .map((p) => ({ x: mapX(p.setSize), y: mapY(p.meanRt), rt: p.meanRt }));
+
+      if (validCoords.length >= 2) {
+        const pathD = validCoords
+          .map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+          .join(' ');
+        svg += `<path d="${pathD}" fill="none" stroke="${color}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`;
+      }
+      validCoords.forEach((c) => {
+        svg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${color}" stroke="#142b49" stroke-width="1.6" />`;
+      });
+      return svg;
+    }
+
+    const presentSvg = buildSeriesSvg(presentPoints, presentFit, '#ffd154');
+    const absentSvg = buildSeriesSvg(absentPoints, absentFit, '#38bdf8');
+
+    vsSlopeChart.innerHTML = `
+      <svg class="stats-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Visual Search Reaction Time vs Set Size">
+        ${gridSvg}
+        ${absentSvg}
+        ${presentSvg}
+      </svg>
+    `;
+  }
+
+  function finishVisualSearchRun() {
+    clearVisualSearchTimers();
+    vsState.phase = 'results';
+
+    const totalTrials = vsState.records.length;
+    const correctTrials = vsState.records.filter((r) => r.correct).length;
+    const timeoutCount = vsState.records.filter((r) => r.timedOut).length;
+    const accuracyPct = totalTrials > 0 ? (correctTrials / totalTrials) * 100 : 0;
+
+    const setSizes = [4, 8, 16];
+    const buildPoints = (hasTFlag) => setSizes.map((size) => {
+      const validRts = vsState.records
+        .filter((r) => r.setSize === size && r.hasT === hasTFlag && r.correct && !r.timedOut && r.reactionTime !== null)
+        .map((r) => r.reactionTime);
+
+      const meanRt = validRts.length > 0
+        ? validRts.reduce((acc, v) => acc + v, 0) / validRts.length
+        : null;
+      return { setSize: size, meanRt };
+    });
+
+    const presentPoints = buildPoints(true);
+    const absentPoints = buildPoints(false);
+    const presentFit = fitVisualSearchLinearSlope(presentPoints);
+    const absentFit = fitVisualSearchLinearSlope(absentPoints);
+
+    if (presentFit !== null) {
+      const pct = computeLowerIsBetterPercentile(visualSearchSlopeCounts, presentFit.slope, 0, 4);
+      vsResPresentSlope.textContent = `${presentFit.slope >= 0 ? '+' : ''}${presentFit.slope.toFixed(1)} ms/letter`;
+      vsResPercentile.textContent = `${pct.toFixed(1)}%`;
+      recordTaskScore('visualsearch', `${presentFit.slope.toFixed(1)} ms/item`, pct, presentFit.slope, true);
+      renderVisualSearchStatsChart(presentFit.slope);
+    } else {
+      vsResPresentSlope.textContent = 'Not enough data';
+      vsResPercentile.textContent = '—';
+      renderVisualSearchStatsChart(null);
+    }
+
+    vsResAbsentSlope.textContent = absentFit !== null
+      ? `${absentFit.slope >= 0 ? '+' : ''}${absentFit.slope.toFixed(1)} ms/letter`
+      : 'Not enough data';
+
+    vsResAccuracy.textContent = `${accuracyPct.toFixed(1)}%`;
+    vsResTimeouts.textContent = String(timeoutCount);
+
+    renderVisualSearchChart(presentPoints, absentPoints, presentFit, absentFit);
+    showVisualSearchScreen('results');
+    vsRunAgainBtn.focus();
+  }
+
+  function startNewVisualSearchRun() {
+    clearVisualSearchTimers();
+    vsState.trials = buildShuffledVisualSearchTrials();
+    vsState.currentIndex = 0;
+    vsState.respondedThisTrial = false;
+    vsState.records = [];
+    runNextVisualSearchTrial();
+  }
+
+  function resetVisualSearchToStart() {
+    clearVisualSearchTimers();
+    vsState.phase = 'start';
+    vsState.trials = [];
+    vsState.currentIndex = 0;
+    vsState.respondedThisTrial = false;
+    vsState.records = [];
+    showVisualSearchScreen('start');
+  }
+
+  /* =========================================================
+     MENTAL ROTATION IMPLEMENTATION
+     ========================================================= */
+  const MENTAL_ROTATION_LETTERS = ['F', 'G', 'J', 'L', 'P', 'R'];
+  const MENTAL_ROTATION_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+
+  function buildShuffledMentalRotationTrials() {
+    const list = [];
+    for (const angle of MENTAL_ROTATION_ANGLES) {
+      for (let i = 0; i < 2; i++) {
+        list.push({
+          angle,
+          mirrored: false,
+          letter: MENTAL_ROTATION_LETTERS[Math.floor(Math.random() * MENTAL_ROTATION_LETTERS.length)]
+        });
+        list.push({
+          angle,
+          mirrored: true,
+          letter: MENTAL_ROTATION_LETTERS[Math.floor(Math.random() * MENTAL_ROTATION_LETTERS.length)]
+        });
+      }
+    }
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = list[i];
+      list[i] = list[j];
+      list[j] = tmp;
+    }
+    return list;
+  }
+
+  function updateMentalRotationHud() {
+    const shownTrial = mrState.phase === 'start'
+      ? 0
+      : Math.min(32, mrState.currentIndex + (mrState.phase === 'results' ? 0 : 1));
+    if (mrHudTrial) mrHudTrial.textContent = `${shownTrial} / 32`;
+  }
+
+  function showMentalRotationScreen(name) {
+    hideAllScreens();
+    if (name === 'start') mrScreenStart.classList.remove('hidden');
+    if (name === 'play') mrScreenPlay.classList.remove('hidden');
+    if (name === 'results') mrScreenResults.classList.remove('hidden');
+    updateMentalRotationHud();
+  }
+
+  function runNextMentalRotationTrial() {
+    clearMentalRotationTimers();
+    if (mrState.currentIndex >= mrState.trials.length) {
+      finishMentalRotationRun();
+      return;
+    }
+
+    const trial = mrState.trials[mrState.currentIndex];
+    mrState.phase = 'fixation';
+    mrState.respondedThisTrial = false;
+    mrTrialCounter.textContent = `TRIAL ${mrState.currentIndex + 1} OF 32`;
+
+    mrLetterDisplay.classList.add('hidden');
+    mrFixation.classList.remove('hidden');
+    showMentalRotationScreen('play');
+
+    scheduleMentalRotationTimer(() => {
+      if (mrState.phase !== 'fixation' || activeTask !== 'mentalrotation') return;
+
+      mrState.phase = 'stimulus';
+      mrState.stimulusTimestamp = performance.now();
+      mrFixation.classList.add('hidden');
+      mrLetterDisplay.textContent = trial.letter;
+      mrLetterDisplay.style.transform = trial.mirrored
+        ? `rotate(${trial.angle}deg) scaleX(-1)`
+        : `rotate(${trial.angle}deg)`;
+      mrLetterDisplay.classList.remove('hidden');
+
+      scheduleMentalRotationTimer(() => {
+        if (mrState.phase !== 'stimulus' || activeTask !== 'mentalrotation') return;
+        finalizeMentalRotationTrial(null, true);
+      }, 5000);
+    }, 500);
+  }
+
+  function finalizeMentalRotationTrial(userSaidMirrored, timedOut) {
+    clearMentalRotationTimers();
+    const trial = mrState.trials[mrState.currentIndex];
+    const rtMs = timedOut ? null : Math.max(0, performance.now() - mrState.stimulusTimestamp);
+    const correct = !timedOut && userSaidMirrored === trial.mirrored;
+    const foldedAngle = Math.min(trial.angle, 360 - trial.angle);
+
+    mrState.records.push({
+      angle: trial.angle,
+      foldedAngle,
+      mirrored: trial.mirrored,
+      letter: trial.letter,
+      correct,
+      timedOut,
+      reactionTime: rtMs
+    });
+
+    if (timedOut) {
+      playChimpTone('error');
+    } else {
+      playChimpTone(correct ? 'pick' : 'error', 7);
+    }
+
+    mrState.currentIndex += 1;
+    runNextMentalRotationTrial();
+  }
+
+  function handleMentalRotationResponse(userSaidMirrored) {
+    if (activeTask !== 'mentalrotation') return;
+    if (mrState.phase !== 'stimulus' || mrState.respondedThisTrial) return;
+    mrState.respondedThisTrial = true;
+    finalizeMentalRotationTrial(userSaidMirrored, false);
+  }
+
+  function fitMentalRotationLinearSlope(points) {
+    const validPoints = points.filter((p) => p.meanRt !== null);
+    if (validPoints.length < 2) {
+      return null;
+    }
+    const n = validPoints.length;
+    const meanX = validPoints.reduce((acc, p) => acc + p.angle, 0) / n;
+    const meanY = validPoints.reduce((acc, p) => acc + p.meanRt, 0) / n;
+
+    let num = 0;
+    let den = 0;
+    for (const p of validPoints) {
+      num += (p.angle - meanX) * (p.meanRt - meanY);
+      den += (p.angle - meanX) * (p.angle - meanX);
+    }
+    if (den === 0) return null;
+    const slope = num / den;
+    const intercept = meanY - slope * meanX;
+    return { slope, intercept, validPoints };
+  }
+
+  function renderMentalRotationChart(anglePoints, fit) {
+    if (!mrSlopeChart) return;
+    const width = 460;
+    const height = 175;
+    const padLeft = 52;
+    const padRight = 22;
+    const padTop = 12;
+    const padBottom = 28;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+
+    const validY = anglePoints.filter((p) => p.meanRt !== null).map((p) => p.meanRt);
+    const minY = validY.length > 0 ? Math.max(0, Math.floor((Math.min(...validY) - 80) / 50) * 50) : 0;
+    const maxY = validY.length > 0 ? Math.ceil((Math.max(...validY) + 80) / 50) * 50 : 1200;
+    const spanY = Math.max(100, maxY - minY);
+
+    const mapX = (deg) => padLeft + (deg / 180) * plotW;
+    const mapY = (rtMs) => padTop + (1 - (rtMs - minY) / spanY) * plotH;
+
+    let gridSvg = '';
+    const yTicks = 4;
+    for (let i = 0; i <= yTicks; i++) {
+      const val = minY + (spanY * i) / yTicks;
+      const py = mapY(val);
+      gridSvg += `<line x1="${padLeft}" y1="${py.toFixed(1)}" x2="${width - padRight}" y2="${py.toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+      gridSvg += `<text x="${padLeft - 8}" y="${(py + 3).toFixed(1)}" fill="rgba(255,255,255,0.65)" font-size="10" font-family="Inter, sans-serif" text-anchor="end">${Math.round(val)} ms</text>`;
+    }
+
+    [0, 45, 90, 135, 180].forEach((deg) => {
+      const px = mapX(deg);
+      gridSvg += `<line x1="${px.toFixed(1)}" y1="${padTop}" x2="${px.toFixed(1)}" y2="${padTop + plotH}" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+      gridSvg += `<text x="${px.toFixed(1)}" y="${(padTop + plotH + 18).toFixed(1)}" fill="rgba(255,255,255,0.75)" font-size="11" font-weight="600" font-family="Inter, sans-serif" text-anchor="middle">${deg}°</text>`;
+    });
+
+    let lineSvg = '';
+    if (fit) {
+      const y0 = fit.intercept;
+      const y180 = fit.intercept + fit.slope * 180;
+      lineSvg += `<line x1="${mapX(0).toFixed(1)}" y1="${mapY(y0).toFixed(1)}" x2="${mapX(180).toFixed(1)}" y2="${mapY(y180).toFixed(1)}" stroke="#ffd154" stroke-width="1.8" stroke-dasharray="4 4" opacity="0.65" />`;
+    }
+
+    const validCoords = anglePoints
+      .filter((p) => p.meanRt !== null)
+      .map((p) => ({ x: mapX(p.angle), y: mapY(p.meanRt), rt: p.meanRt }));
+
+    if (validCoords.length >= 2) {
+      const pathD = validCoords
+        .map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`)
+        .join(' ');
+      lineSvg += `<path d="${pathD}" fill="none" stroke="#ffd154" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`;
+    }
+
+    validCoords.forEach((c) => {
+      lineSvg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#ffd154" stroke="#142b49" stroke-width="1.6" />`;
+    });
+
+    mrSlopeChart.innerHTML = `
+      <svg class="stats-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Mental Rotation Reaction Time by Angular Distance">
+        ${gridSvg}
+        ${lineSvg}
+      </svg>
+    `;
+  }
+
+  function finishMentalRotationRun() {
+    clearMentalRotationTimers();
+    mrState.phase = 'results';
+
+    const totalTrials = mrState.records.length;
+    const correctTrials = mrState.records.filter((r) => r.correct).length;
+    const timeoutCount = mrState.records.filter((r) => r.timedOut).length;
+    const accuracyPct = totalTrials > 0 ? (correctTrials / totalTrials) * 100 : 0;
+
+    const foldedDistances = [0, 45, 90, 135, 180];
+    const anglePoints = foldedDistances.map((deg) => {
+      const validRts = mrState.records
+        .filter((r) => r.foldedAngle === deg && r.correct && !r.timedOut && r.reactionTime !== null)
+        .map((r) => r.reactionTime);
+
+      const meanRt = validRts.length > 0
+        ? validRts.reduce((acc, v) => acc + v, 0) / validRts.length
+        : null;
+      return { angle: deg, meanRt };
+    });
+
+    const fit = fitMentalRotationLinearSlope(anglePoints);
+
+    if (fit !== null) {
+      const pct = computeLowerIsBetterPercentile(mentalRotationSlopeCounts, fit.slope, 0, 0.4);
+      mrResSlope.textContent = `${fit.slope >= 0 ? '+' : ''}${fit.slope.toFixed(2)} ms/deg`;
+      mrResPercentile.textContent = `${pct.toFixed(1)}%`;
+      recordTaskScore('mentalrotation', `${fit.slope.toFixed(2)} ms/deg`, pct, fit.slope, true);
+      renderMentalRotationStatsChart(fit.slope);
+    } else {
+      mrResSlope.textContent = 'Not enough data';
+      mrResPercentile.textContent = '—';
+      renderMentalRotationStatsChart(null);
+    }
+
+    mrResAccuracy.textContent = `${accuracyPct.toFixed(1)}%`;
+    mrResTimeouts.textContent = String(timeoutCount);
+
+    renderMentalRotationChart(anglePoints, fit);
+    showMentalRotationScreen('results');
+    mrRunAgainBtn.focus();
+  }
+
+  function startNewMentalRotationRun() {
+    clearMentalRotationTimers();
+    mrState.trials = buildShuffledMentalRotationTrials();
+    mrState.currentIndex = 0;
+    mrState.respondedThisTrial = false;
+    mrState.records = [];
+    runNextMentalRotationTrial();
+  }
+
+  function resetMentalRotationToStart() {
+    clearMentalRotationTimers();
+    mrState.phase = 'start';
+    mrState.trials = [];
+    mrState.currentIndex = 0;
+    mrState.respondedThisTrial = false;
+    mrState.records = [];
+    showMentalRotationScreen('start');
+  }
+
+  function normalQuantile(p) {
+    const clamped = Math.min(1 - 1e-6, Math.max(1e-6, p));
+    const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+    const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+    const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+    const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+    const pLow = 0.02425;
+    const pHigh = 1 - pLow;
+    let q, r;
+    if (clamped < pLow) {
+      q = Math.sqrt(-2 * Math.log(clamped));
+      return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+        ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    } else if (clamped <= pHigh) {
+      q = clamped - 0.5;
+      r = q * q;
+      return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+        (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+    } else {
+      q = Math.sqrt(-2 * Math.log(1 - clamped));
+      return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+        ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    }
+  }
+
+  function finishNBackRun() {
+    clearNBackTimers();
+    nbState.phase = 'results';
+
+    const scorable = nbState.records.filter((r) => r.scorable);
+    const channels = getActiveNBackChannels(nbState.modality);
+    let totalTargets = 0;
+    let totalLures = 0;
+    let hits = 0;
+    let falseAlarms = 0;
+
+    for (const rec of scorable) {
+      for (const ch of channels) {
+        const isT = Boolean(rec.targets[ch]);
+        const didPress = rec.pressed.has(ch);
+        if (isT) {
+          totalTargets += 1;
+          if (didPress) hits += 1;
+        } else {
+          totalLures += 1;
+          if (didPress) falseAlarms += 1;
+        }
+      }
+    }
+
+    const rawHitRate = totalTargets > 0 ? hits / totalTargets : 0;
+    const rawFaRate = totalLures > 0 ? falseAlarms / totalLures : 0;
+
+    const adjHitRate = (hits + 0.5) / (totalTargets + 1);
+    const adjFaRate = (falseAlarms + 0.5) / (totalLures + 1);
+    const dPrime = normalQuantile(adjHitRate) - normalQuantile(adjFaRate);
+
+    // Difficulty bonus adjustment for Dual (+0.45) and Quad (+0.95) on normative percentile mapping
+    const modalityBonus = nbState.modality === 'quad' ? 0.95 : nbState.modality === 'dual' ? 0.45 : 0;
+    const effectiveDForNorm = dPrime + modalityBonus + (nbState.n - 2) * 0.35;
+
+    const totalSamples = nBackDPrimeCounts.reduce((acc, c) => acc + c, 0);
+    const binIndex = Math.max(0, Math.min(nBackDPrimeCounts.length - 1, Math.floor(effectiveDForNorm / 0.3)));
+    let belowCount = 0;
+    for (let i = 0; i < binIndex; i++) belowCount += nBackDPrimeCounts[i];
+    const atBin = nBackDPrimeCounts[binIndex] || 0;
+    const percentile = Math.min(99.9, Math.max(0.1, ((belowCount + 0.5 * atBin) / totalSamples) * 100));
+
+    const modTitle = nbState.modality === 'quad' ? 'Quad' : nbState.modality === 'dual' ? 'Dual' : 'Single';
+    nbResKicker.textContent = `${modTitle} ${nbState.n}-Back Updating Summary`;
+    nbResDprime.textContent = dPrime.toFixed(2);
+    nbResPercentile.textContent = `${percentile.toFixed(1)}%`;
+    recordTaskScore('nback', `d′ = ${dPrime.toFixed(2)} (${modTitle} ${nbState.n}-Back)`, percentile, effectiveDForNorm, false);
+    nbResHitRate.textContent = `${(rawHitRate * 100).toFixed(1)}%`;
+    nbResFaRate.textContent = `${(rawFaRate * 100).toFixed(1)}%`;
+    nbResHits.textContent = `${hits} / ${totalTargets}`;
+    nbResMeanRt.textContent = `${channels.length} channel${channels.length > 1 ? 's' : ''}`;
+    nbResFaCount.textContent = `${falseAlarms} / ${totalLures}`;
+    nbResLoadLabel.textContent = `${modTitle} ${nbState.n}-Back (${nbState.sequence.length} items)`;
+
+    renderNBackStatsChart(effectiveDForNorm);
+    showNBackScreen('results');
+    nbRunAgainBtn.focus();
+  }
+
+  function startNewNBackRun() {
+    clearNBackTimers();
+    const clampedN = Math.max(1, Math.min(9, Number(nbStartNInput.value) || prefs.nbLevel));
+    prefs.nbLevel = clampedN;
+    savePrefs(prefs);
+    syncNbLevelUI(clampedN, prefs.nbModality);
+
+    nbState.n = clampedN;
+    nbState.modality = prefs.nbModality;
+    nbState.sequence = buildNBackSequence(nbState.n, nbState.modality);
+    nbState.currentIndex = 0;
+    nbState.pressedChannels = new Set();
+    nbState.records = [];
+    runNextNBackItem();
+  }
+
+  function resetNBackToStart() {
+    clearNBackTimers();
+    nbState.phase = 'start';
+    nbState.n = prefs.nbLevel;
+    nbState.modality = prefs.nbModality;
+    nbState.sequence = [];
+    nbState.currentIndex = 0;
+    nbState.records = [];
+    syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
+    showNBackScreen('start');
+  }
+
+  /* =========================================================
+     TASK-SWITCHING / NUMBER-LETTER IMPLEMENTATION (SHIFTING)
+     ========================================================= */
+  const TS_VOWELS = ['A', 'E', 'I', 'U'];
+  const TS_CONSONANTS = ['G', 'K', 'M', 'R'];
+  const TS_ODD_DIGITS = ['3', '5', '7', '9'];
+  const TS_EVEN_DIGITS = ['2', '4', '6', '8'];
+
+  function buildShuffledTaskSwitchingTrials(totalTrials = 32) {
+    const list = [];
+    let currentRule = Math.random() < 0.5 ? 'letter' : 'digit';
+
+    const transitionTypes = [
+      ...Array(15).fill('repeat'),
+      ...Array(16).fill('switch')
+    ];
+    for (let i = transitionTypes.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = transitionTypes[i];
+      transitionTypes[i] = transitionTypes[j];
+      transitionTypes[j] = tmp;
+    }
+
+    const makeTrial = (rule, transition) => {
+      const isVowel = Math.random() < 0.5;
+      const isOdd = Math.random() < 0.5;
+      const letter = isVowel
+        ? TS_VOWELS[Math.floor(Math.random() * TS_VOWELS.length)]
+        : TS_CONSONANTS[Math.floor(Math.random() * TS_CONSONANTS.length)];
+      const digit = isOdd
+        ? TS_ODD_DIGITS[Math.floor(Math.random() * TS_ODD_DIGITS.length)]
+        : TS_EVEN_DIGITS[Math.floor(Math.random() * TS_EVEN_DIGITS.length)];
+
+      const quadrant = rule === 'letter'
+        ? (Math.random() < 0.5 ? 0 : 1)
+        : (Math.random() < 0.5 ? 2 : 3);
+
+      const expectedSide = rule === 'letter'
+        ? (isVowel ? 'left' : 'right')
+        : (isOdd ? 'left' : 'right');
+
+      return {
+        pair: `${letter}${digit}`,
+        rule,
+        transition,
+        quadrant,
+        expectedSide
+      };
+    };
+
+    list.push(makeTrial(currentRule, 'first'));
+    for (const trans of transitionTypes) {
+      if (trans === 'switch') {
+        currentRule = currentRule === 'letter' ? 'digit' : 'letter';
+      }
+      list.push(makeTrial(currentRule, trans));
+    }
+
+    return list;
+  }
+
+  function updateTaskSwitchingHud() {
+    const shown = tsState.phase === 'start'
+      ? 0
+      : Math.min(32, tsState.currentIndex + (tsState.phase === 'results' ? 0 : 1));
+    if (tsHudTrial) tsHudTrial.textContent = `${shown} / 32`;
+  }
+
+  function showTaskSwitchingScreen(name) {
+    hideAllScreens();
+    if (name === 'start') tsScreenStart.classList.remove('hidden');
+    if (name === 'play') tsScreenPlay.classList.remove('hidden');
+    if (name === 'results') tsScreenResults.classList.remove('hidden');
+    updateTaskSwitchingHud();
+  }
+
+  function runNextTaskSwitchingTrial() {
+    clearTaskSwitchingTimers();
+    if (tsState.currentIndex >= tsState.trials.length) {
+      finishTaskSwitchingRun();
+      return;
+    }
+
+    const trial = tsState.trials[tsState.currentIndex];
+    tsState.phase = 'stimulus';
+    tsState.respondedThisTrial = false;
+    tsTrialCounter.textContent = `TRIAL ${tsState.currentIndex + 1} OF 32`;
+
+    tsPairs.forEach((el, idx) => {
+      if (idx === trial.quadrant) {
+        el.textContent = trial.pair;
+        el.classList.remove('hidden');
+      } else {
+        el.classList.add('hidden');
+      }
+    });
+
+    showTaskSwitchingScreen('play');
+    tsState.stimulusTimestamp = performance.now();
+
+    scheduleTaskSwitchingTimer(() => {
+      if (tsState.phase !== 'stimulus' || activeTask !== 'taskswitching') return;
+      finalizeTaskSwitchingTrial(null, true);
+    }, 3000);
+  }
+
+  function finalizeTaskSwitchingTrial(side, timedOut) {
+    clearTaskSwitchingTimers();
+    const trial = tsState.trials[tsState.currentIndex];
+    const rtMs = timedOut ? null : Math.max(0, performance.now() - tsState.stimulusTimestamp);
+    const correct = !timedOut && side === trial.expectedSide;
+
+    tsState.records.push({
+      transition: trial.transition,
+      rule: trial.rule,
+      correct,
+      timedOut,
+      reactionTime: rtMs
+    });
+
+    if (timedOut) {
+      playChimpTone('error');
+    } else {
+      playChimpTone(correct ? 'pick' : 'error', 7);
+    }
+
+    tsState.currentIndex += 1;
+    if (tsState.currentIndex >= tsState.trials.length) {
+      finishTaskSwitchingRun();
+      return;
+    }
+
+    tsState.phase = 'iti';
+    tsPairs.forEach((el) => el.classList.add('hidden'));
+    scheduleTaskSwitchingTimer(() => {
+      if (activeTask !== 'taskswitching') return;
+      runNextTaskSwitchingTrial();
+    }, 250);
+  }
+
+  function handleTaskSwitchingResponse(side) {
+    if (activeTask !== 'taskswitching') return;
+    if (tsState.phase !== 'stimulus' || tsState.respondedThisTrial) return;
+    tsState.respondedThisTrial = true;
+    finalizeTaskSwitchingTrial(side, false);
+  }
+
+  function finishTaskSwitchingRun() {
+    clearTaskSwitchingTimers();
+    tsState.phase = 'results';
+
+    const totalTrials = tsState.records.length;
+    const totalCorrect = tsState.records.filter((r) => r.correct).length;
+    const overallAccPct = totalTrials > 0 ? (totalCorrect / totalTrials) * 100 : 0;
+
+    const repeatTrials = tsState.records.filter((r) => r.transition === 'repeat');
+    const switchTrials = tsState.records.filter((r) => r.transition === 'switch');
+
+    const repeatCorrect = repeatTrials.filter((r) => r.correct && !r.timedOut && r.reactionTime !== null && r.reactionTime >= 150);
+    const switchCorrect = switchTrials.filter((r) => r.correct && !r.timedOut && r.reactionTime !== null && r.reactionTime >= 150);
+
+    const repeatMeanRt = repeatCorrect.length > 0
+      ? repeatCorrect.reduce((acc, r) => acc + r.reactionTime, 0) / repeatCorrect.length
+      : null;
+    const switchMeanRt = switchCorrect.length > 0
+      ? switchCorrect.reduce((acc, r) => acc + r.reactionTime, 0) / switchCorrect.length
+      : null;
+
+    const repeatAccPct = repeatTrials.length > 0
+      ? (repeatTrials.filter((r) => r.correct).length / repeatTrials.length) * 100
+      : 0;
+    const switchAccPct = switchTrials.length > 0
+      ? (switchTrials.filter((r) => r.correct).length / switchTrials.length) * 100
+      : 0;
+
+    tsResRepeatRt.textContent = repeatMeanRt !== null ? `${Math.round(repeatMeanRt)} ms` : 'Not enough data';
+    tsResRepeatAcc.textContent = `${repeatAccPct.toFixed(1)}%`;
+    tsResSwitchRt.textContent = switchMeanRt !== null ? `${Math.round(switchMeanRt)} ms` : 'Not enough data';
+    tsResSwitchAcc.textContent = `${switchAccPct.toFixed(1)}%`;
+    tsResAccuracy.textContent = `${overallAccPct.toFixed(1)}%`;
+
+    if (repeatMeanRt !== null && switchMeanRt !== null) {
+      const switchCost = Math.round(switchMeanRt - repeatMeanRt);
+      const pct = computeLowerIsBetterPercentile(taskSwitchCostCounts, switchCost, 0, 50);
+      tsResSwitchCost.textContent = `${switchCost >= 0 ? '+' : ''}${switchCost} ms`;
+      tsResPercentile.textContent = `${pct.toFixed(1)}%`;
+      recordTaskScore('taskswitching', `${switchCost >= 0 ? '+' : ''}${switchCost} ms`, pct, switchCost, true);
+      renderTaskSwitchingStatsChart(switchCost);
+    } else {
+      tsResSwitchCost.textContent = 'Not enough data';
+      tsResPercentile.textContent = '—';
+      renderTaskSwitchingStatsChart(null);
+    }
+
+    showTaskSwitchingScreen('results');
+    tsRunAgainBtn.focus();
+  }
+
+  function startNewTaskSwitchingRun() {
+    clearTaskSwitchingTimers();
+    tsState.trials = buildShuffledTaskSwitchingTrials(32);
+    tsState.currentIndex = 0;
+    tsState.respondedThisTrial = false;
+    tsState.records = [];
+    runNextTaskSwitchingTrial();
+  }
+
+  function resetTaskSwitchingToStart() {
+    clearTaskSwitchingTimers();
+    tsState.phase = 'start';
+    tsState.trials = [];
+    tsState.currentIndex = 0;
+    tsState.respondedThisTrial = false;
+    tsState.records = [];
+    showTaskSwitchingScreen('start');
+  }
+
+  /* =========================================================
+     STROOP TEST IMPLEMENTATION (ENGLISH)
+     ========================================================= */
+  const STROOP_INK_HEX = {
+    red: '#ef4444',
+    green: '#22c55e',
+    blue: '#3b82f6',
+    yellow: '#facc15'
+  };
+
+  const STROOP_COLORS = ['red', 'green', 'blue', 'yellow'];
+  const STROOP_COLOR_WORDS = { red: 'RED', green: 'GREEN', blue: 'BLUE', yellow: 'YELLOW' };
+  const STROOP_NEUTRAL_WORDS = ['CHAIR', 'TABLE', 'WINDOW', 'BOTTLE', 'PENCIL', 'GARDEN', 'BRIDGE', 'POCKET'];
+
+  function buildShuffledStroopTrials() {
+    const trials = [];
+
+    for (const color of STROOP_COLORS) {
+      for (let r = 0; r < 4; r++) {
+        trials.push({
+          condition: 'congruent',
+          word: STROOP_COLOR_WORDS[color],
+          inkColor: color
+        });
+      }
+    }
+
+    for (const inkColor of STROOP_COLORS) {
+      const otherColors = STROOP_COLORS.filter((c) => c !== inkColor);
+      for (let r = 0; r < 4; r++) {
+        const wordColor = otherColors[r % otherColors.length];
+        trials.push({
+          condition: 'incongruent',
+          word: STROOP_COLOR_WORDS[wordColor],
+          inkColor
+        });
+      }
+    }
+
+    const neutralPool = [...STROOP_NEUTRAL_WORDS, ...STROOP_NEUTRAL_WORDS];
+    for (let i = 0; i < 16; i++) {
+      const inkColor = STROOP_COLORS[i % STROOP_COLORS.length];
+      trials.push({
+        condition: 'neutral',
+        word: neutralPool[i],
+        inkColor
+      });
+    }
+
+    for (let i = trials.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = trials[i];
+      trials[i] = trials[j];
+      trials[j] = tmp;
+    }
+    return trials;
+  }
+
+  function updateStroopHud() {
+    const shownTrial = stState.phase === 'start'
+      ? 0
+      : Math.min(48, stState.trialIndex + (stState.phase === 'results' ? 0 : 1));
+    if (stHudTrial) stHudTrial.textContent = `${shownTrial} / 48`;
+  }
+
+  function showStroopScreen(name) {
+    hideAllScreens();
+    if (name === 'start') stScreenStart.classList.remove('hidden');
+    if (name === 'play') stScreenPlay.classList.remove('hidden');
+    if (name === 'results') stScreenResults.classList.remove('hidden');
+    updateStroopHud();
+  }
+
+  function runNextStroopTrial() {
+    clearStroopTimers();
+    if (stState.trialIndex >= stState.trials.length) {
+      finishStroopRun();
+      return;
+    }
+
+    const trial = stState.trials[stState.trialIndex];
+    stState.phase = 'fixation';
+    stState.respondedThisTrial = false;
+    stTrialCounter.textContent = `TRIAL ${stState.trialIndex + 1} OF 48`;
+
+    stWordText.classList.add('hidden');
+    stFixation.classList.remove('hidden');
+    showStroopScreen('play');
+
+    scheduleStroopTimer(() => {
+      if (stState.phase !== 'fixation' || activeTask !== 'stroop') return;
+      stState.phase = 'stimulus';
+      stState.stimulusTimestamp = performance.now();
+      stFixation.classList.add('hidden');
+      stWordText.textContent = trial.word;
+      stWordText.style.color = STROOP_INK_HEX[trial.inkColor];
+      stWordText.classList.remove('hidden');
+    }, 400);
+  }
+
+  function handleStroopResponse(chosenInk) {
+    if (activeTask !== 'stroop') return;
+    if (stState.phase !== 'stimulus' || stState.respondedThisTrial) return;
+
+    stState.respondedThisTrial = true;
+    clearStroopTimers();
+    const trial = stState.trials[stState.trialIndex];
+    const rtMs = Math.max(0, performance.now() - stState.stimulusTimestamp);
+    const correct = chosenInk === trial.inkColor;
+
+    stState.records.push({
+      condition: trial.condition,
+      word: trial.word,
+      inkColor: trial.inkColor,
+      response: chosenInk,
+      correct,
+      reactionTime: rtMs
+    });
+
+    playChimpTone(correct ? 'pick' : 'error', 7);
+    stState.trialIndex += 1;
+
+    if (stState.trialIndex >= stState.trials.length) {
+      finishStroopRun();
+      return;
+    }
+
+    stState.phase = 'iti';
+    stWordText.classList.add('hidden');
+    scheduleStroopTimer(() => {
+      if (activeTask !== 'stroop') return;
+      runNextStroopTrial();
+    }, 250);
+  }
+
+  function summarizeStroopCondition(records, conditionName) {
+    const subset = records.filter((r) => r.condition === conditionName);
+    const total = subset.length;
+    const correct = subset.filter((r) => r.correct).length;
+    const accPct = total > 0 ? (correct / total) * 100 : 0;
+
+    const eligibleRts = subset
+      .filter((r) => r.correct && r.reactionTime >= 150)
+      .map((r) => r.reactionTime);
+    const meanRt = eligibleRts.length > 0
+      ? eligibleRts.reduce((a, b) => a + b, 0) / eligibleRts.length
+      : null;
+
+    return { accPct, meanRt };
+  }
+
+  function finishStroopRun() {
+    clearStroopTimers();
+    stState.phase = 'results';
+
+    const totalCorrect = stState.records.filter((r) => r.correct).length;
+    const overallAccPct = stState.records.length > 0 ? (totalCorrect / stState.records.length) * 100 : 0;
+
+    const cong = summarizeStroopCondition(stState.records, 'congruent');
+    const incong = summarizeStroopCondition(stState.records, 'incongruent');
+    const neu = summarizeStroopCondition(stState.records, 'neutral');
+
+    stResAccuracy.textContent = `${overallAccPct.toFixed(1)}%`;
+    stCongRt.textContent = cong.meanRt !== null ? `${Math.round(cong.meanRt)} ms` : 'N/A';
+    stCongAcc.textContent = `${cong.accPct.toFixed(1)}%`;
+    stIncongRt.textContent = incong.meanRt !== null ? `${Math.round(incong.meanRt)} ms` : 'N/A';
+    stIncongAcc.textContent = `${incong.accPct.toFixed(1)}%`;
+    stNeuRt.textContent = neu.meanRt !== null ? `${Math.round(neu.meanRt)} ms` : 'N/A';
+    stNeuAcc.textContent = `${neu.accPct.toFixed(1)}%`;
+
+    if (cong.meanRt !== null && incong.meanRt !== null) {
+      const effectMs = Math.round(incong.meanRt - cong.meanRt);
+      const pct = computeLowerIsBetterPercentile(stroopInterferenceCounts, effectMs, 0, 25);
+      stResEffect.textContent = `${effectMs >= 0 ? '+' : ''}${effectMs} ms`;
+      stResPercentile.textContent = `${pct.toFixed(1)}%`;
+      recordTaskScore('stroop', `${effectMs >= 0 ? '+' : ''}${effectMs} ms`, pct, effectMs, true);
+      renderStroopStatsChart(effectMs);
+    } else {
+      stResEffect.textContent = 'Not enough data';
+      stResPercentile.textContent = '—';
+      renderStroopStatsChart(null);
+    }
+
+    showStroopScreen('results');
+    stRunAgainBtn.focus();
+  }
+
+  function startNewStroopRun() {
+    clearStroopTimers();
+    stState.trials = buildShuffledStroopTrials();
+    stState.trialIndex = 0;
+    stState.respondedThisTrial = false;
+    stState.records = [];
+    runNextStroopTrial();
+  }
+
+  function resetStroopToStart() {
+    clearStroopTimers();
+    stState.phase = 'start';
+    stState.trials = [];
+    stState.trialIndex = 0;
+    stState.records = [];
+    showStroopScreen('start');
+  }
+
+  /* =========================================================
+     IMPLICIT ASSOCIATION TEST (IAT) 7-BLOCK IMPLEMENTATION
+     ========================================================= */
+  const IAT_CATEGORIES = {
+    flowers: { label: 'Flowers', items: ['Rose', 'Tulip', 'Daisy', 'Lily', 'Orchid'] },
+    insects: { label: 'Insects', items: ['Wasp', 'Roach', 'Beetle', 'Mosquito', 'Spider'] },
+    good: { label: 'Good', items: ['wonderful', 'pleasant', 'excellent', 'joy', 'love'] },
+    bad: { label: 'Bad', items: ['terrible', 'awful', 'horrible', 'nasty', 'hate'] }
+  };
+
+  function buildIatStimulusSequence(blockDef) {
+    const count = blockDef.trialCount;
+
+    if (!blockDef.isCombined) {
+      const half = count / 2;
+      const pool = [
+        ...Array.from({ length: half }, (_, i) => ({
+          word: IAT_CATEGORIES[blockDef.leftCat].items[i % 5],
+          category: blockDef.leftCat,
+          kind: blockDef.kind,
+          correctSide: 'left'
+        })),
+        ...Array.from({ length: half }, (_, i) => ({
+          word: IAT_CATEGORIES[blockDef.rightCat].items[i % 5],
+          category: blockDef.rightCat,
+          kind: blockDef.kind,
+          correctSide: 'right'
+        }))
+      ];
+
+      while (true) {
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = pool[i];
+          pool[i] = pool[j];
+          pool[j] = tmp;
+        }
+        let valid = true;
+        let runLen = 1;
+        for (let i = 1; i < pool.length; i++) {
+          if (pool[i].correctSide === pool[i - 1].correctSide) {
+            runLen += 1;
+            if (runLen > 4) { valid = false; break; }
+          } else {
+            runLen = 1;
+          }
+        }
+        if (valid) return pool.map((t) => ({ ...t }));
+      }
+    } else {
+      const half = count / 2;
+      const quarter = half / 2;
+      const targets = [
+        ...Array.from({ length: quarter }, (_, i) => ({
+          word: IAT_CATEGORIES[blockDef.leftTarget].items[i % 5],
+          category: blockDef.leftTarget,
+          kind: 'target',
+          correctSide: 'left'
+        })),
+        ...Array.from({ length: quarter }, (_, i) => ({
+          word: IAT_CATEGORIES[blockDef.rightTarget].items[i % 5],
+          category: blockDef.rightTarget,
+          kind: 'target',
+          correctSide: 'right'
+        }))
+      ];
+      const attributes = [
+        ...Array.from({ length: quarter }, (_, i) => ({
+          word: IAT_CATEGORIES[blockDef.leftAttr].items[i % 5],
+          category: blockDef.leftAttr,
+          kind: 'attribute',
+          correctSide: 'left'
+        })),
+        ...Array.from({ length: quarter }, (_, i) => ({
+          word: IAT_CATEGORIES[blockDef.rightAttr].items[i % 5],
+          category: blockDef.rightAttr,
+          kind: 'attribute',
+          correctSide: 'right'
+        }))
+      ];
+
+      while (true) {
+        for (let i = targets.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = targets[i];
+          targets[i] = targets[j];
+          targets[j] = tmp;
+        }
+        for (let i = attributes.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = attributes[i];
+          attributes[i] = attributes[j];
+          attributes[j] = tmp;
+        }
+        const combined = [];
+        for (let i = 0; i < half; i++) {
+          combined.push({ ...targets[i] });
+          combined.push({ ...attributes[i] });
+        }
+        let valid = true;
+        let runLen = 1;
+        for (let i = 1; i < combined.length; i++) {
+          if (combined[i].correctSide === combined[i - 1].correctSide) {
+            runLen += 1;
+            if (runLen > 4) { valid = false; break; }
+          } else {
+            runLen = 1;
+          }
+        }
+        if (valid) return combined;
+      }
+    }
+  }
+
+  function buildSevenBlockIatPlan(flowersStartLeft, compatibleFirst) {
+    const firstCombLeftTarget = compatibleFirst ? 'flowers' : 'insects';
+    const firstCombRightTarget = compatibleFirst ? 'insects' : 'flowers';
+    const secondCombLeftTarget = compatibleFirst ? 'insects' : 'flowers';
+    const secondCombRightTarget = compatibleFirst ? 'flowers' : 'insects';
+
+    const pairing1Type = compatibleFirst ? 'compatible' : 'incompatible';
+    const pairing2Type = compatibleFirst ? 'incompatible' : 'compatible';
+
+    const defs = [
+      { blockNum: 1, trialCount: 20, isCombined: false, kind: 'target', title: 'Block 1: Target Practice', leftCat: firstCombLeftTarget, rightCat: firstCombRightTarget, pairing: 'single' },
+      { blockNum: 2, trialCount: 20, isCombined: false, kind: 'attribute', title: 'Block 2: Attribute Practice', leftCat: 'good', rightCat: 'bad', pairing: 'single' },
+      { blockNum: 3, trialCount: 20, isCombined: true, title: 'Block 3: Combined Practice', leftTarget: firstCombLeftTarget, rightTarget: firstCombRightTarget, leftAttr: 'good', rightAttr: 'bad', pairing: pairing1Type },
+      { blockNum: 4, trialCount: 40, isCombined: true, title: 'Block 4: Combined Test', leftTarget: firstCombLeftTarget, rightTarget: firstCombRightTarget, leftAttr: 'good', rightAttr: 'bad', pairing: pairing1Type },
+      { blockNum: 5, trialCount: 30, isCombined: false, kind: 'target', title: 'Block 5: Reversed Target Practice', leftCat: secondCombLeftTarget, rightCat: secondCombRightTarget, pairing: 'single' },
+      { blockNum: 6, trialCount: 20, isCombined: true, title: 'Block 6: Reversed Combined Practice', leftTarget: secondCombLeftTarget, rightTarget: secondCombRightTarget, leftAttr: 'good', rightAttr: 'bad', pairing: pairing2Type },
+      { blockNum: 7, trialCount: 40, isCombined: true, title: 'Block 7: Reversed Combined Test', leftTarget: secondCombLeftTarget, rightTarget: secondCombRightTarget, leftAttr: 'good', rightAttr: 'bad', pairing: pairing2Type }
+    ];
+
+    return defs.map((d) => ({
+      ...d,
+      trials: buildIatStimulusSequence(d)
+    }));
+  }
+
+  function renderIatHeaderCards(containerEl, blockDef) {
+    if (!containerEl || !blockDef) return;
+    if (!blockDef.isCombined) {
+      const leftLabel = IAT_CATEGORIES[blockDef.leftCat].label;
+      const rightLabel = IAT_CATEGORIES[blockDef.rightCat].label;
+      const cls = blockDef.kind === 'target' ? 'iat-cat-target' : 'iat-cat-attr';
+      containerEl.innerHTML = `
+        <div class="iat-side-card">
+          <div class="iat-side-key">Press E / Left</div>
+          <div class="${cls}">${leftLabel}</div>
+        </div>
+        <div class="iat-side-card">
+          <div class="iat-side-key">Press I / Right</div>
+          <div class="${cls}">${rightLabel}</div>
+        </div>
+      `;
+    } else {
+      containerEl.innerHTML = `
+        <div class="iat-side-card">
+          <div class="iat-side-key">Press E / Left</div>
+          <div class="iat-cat-target">${IAT_CATEGORIES[blockDef.leftTarget].label}</div>
+          <div class="iat-cat-or">or</div>
+          <div class="iat-cat-attr">${IAT_CATEGORIES[blockDef.leftAttr].label}</div>
+        </div>
+        <div class="iat-side-card">
+          <div class="iat-side-key">Press I / Right</div>
+          <div class="iat-cat-target">${IAT_CATEGORIES[blockDef.rightTarget].label}</div>
+          <div class="iat-cat-or">or</div>
+          <div class="iat-cat-attr">${IAT_CATEGORIES[blockDef.rightAttr].label}</div>
+        </div>
+      `;
+    }
+  }
+
+  function updateIatHud() {
+    const bDef = iatState.blocks[iatState.blockIndex];
+    const totalInBlock = bDef ? bDef.trialCount : 20;
+    if (iatHudBlock) iatHudBlock.textContent = `${Math.min(7, iatState.blockIndex + 1)} / 7`;
+    const shownTrial = iatState.phase === 'play' ? iatState.trialIndex + 1 : 0;
+    if (iatHudTrial) iatHudTrial.textContent = `${shownTrial} / ${totalInBlock}`;
+  }
+
+  function showIatScreen(name) {
+    hideAllScreens();
+    if (name === 'start') iatScreenStart.classList.remove('hidden');
+    if (name === 'intro') iatScreenIntro.classList.remove('hidden');
+    if (name === 'play') iatScreenPlay.classList.remove('hidden');
+    if (name === 'post') iatScreenPost.classList.remove('hidden');
+    if (name === 'results') iatScreenResults.classList.remove('hidden');
+    updateIatHud();
+  }
+
+  function showIatBlockIntro(bIdx) {
+    iatState.blockIndex = bIdx;
+    iatState.trialIndex = 0;
+    iatState.phase = 'intro';
+    const blockDef = iatState.blocks[bIdx];
+
+    iatIntroKicker.textContent = `BLOCK ${blockDef.blockNum} OF 7 · ${blockDef.trialCount} TRIALS`;
+    iatIntroTitle.textContent = blockDef.title;
+    renderIatHeaderCards(iatIntroCards, blockDef);
+    showIatScreen('intro');
+    iatBeginBlockBtn.focus();
+  }
+
+  function startIatBlockTrials() {
+    const blockDef = iatState.blocks[iatState.blockIndex];
+    iatState.phase = 'play';
+    iatState.trialIndex = 0;
+    renderIatHeaderCards(iatPlayCards, blockDef);
+    presentIatTrial();
+  }
+
+  function presentIatTrial() {
+    const blockDef = iatState.blocks[iatState.blockIndex];
+    if (iatState.trialIndex >= blockDef.trials.length) {
+      if (iatState.blockIndex < 6) {
+        showIatBlockIntro(iatState.blockIndex + 1);
+      } else {
+        iatState.phase = 'post';
+        showIatScreen('post');
+      }
+      return;
+    }
+
+    const trial = blockDef.trials[iatState.trialIndex];
+    iatState.hadErrorOnCurrentTrial = false;
+    iatTrialCounter.textContent = `BLOCK ${blockDef.blockNum} OF 7 · TRIAL ${iatState.trialIndex + 1} OF ${blockDef.trialCount}`;
+    iatStimWord.textContent = trial.word;
+    iatStimWord.className = `iat-stim-word ${trial.kind}`;
+    iatErrorX.classList.add('hidden');
+    showIatScreen('play');
+    iatState.trialStartTimestamp = performance.now();
+  }
+
+  function handleIatResponse(side) {
+    if (activeTask !== 'iat' || iatState.phase !== 'play') return;
+    const blockDef = iatState.blocks[iatState.blockIndex];
+    const trial = blockDef.trials[iatState.trialIndex];
+
+    if (side !== trial.correctSide) {
+      iatState.hadErrorOnCurrentTrial = true;
+      iatErrorX.classList.remove('hidden');
+      playChimpTone('error');
+      return;
+    }
+
+    const totalLatencyMs = Math.max(0, performance.now() - iatState.trialStartTimestamp);
+    playChimpTone('pick', 7);
+
+    iatState.records.push({
+      block: blockDef.blockNum,
+      pairingOrder: iatState.compatibleFirst ? 'compatible_first' : 'incompatible_first',
+      pairingCondition: blockDef.pairing,
+      stimulus: trial.word,
+      category: trial.category,
+      hadError: iatState.hadErrorOnCurrentTrial,
+      reactionTime: totalLatencyMs
+    });
+
+    iatState.trialIndex += 1;
+    presentIatTrial();
+  }
+
+  function computeGreenwaldDScore(records) {
+    const combined = records.filter((r) => [3, 4, 6, 7].includes(r.block));
+    const valid = combined.filter((r) => r.reactionTime <= 10000);
+
+    const fastCount = valid.filter((r) => r.reactionTime < 300).length;
+    const fastFlag = valid.length > 0 && (fastCount / valid.length) > 0.10;
+
+    function computeStageD(bCompat, bIncompat) {
+      const cTrials = valid.filter((r) => r.block === bCompat);
+      const iTrials = valid.filter((r) => r.block === bIncompat);
+      if (cTrials.length === 0 || iTrials.length === 0) return null;
+
+      const pooled = [...cTrials, ...iTrials].map((r) => r.reactionTime);
+      const meanAll = pooled.reduce((a, b) => a + b, 0) / pooled.length;
+      const variance = pooled.reduce((acc, v) => acc + Math.pow(v - meanAll, 2), 0) / Math.max(1, pooled.length - 1);
+      const sdInclusive = Math.sqrt(variance);
+      if (sdInclusive <= 0) return 0;
+
+      const meanCompat = cTrials.reduce((a, r) => a + r.reactionTime, 0) / cTrials.length;
+      const meanIncompat = iTrials.reduce((a, r) => a + r.reactionTime, 0) / iTrials.length;
+      return (meanIncompat - meanCompat) / sdInclusive;
+    }
+
+    const compatPracticeBlock = iatState.compatibleFirst ? 3 : 6;
+    const incompatPracticeBlock = iatState.compatibleFirst ? 6 : 3;
+    const compatTestBlock = iatState.compatibleFirst ? 4 : 7;
+    const incompatTestBlock = iatState.compatibleFirst ? 7 : 4;
+
+    const dPractice = computeStageD(compatPracticeBlock, incompatPracticeBlock);
+    const dTest = computeStageD(compatTestBlock, incompatTestBlock);
+
+    const parts = [dPractice, dTest].filter((v) => v !== null);
+    const dScore = parts.length > 0 ? parts.reduce((a, b) => a + b, 0) / parts.length : 0;
+
+    return {
+      dScore,
+      fastFlag,
+      validCount: valid.length,
+      totalCombined: combined.length
+    };
+  }
+
+  function finishIatRun() {
+    iatState.phase = 'results';
+    const stats = computeGreenwaldDScore(iatState.records);
+    const dFormatted = `${stats.dScore >= 0 ? '+' : ''}${stats.dScore.toFixed(2)}`;
+
+    const totalSamples = iatDScoreCounts.reduce((acc, c) => acc + c, 0);
+    const binIndex = Math.max(0, Math.min(iatDScoreCounts.length - 1, Math.floor((stats.dScore + 1.0) / 0.2)));
+    let belowCount = 0;
+    for (let i = 0; i < binIndex; i++) belowCount += iatDScoreCounts[i];
+    const atBin = iatDScoreCounts[binIndex] || 0;
+    const percentile = Math.min(99.9, Math.max(0.1, ((belowCount + 0.5 * atBin) / totalSamples) * 100));
+
+    iatSpeedFlagBadge.classList.toggle('hidden', !stats.fastFlag);
+    iatResUserD.textContent = dFormatted;
+    iatResPercentile.textContent = `${percentile.toFixed(1)}%`;
+
+    const expectLabels = {
+      flowers: 'Flowers + Good',
+      neutral: 'No difference',
+      insects: 'Insects + Good'
+    };
+    iatResExpect.textContent = expectLabels[iatState.expectation] || 'Flowers + Good';
+    const diffLike = iatState.likeFlowers - iatState.likeInsects;
+    iatResExplicit.textContent = `${diffLike >= 0 ? '+' : ''}${diffLike} (${iatState.likeFlowers} vs ${iatState.likeInsects})`;
+    iatResValidTrials.textContent = `${stats.validCount} / ${stats.totalCombined}`;
+
+    recordTaskScore('iat', `D = ${dFormatted}`, percentile, Math.abs(stats.dScore), false);
+    renderIatStatsChart(stats.dScore);
+    showIatScreen('results');
+    iatRunAgainBtn.focus();
+  }
+
+  function startNewIatRun() {
+    iatState.flowersStartLeft = (iatState.runCounter % 2) === 0;
+    iatState.compatibleFirst = (Math.floor(iatState.runCounter / 2) % 2) === 0;
+    iatState.runCounter += 1;
+
+    iatState.blocks = buildSevenBlockIatPlan(iatState.flowersStartLeft, iatState.compatibleFirst);
+    iatState.records = [];
+    showIatBlockIntro(0);
+  }
+
+  function resetIatToStart() {
+    iatState.phase = 'start';
+    iatState.blocks = [];
+    iatState.blockIndex = 0;
+    iatState.trialIndex = 0;
+    iatState.records = [];
+    showIatScreen('start');
+  }
+
+  /* =========================================================
+     TOWER OF LONDON IMPLEMENTATION (SHALLICE 1982)
+     ========================================================= */
+  const TOL_CAPACITIES = [3, 2, 1];
+
+  function cloneTolPegs(pegs) {
+    return [pegs[0].slice(), pegs[1].slice(), pegs[2].slice()];
+  }
+
+  function serializeTolPegs(pegs) {
+    return `${pegs[0].join('')}|${pegs[1].join('')}|${pegs[2].join('')}`;
+  }
+
+  function deserializeTolPegs(key) {
+    const parts = key.split('|');
+    return [
+      parts[0] ? parts[0].split('') : [],
+      parts[1] ? parts[1].split('') : [],
+      parts[2] ? parts[2].split('') : []
+    ];
+  }
+
+  function buildAllTowerOfLondonStates() {
+    // Generate all 60 valid placements of {R, G, B} onto asymmetric pegs of capacities [3, 2, 1]
+    const states = [];
+    const perms = [
+      ['R', 'G', 'B'], ['R', 'B', 'G'],
+      ['G', 'R', 'B'], ['G', 'B', 'R'],
+      ['B', 'R', 'G'], ['B', 'G', 'R']
+    ];
+    // Compositions of 3 balls into capacities [3, 2, 1]
+    const splits = [
+      [3, 0, 0], [2, 1, 0], [2, 0, 1],
+      [1, 2, 0], [1, 1, 1], [0, 2, 1]
+    ];
+    for (const perm of perms) {
+      for (const [c0, c1, c2] of splits) {
+        const pegs = [
+          perm.slice(0, c0),
+          perm.slice(c0, c0 + c1),
+          perm.slice(c0 + c1, c0 + c1 + c2)
+        ];
+        states.push(serializeTolPegs(pegs));
+      }
+    }
+    return states;
+  }
+
+  function getTolNeighbors(stateKey) {
+    const pegs = deserializeTolPegs(stateKey);
+    const nextKeys = [];
+    for (let from = 0; from < 3; from++) {
+      if (pegs[from].length === 0) continue;
+      for (let to = 0; to < 3; to++) {
+        if (from === to) continue;
+        if (pegs[to].length >= TOL_CAPACITIES[to]) continue;
+        const copy = cloneTolPegs(pegs);
+        copy[to].push(copy[from].pop());
+        nextKeys.push(serializeTolPegs(copy));
+      }
+    }
+    return nextKeys;
+  }
+
+  function generateTowerOfLondonProblemSet() {
+    const allKeys = buildAllTowerOfLondonStates();
+    const distMap = new Map();
+
+    // Exact all-pairs shortest path via BFS over the 60-state ToL graph
+    for (const src of allKeys) {
+      const d = new Map();
+      d.set(src, 0);
+      const queue = [src];
+      let head = 0;
+      while (head < queue.length) {
+        const curr = queue[head++];
+        const currDist = d.get(curr);
+        for (const nxt of getTolNeighbors(curr)) {
+          if (!d.has(nxt)) {
+            d.set(nxt, currDist + 1);
+            queue.push(nxt);
+          }
+        }
+      }
+      distMap.set(src, d);
+    }
+
+    // Standard 12-trial graded progression: 2 problems at each optimal depth 2, 3, 4, 5, 6, 7
+    const targetDepths = [2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7];
+    const problems = [];
+    const usedPairs = new Set();
+
+    for (const depth of targetDepths) {
+      const candidates = [];
+      for (const startKey of allKeys) {
+        const dFromStart = distMap.get(startKey);
+        for (const goalKey of allKeys) {
+          if (dFromStart.get(goalKey) === depth) {
+            const pairId = `${startKey}->${goalKey}`;
+            if (!usedPairs.has(pairId)) {
+              // Prefer trials where at least one ball starts in its goal slot (forcing sub-goal detour conflict)
+              const sPegs = deserializeTolPegs(startKey);
+              const gPegs = deserializeTolPegs(goalKey);
+              let overlap = 0;
+              for (let p = 0; p < 3; p++) {
+                for (let h = 0; h < Math.min(sPegs[p].length, gPegs[p].length); h++) {
+                  if (sPegs[p][h] === gPegs[p][h]) overlap += 1;
+                }
+              }
+              candidates.push({ startKey, goalKey, pairId, overlap });
+            }
+          }
+        }
+      }
+      const conflictCandidates = candidates.filter((c) => c.overlap > 0);
+      const pool = conflictCandidates.length > 0 ? conflictCandidates : candidates;
+      const chosen = pool[Math.floor(Math.random() * pool.length)];
+      usedPairs.add(chosen.pairId);
+      problems.push({
+        startPegs: deserializeTolPegs(chosen.startKey),
+        goalPegs: deserializeTolPegs(chosen.goalKey),
+        optimalMoves: depth
+      });
+    }
+    return problems;
+  }
+
+  function renderTolPegArena(containerEl, pegsState, isInteractive) {
+    containerEl.innerHTML = '';
+    for (let p = 0; p < 3; p++) {
+      const col = document.createElement('div');
+      const cap = TOL_CAPACITIES[p];
+      col.className = `tol-peg-col cap-${cap}${isInteractive ? '' : ' readonly'}${isInteractive && tolState.selectedPeg === p ? ' selected-peg' : ''}`;
+      if (isInteractive) {
+        col.setAttribute('role', 'button');
+        col.setAttribute('tabindex', '0');
+        col.setAttribute('aria-label', `Peg ${p + 1}, capacity ${cap}, ${pegsState[p].length} balls`);
+      }
+
+      const rod = document.createElement('div');
+      rod.className = 'tol-peg-rod';
+      col.appendChild(rod);
+
+      const stack = pegsState[p];
+      stack.forEach((colorCode, idx) => {
+        const ball = document.createElement('div');
+        const isTopLifted = isInteractive && tolState.selectedPeg === p && idx === stack.length - 1;
+        ball.className = `tol-ball ${colorCode}${isTopLifted ? ' lifted' : ''}`;
+        col.appendChild(ball);
+      });
+
+      if (isInteractive) {
+        col.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          handleTolPegTap(p, col);
+        });
+      }
+
+      containerEl.appendChild(col);
+    }
+  }
+
+  function getCumulativeTolExcess() {
+    const pastExcess = tolState.records.reduce((acc, r) => acc + r.excessMoves, 0);
+    const prob = tolState.problems[tolState.problemIndex];
+    const liveExcess = prob ? Math.max(0, tolState.movesThisTrial - prob.optimalMoves) : 0;
+    return pastExcess + liveExcess;
+  }
+
+  function updateTolBoardUI() {
+    const prob = tolState.problems[tolState.problemIndex];
+    if (!prob) return;
+    tolTrialPill.textContent = `Problem ${tolState.problemIndex + 1} / ${tolState.problems.length}`;
+    tolTargetMoves.textContent = `${prob.optimalMoves} moves`;
+    tolCurrentMoves.textContent = String(tolState.movesThisTrial);
+    tolTotalExcess.textContent = String(getCumulativeTolExcess());
+
+    renderTolPegArena(tolUserPegs, tolState.currentPegs, true);
+    renderTolPegArena(tolGoalPegs, tolState.goalPegs, false);
+  }
+
+  function loadTolProblem(index) {
+    tolState.problemIndex = index;
+    const prob = tolState.problems[index];
+    tolState.phase = 'play';
+    tolState.currentPegs = cloneTolPegs(prob.startPegs);
+    tolState.goalPegs = cloneTolPegs(prob.goalPegs);
+    tolState.selectedPeg = null;
+    tolState.movesThisTrial = 0;
+    tolState.usedResetThisTrial = false;
+    tolState.trialStartTimestamp = performance.now();
+    tolState.firstMoveLatencyMs = null;
+
+    hideAllScreens();
+    tolScreenPlay.classList.remove('hidden');
+    updateTolBoardUI();
+  }
+
+  function resetCurrentTolBoard() {
+    if (activeTask !== 'toweroflondon' || tolState.phase !== 'play') return;
+    const prob = tolState.problems[tolState.problemIndex];
+    tolState.currentPegs = cloneTolPegs(prob.startPegs);
+    tolState.selectedPeg = null;
+    // Count the reset as +1 penalty move so resetting mid-trial cannot artificially inflate optimal-solve rate
+    tolState.movesThisTrial += 1;
+    tolState.usedResetThisTrial = true;
+    playChimpTone('error');
+    updateTolBoardUI();
+  }
+
+  function handleTolPegTap(pegIdx, pegEl = null) {
+    if (activeTask !== 'toweroflondon' || tolState.phase !== 'play') return;
+
+    if (tolState.selectedPeg === null) {
+      if (tolState.currentPegs[pegIdx].length === 0) {
+        if (pegEl) {
+          pegEl.classList.remove('invalid-peg');
+          void pegEl.offsetWidth;
+          pegEl.classList.add('invalid-peg');
+        }
+        return;
+      }
+      tolState.selectedPeg = pegIdx;
+      playChimpTone('pick', 5);
+      updateTolBoardUI();
+      return;
+    }
+
+    // Tapping the same peg lowers the lifted ball without spending a move
+    if (tolState.selectedPeg === pegIdx) {
+      tolState.selectedPeg = null;
+      playChimpTone('pick', 3);
+      updateTolBoardUI();
+      return;
+    }
+
+    // Attempt to place lifted ball onto pegIdx
+    const fromPeg = tolState.selectedPeg;
+    if (tolState.currentPegs[pegIdx].length >= TOL_CAPACITIES[pegIdx]) {
+      // Peg is at maximum asymmetric capacity (3, 2, or 1)
+      playChimpTone('error');
+      const targetCol = pegEl || tolUserPegs.children[pegIdx];
+      if (targetCol) {
+        targetCol.classList.remove('invalid-peg');
+        void targetCol.offsetWidth;
+        targetCol.classList.add('invalid-peg');
+      }
+      return;
+    }
+
+    if (tolState.firstMoveLatencyMs === null) {
+      tolState.firstMoveLatencyMs = Math.max(0, performance.now() - tolState.trialStartTimestamp);
+    }
+
+    const ball = tolState.currentPegs[fromPeg].pop();
+    tolState.currentPegs[pegIdx].push(ball);
+    tolState.selectedPeg = null;
+    tolState.movesThisTrial += 1;
+    playChimpTone('pick', 8);
+    updateTolBoardUI();
+
+    // Check if current board matches Goal Arrangement
+    if (serializeTolPegs(tolState.currentPegs) === serializeTolPegs(tolState.goalPegs)) {
+      const prob = tolState.problems[tolState.problemIndex];
+      const totalTrialTimeMs = Math.max(0, performance.now() - tolState.trialStartTimestamp);
+      const excessMoves = Math.max(0, tolState.movesThisTrial - prob.optimalMoves);
+      const solvedOptimally = !tolState.usedResetThisTrial && tolState.movesThisTrial === prob.optimalMoves;
+
+      tolState.records.push({
+        optimalMoves: prob.optimalMoves,
+        movesTaken: tolState.movesThisTrial,
+        excessMoves,
+        solvedOptimally,
+        planningTimeMs: tolState.firstMoveLatencyMs ?? totalTrialTimeMs,
+        totalTimeMs: totalTrialTimeMs
+      });
+
+      playChimpTone('win');
+
+      if (tolState.problemIndex + 1 < tolState.problems.length) {
+        scheduleTolTimer(() => {
+          if (activeTask === 'toweroflondon' && tolState.phase === 'play') {
+            loadTolProblem(tolState.problemIndex + 1);
+          }
+        }, 320);
+      } else {
+        scheduleTolTimer(() => {
+          if (activeTask === 'toweroflondon') {
+            finishTowerOfLondonRun();
+          }
+        }, 340);
+      }
+    }
+  }
+
+  function finishTowerOfLondonRun() {
+    tolState.phase = 'results';
+
+    const totalProblems = tolState.records.length;
+    const optimalMinSum = tolState.records.reduce((acc, r) => acc + r.optimalMoves, 0);
+    const totalMovesTaken = tolState.records.reduce((acc, r) => acc + r.movesTaken, 0);
+    const totalExcessMoves = tolState.records.reduce((acc, r) => acc + r.excessMoves, 0);
+    const optimalCount = tolState.records.filter((r) => r.solvedOptimally).length;
+    const optRatePct = totalProblems > 0 ? (optimalCount / totalProblems) * 100 : 0;
+
+    const meanPlanSec = totalProblems > 0
+      ? (tolState.records.reduce((acc, r) => acc + r.planningTimeMs, 0) / totalProblems) / 1000
+      : 0;
+    const totalExecSec = tolState.records.reduce((acc, r) => acc + r.totalTimeMs, 0) / 1000;
+
+    const pct = computeLowerIsBetterPercentile(towerOfLondonExcessCounts, totalExcessMoves, 0, 3);
+
+    tolResExcess.textContent = String(totalExcessMoves);
+    tolResPercentile.textContent = `${pct.toFixed(1)}%`;
+    tolResOptimal.textContent = `${optimalCount} / ${totalProblems}`;
+    tolResTotalMoves.textContent = `${totalMovesTaken} / ${optimalMinSum} min`;
+    tolResOptRate.textContent = `${optRatePct.toFixed(1)}%`;
+    tolResPlanTime.textContent = `${meanPlanSec.toFixed(1)} s`;
+    tolResExecTime.textContent = `${totalExecSec.toFixed(1)} s`;
+
+    if (tolDepthBreakdown) {
+      const depths = [2, 3, 4, 5, 6, 7];
+      tolDepthBreakdown.innerHTML = depths.map((d) => {
+        const sub = tolState.records.filter((r) => r.optimalMoves === d);
+        const excess = sub.reduce((a, r) => a + r.excessMoves, 0);
+        const optSolved = sub.filter((r) => r.solvedOptimally).length;
+        const badgeColor = excess === 0 ? '#4ade80' : excess <= 2 ? 'var(--accent-highlight)' : '#ff8082';
+        return `
+          <div style="background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 8px; padding: 6px 4px;">
+            <div style="font-size: 0.7rem; font-weight: 700; color: rgba(255,255,255,0.65);">${d}-Move</div>
+            <div style="font-size: 0.96rem; font-weight: 800; color: ${badgeColor}; margin: 2px 0;">+${excess}</div>
+            <div style="font-size: 0.66rem; color: rgba(255,255,255,0.55);">${optSolved}/${sub.length} opt</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    recordTaskScore(
+      'toweroflondon',
+      `+${totalExcessMoves} excess (${optimalCount}/12 opt)`,
+      pct,
+      totalExcessMoves,
+      true
+    );
+    renderTowerOfLondonStatsChart(totalExcessMoves);
+
+    hideAllScreens();
+    tolScreenResults.classList.remove('hidden');
+    tolRunAgainBtn.focus();
+  }
+
+  function startNewTowerOfLondonRun() {
+    clearTolTimers();
+    tolState.problems = generateTowerOfLondonProblemSet();
+    tolState.records = [];
+    loadTolProblem(0);
+  }
+
+  function resetTowerOfLondonToStart() {
+    clearTolTimers();
+    tolState.phase = 'start';
+    tolState.problems = [];
+    tolState.records = [];
+    tolState.selectedPeg = null;
+    hideAllScreens();
+    tolScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     TRAIL MAKING A & B IMPLEMENTATION
+     ========================================================= */
+  const TMT_PART_A_LABELS = Array.from({ length: 25 }, (_, i) => String(i + 1));
+  const TMT_PART_B_LABELS = [
+    '1', 'A', '2', 'B', '3', 'C', '4', 'D', '5', 'E', '6', 'F',
+    '7', 'G', '8', 'H', '9', 'I', '10', 'J', '11', 'K', '12', 'L', '13'
+  ];
+  const TMT_PRACTICE_A_LABELS = ['1', '2', '3', '4', '5', '6', '7', '8'];
+  const TMT_PRACTICE_B_LABELS = ['1', 'A', '2', 'B', '3', 'C', '4', 'D'];
+
+  function createMulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function computeTrailLength(points) {
+    let total = 0;
+    for (let i = 1; i < points.length; i++) {
+      const dx = points[i].x - points[i - 1].x;
+      const dy = points[i].y - points[i - 1].y;
+      total += Math.hypot(dx, dy);
+    }
+    return total;
+  }
+
+  function generateSingleTrailPoints(count, rng, minDist = 112) {
+    const padX = 72;
+    const padY = 58;
+    const maxX = 1000 - padX;
+    const maxY = 560 - padY;
+
+    for (let attempt = 0; attempt < 180; attempt++) {
+      const pts = [];
+      let failed = false;
+      for (let i = 0; i < count; i++) {
+        let placed = false;
+        for (let tries = 0; tries < 140; tries++) {
+          const x = padX + rng() * (maxX - padX);
+          const y = padY + rng() * (maxY - padY);
+          let ok = true;
+          for (let j = 0; j < pts.length; j++) {
+            if (Math.hypot(x - pts[j].x, y - pts[j].y) < minDist) {
+              ok = false;
+              break;
+            }
+          }
+          if (ok) {
+            pts.push({ x, y });
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) {
+          failed = true;
+          break;
+        }
+      }
+      if (!failed && pts.length === count) {
+        return pts;
+      }
+    }
+
+    // Guaranteed non-overlapping jittered 5x5 grid fallback if random packing saturates
+    const cols = count <= 8 ? 4 : 5;
+    const rows = count <= 8 ? 2 : 5;
+    const cellW = (maxX - padX) / cols;
+    const cellH = (maxY - padY) / rows;
+    const slots = Array.from({ length: cols * rows }, (_, idx) => idx);
+    for (let i = slots.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = slots[i];
+      slots[i] = slots[j];
+      slots[j] = tmp;
+    }
+    return slots.slice(0, count).map((slot) => {
+      const r = Math.floor(slot / cols);
+      const c = slot % cols;
+      const x = padX + (c + 0.5) * cellW + (rng() - 0.5) * (cellW * 0.26);
+      const y = padY + (r + 0.5) * cellH + (rng() - 0.5) * (cellH * 0.26);
+      return { x, y };
+    });
+  }
+
+  function generateMatchedTrailLayouts(seed) {
+    const rng = createMulberry32(seed);
+    const candidates = [];
+    for (let i = 0; i < 24; i++) {
+      const pts = generateSingleTrailPoints(25, rng, 110);
+      candidates.push({ pts, length: computeTrailLength(pts) });
+    }
+    candidates.sort((a, b) => a.length - b.length);
+
+    let bestPair = [candidates[0], candidates[1]];
+    let smallestDelta = Infinity;
+    for (let i = 0; i < candidates.length - 1; i++) {
+      const delta = Math.abs(candidates[i + 1].length - candidates[i].length);
+      if (delta < smallestDelta) {
+        smallestDelta = delta;
+        bestPair = [candidates[i], candidates[i + 1]];
+      }
+    }
+    const swap = rng() < 0.5;
+    const rawA = swap ? bestPair[1].pts : bestPair[0].pts;
+    const rawB = swap ? bestPair[0].pts : bestPair[1].pts;
+
+    return {
+      layoutA: rawA.map((pt, idx) => ({ ...pt, label: TMT_PART_A_LABELS[idx], index: idx })),
+      layoutB: rawB.map((pt, idx) => ({ ...pt, label: TMT_PART_B_LABELS[idx], index: idx }))
+    };
+  }
+
+  function renderTrailBoard(svgEl, nodesLayerEl, nodes, completedCount, showBeginEndHints) {
+    svgEl.innerHTML = '';
+    for (let i = 1; i < completedCount; i++) {
+      const prev = nodes[i - 1];
+      const curr = nodes[i];
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('x1', prev.x.toFixed(1));
+      line.setAttribute('y1', prev.y.toFixed(1));
+      line.setAttribute('x2', curr.x.toFixed(1));
+      line.setAttribute('y2', curr.y.toFixed(1));
+      line.setAttribute('stroke', '#ffd154');
+      line.setAttribute('stroke-width', '5');
+      line.setAttribute('stroke-linecap', 'round');
+      svgEl.appendChild(line);
+    }
+
+    nodesLayerEl.innerHTML = '';
+    const frag = document.createDocumentFragment();
+    nodes.forEach((node, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `tmt-node${idx < completedCount ? ' done' : ''}`;
+      btn.style.left = `${(node.x / 1000) * 100}%`;
+      btn.style.top = `${(node.y / 560) * 100}%`;
+      btn.textContent = node.label;
+      btn.setAttribute('aria-label', `Circle ${node.label}`);
+
+      if (showBeginEndHints && idx === 0) {
+        const tag = document.createElement('span');
+        tag.className = 'tmt-node-tag';
+        tag.textContent = 'Begin';
+        btn.appendChild(tag);
+      } else if (showBeginEndHints && idx === nodes.length - 1) {
+        const tag = document.createElement('span');
+        tag.className = 'tmt-node-tag';
+        tag.textContent = 'End';
+        btn.appendChild(tag);
+      }
+
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        e.stopPropagation();
+        handleTrailNodeTap(idx, btn);
+      });
+
+      frag.appendChild(btn);
+    });
+    nodesLayerEl.appendChild(frag);
+  }
+
+  function showTrailPracticeStage(part) {
+    clearTrailMakingTimers();
+    const isPartA = part === 'A';
+    tmtState.phase = isPartA ? 'practiceA' : 'practiceB';
+    tmtState.nextIndex = 0;
+
+    const rng = createMulberry32((tmtState.seed + (isPartA ? 17 : 73)) >>> 0);
+    const practicePts = generateSingleTrailPoints(8, rng, 130);
+    const labels = isPartA ? TMT_PRACTICE_A_LABELS : TMT_PRACTICE_B_LABELS;
+    tmtState.nodes = practicePts.map((pt, idx) => ({ ...pt, label: labels[idx], index: idx }));
+
+    tmtIntroKicker.textContent = isPartA ? 'PART A OF 2 · UNTIMED PRACTICE' : 'PART B OF 2 · UNTIMED PRACTICE';
+    tmtIntroTitle.textContent = isPartA ? 'Trail Making: Part A' : 'Trail Making: Part B';
+    tmtIntroRule.innerHTML = isPartA
+      ? 'Tap the 25 circles in ascending numerical order: <strong>1 → 2 → 3 → … → 25</strong>. Try this untimed warm-up first, then press <strong>Start Part A</strong>.'
+      : 'Alternate between numbers and letters in order: <strong>1 → A → 2 → B → … → 12 → L → 13</strong>. Try this untimed warm-up first, then press <strong>Start Part B</strong>.';
+    tmtStartPartBtn.textContent = isPartA ? 'Start Part A' : 'Start Part B';
+
+    hideAllScreens();
+    tmtScreenIntro.classList.remove('hidden');
+    renderTrailBoard(tmtPracticeSvg, tmtPracticeNodes, tmtState.nodes, 0, true);
+  }
+
+  function startTrailActivePart(part) {
+    clearTrailMakingTimers();
+    const isPartA = part === 'A';
+    tmtState.phase = isPartA ? 'playA' : 'playB';
+    tmtState.nextIndex = 0;
+    tmtState.nodes = (isPartA ? tmtState.layoutA : tmtState.layoutB).map((n) => ({ ...n }));
+    if (isPartA) {
+      tmtState.mistakesA = 0;
+    } else {
+      tmtState.mistakesB = 0;
+    }
+
+    tmtPlayPartPill.textContent = isPartA ? 'Part A · 1 → 25' : 'Part B · 1 → A → 2 → B … → 13';
+    tmtPlayProgress.textContent = '0 / 25';
+    tmtPlayTimer.textContent = '0.0s';
+    tmtPlayMistakes.textContent = '0';
+
+    hideAllScreens();
+    tmtScreenPlay.classList.remove('hidden');
+    renderTrailBoard(tmtPlaySvg, tmtPlayNodes, tmtState.nodes, 0, true);
+
+    tmtState.startTimestamp = performance.now();
+    const tickTimer = () => {
+      if (activeTask !== 'trailmaking' || (tmtState.phase !== 'playA' && tmtState.phase !== 'playB')) return;
+      const elapsedSec = (performance.now() - tmtState.startTimestamp) / 1000;
+      tmtPlayTimer.textContent = `${elapsedSec.toFixed(1)}s`;
+      tmtState.rafId = requestAnimationFrame(tickTimer);
+    };
+    tmtState.rafId = requestAnimationFrame(tickTimer);
+  }
+
+  function handleTrailNodeTap(nodeIndex, btnEl) {
+    if (activeTask !== 'trailmaking') return;
+    const isPractice = tmtState.phase === 'practiceA' || tmtState.phase === 'practiceB';
+    const isPlay = tmtState.phase === 'playA' || tmtState.phase === 'playB';
+    if (!isPractice && !isPlay) return;
+
+    // Already completed nodes do nothing
+    if (nodeIndex < tmtState.nextIndex) return;
+
+    if (nodeIndex === tmtState.nextIndex) {
+      playChimpTone('pick', Math.min(24, tmtState.nextIndex + 1));
+      tmtState.nextIndex += 1;
+
+      const svgEl = isPractice ? tmtPracticeSvg : tmtPlaySvg;
+      const layerEl = isPractice ? tmtPracticeNodes : tmtPlayNodes;
+      renderTrailBoard(svgEl, layerEl, tmtState.nodes, tmtState.nextIndex, true);
+
+      if (isPlay) {
+        tmtPlayProgress.textContent = `${tmtState.nextIndex} / 25`;
+        if (tmtState.nextIndex >= 25) {
+          const finalSec = Math.max(0.1, (performance.now() - tmtState.startTimestamp) / 1000);
+          clearTrailMakingTimers();
+          tmtPlayTimer.textContent = `${finalSec.toFixed(1)}s`;
+          playChimpTone('win');
+
+          if (tmtState.phase === 'playA') {
+            tmtState.timeASec = finalSec;
+            showTrailPracticeStage('B');
+          } else {
+            tmtState.timeBSec = finalSec;
+            finishTrailMakingRun();
+          }
+        }
+      }
+    } else {
+      // Wrong tap: briefly flash that circle red, count one mistake, keep clock running, leave next answer unmarked
+      playChimpTone('error');
+      if (btnEl) {
+        btnEl.classList.remove('wrong-flash');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('wrong-flash');
+        setTimeout(() => {
+          if (btnEl) btnEl.classList.remove('wrong-flash');
+        }, 340);
+      }
+      if (tmtState.phase === 'playA') {
+        tmtState.mistakesA += 1;
+        tmtPlayMistakes.textContent = String(tmtState.mistakesA);
+      } else if (tmtState.phase === 'playB') {
+        tmtState.mistakesB += 1;
+        tmtPlayMistakes.textContent = String(tmtState.mistakesB);
+      }
+    }
+  }
+
+  function finishTrailMakingRun() {
+    clearTrailMakingTimers();
+    tmtState.phase = 'results';
+
+    const diffSec = tmtState.timeBSec - tmtState.timeASec;
+    const totalMistakes = tmtState.mistakesA + tmtState.mistakesB;
+    const pct = computeLowerIsBetterPercentile(trailMakingDiffCounts, diffSec, 5, 5);
+
+    tmtResDiff.textContent = `${diffSec >= 0 ? '+' : ''}${diffSec.toFixed(1)} s`;
+    tmtResPercentile.textContent = `${pct.toFixed(1)}%`;
+    tmtResMistakes.textContent = String(totalMistakes);
+
+    tmtResATime.textContent = `${tmtState.timeASec.toFixed(1)} s`;
+    tmtResAErr.textContent = String(tmtState.mistakesA);
+    tmtResBTime.textContent = `${tmtState.timeBSec.toFixed(1)} s`;
+    tmtResBErr.textContent = String(tmtState.mistakesB);
+
+    recordTaskScore(
+      'trailmaking',
+      `B−A: ${diffSec >= 0 ? '+' : ''}${diffSec.toFixed(1)}s (${totalMistakes} err)`,
+      pct,
+      diffSec,
+      true
+    );
+    renderTrailMakingStatsChart(diffSec);
+
+    hideAllScreens();
+    tmtScreenResults.classList.remove('hidden');
+    tmtPlayAgainBtn.focus();
+  }
+
+  function resetTrailMakingToStart() {
+    clearTrailMakingTimers();
+    tmtState.seed = Math.floor(Date.now() % 1000000007) + Math.floor(Math.random() * 9973);
+    const matched = generateMatchedTrailLayouts(tmtState.seed);
+    tmtState.layoutA = matched.layoutA;
+    tmtState.layoutB = matched.layoutB;
+    tmtState.mistakesA = 0;
+    tmtState.mistakesB = 0;
+    tmtState.timeASec = 0;
+    tmtState.timeBSec = 0;
+    showTrailPracticeStage('A');
+  }
+
+  /* =========================================================
+     OPERATION SPAN (O-SPAN) IMPLEMENTATION (UNSWORTH ET AL., 2005)
+     ========================================================= */
+  const OSPAN_LETTERS = ['F', 'H', 'J', 'K', 'L', 'N', 'P', 'Q', 'R', 'S', 'T', 'Y'];
+
+  function generateOspanEquation() {
+    const isMultiply = Math.random() < 0.5;
+    let a, b, firstVal, exprBase;
+    if (isMultiply) {
+      a = Math.floor(Math.random() * 8) + 2; // 2..9
+      b = Math.floor(Math.random() * 8) + 2; // 2..9
+      firstVal = a * b;
+      exprBase = `(${a} × ${b})`;
+    } else {
+      b = Math.floor(Math.random() * 7) + 2; // 2..8
+      firstVal = Math.floor(Math.random() * 8) + 2; // 2..9
+      a = b * firstVal;
+      exprBase = `(${a} / ${b})`;
+    }
+
+    const c = Math.floor(Math.random() * 9) + 1; // 1..9
+    const useAdd = firstVal <= c || Math.random() < 0.55;
+    const trueResult = useAdd ? firstVal + c : firstVal - c;
+    const equationStr = `${exprBase} ${useAdd ? '+' : '−'} ${c} = ?`;
+
+    const isTrue = Math.random() < 0.5;
+    let proposed = trueResult;
+    if (!isTrue) {
+      const offsetMag = Math.floor(Math.random() * 3) + 1; // 1..3
+      const sign = trueResult - offsetMag < 1 ? 1 : (Math.random() < 0.5 ? 1 : -1);
+      proposed = Math.max(1, trueResult + sign * offsetMag);
+      if (proposed === trueResult) proposed = trueResult + 1;
+    }
+
+    return { equationStr, proposed, isTrue };
+  }
+
+  function buildOspanSetSchedule(mode) {
+    if (mode === 'ultra') {
+      const sizes = [3, 4, 5];
+      for (let i = sizes.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = sizes[i];
+        sizes[i] = sizes[j];
+        sizes[j] = tmp;
+      }
+      return sizes.map((setSize) => {
+        const pool = OSPAN_LETTERS.slice();
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          const tmp = pool[i];
+          pool[i] = pool[j];
+          pool[j] = tmp;
+        }
+        const letters = pool.slice(0, setSize);
+        const steps = letters.map((letter) => ({
+          letter,
+          eq: generateOspanEquation()
+        }));
+        return { setSize, letters, steps };
+      });
+    }
+
+    const repsPerSize = mode === 'full' ? 3 : 2;
+    const sizes = [];
+    for (let sz = 3; sz <= 7; sz++) {
+      for (let r = 0; r < repsPerSize; r++) {
+        sizes.push(sz);
+      }
+    }
+    for (let i = sizes.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = sizes[i];
+      sizes[i] = sizes[j];
+      sizes[j] = tmp;
+    }
+
+    return sizes.map((setSize) => {
+      const pool = OSPAN_LETTERS.slice();
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = pool[i];
+        pool[i] = pool[j];
+        pool[j] = tmp;
+      }
+      const letters = pool.slice(0, setSize);
+      const steps = letters.map((letter) => ({
+        letter,
+        eq: generateOspanEquation()
+      }));
+      return { setSize, letters, steps };
+    });
+  }
+
+  function updateOspanMathAccPill() {
+    if (ospanState.mathTotal === 0) {
+      ospanMathAccPill.textContent = '100%';
+      ospanMathAccPill.style.color = 'var(--accent-highlight)';
+      return;
+    }
+    const pct = (ospanState.mathCorrect / ospanState.mathTotal) * 100;
+    ospanMathAccPill.textContent = `${Math.round(pct)}%`;
+    ospanMathAccPill.style.color = pct < 85 ? '#ff8082' : 'var(--accent-highlight)';
+  }
+
+  function showOspanPlaySubpanel(panelName) {
+    ospanPhaseMathEq.classList.toggle('hidden', panelName !== 'math_eq');
+    ospanPhaseMathTf.classList.toggle('hidden', panelName !== 'math_tf');
+    ospanPhaseLetter.classList.toggle('hidden', panelName !== 'letter');
+    ospanPhaseRecall.classList.toggle('hidden', panelName !== 'recall');
+  }
+
+  function beginOspanCalibration() {
+    clearOspanTimers();
+    ospanState.calibEquations = Array.from({ length: 5 }, () => generateOspanEquation());
+    ospanState.calibIndex = 0;
+    ospanState.calibRts = [];
+    ospanState.mathTotal = 0;
+    ospanState.mathCorrect = 0;
+    updateOspanMathAccPill();
+
+    hideAllScreens();
+    ospanScreenPlay.classList.remove('hidden');
+    presentOspanCalibrationStep();
+  }
+
+  function presentOspanCalibrationStep() {
+    clearOspanTimers();
+    if (ospanState.calibIndex >= ospanState.calibEquations.length) {
+      const rts = ospanState.calibRts;
+      if (rts.length >= 2) {
+        const mean = rts.reduce((a, b) => a + b, 0) / rts.length;
+        const variance = rts.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / (rts.length - 1);
+        const sd = Math.sqrt(variance);
+        ospanState.timeoutMs = Math.round(Math.min(8000, Math.max(1500, mean + 2.5 * sd)));
+      } else {
+        ospanState.timeoutMs = 4000;
+      }
+      startOspanMainSets(ospanState.timeoutMs);
+      return;
+    }
+
+    const eq = ospanState.calibEquations[ospanState.calibIndex];
+    ospanState.currentEq = eq;
+    ospanState.phase = 'calib_eq';
+    ospanState.mathStartTimestamp = performance.now();
+
+    ospanSetPill.textContent = 'Speed Calibration';
+    ospanStepPill.textContent = `Warm-up ${ospanState.calibIndex + 1} / 5`;
+    ospanEqKicker.textContent = 'SOLVE EQUATION AS FAST AS ACCURATELY POSSIBLE';
+    ospanEquationText.textContent = eq.equationStr;
+
+    ospanMathTimerFill.style.transition = 'none';
+    ospanMathTimerFill.style.transform = 'scaleX(1)';
+    showOspanPlaySubpanel('math_eq');
+
+    scheduleOspanTimer(() => {
+      if (ospanState.phase === 'calib_eq' && activeTask === 'ospan') {
+        advanceOspanMathToTf(true);
+      }
+    }, 7000);
+  }
+
+  function startOspanMainSets(timeoutMs) {
+    clearOspanTimers();
+    ospanState.timeoutMs = timeoutMs;
+    ospanState.sets = buildOspanSetSchedule(ospanState.mode);
+    ospanState.setIndex = 0;
+    ospanState.itemIndex = 0;
+    ospanState.mathRts = [];
+    ospanState.mathTotal = 0;
+    ospanState.mathCorrect = 0;
+    ospanState.setRecords = [];
+    updateOspanMathAccPill();
+
+    hideAllScreens();
+    ospanScreenPlay.classList.remove('hidden');
+    presentOspanMathStep();
+  }
+
+  function presentOspanMathStep() {
+    clearOspanTimers();
+    const currentSet = ospanState.sets[ospanState.setIndex];
+    if (!currentSet) {
+      finishOspanRun();
+      return;
+    }
+    if (ospanState.itemIndex >= currentSet.setSize) {
+      presentOspanRecallPhase();
+      return;
+    }
+
+    const step = currentSet.steps[ospanState.itemIndex];
+    ospanState.currentEq = step.eq;
+    ospanState.phase = 'math_eq';
+    ospanState.mathStartTimestamp = performance.now();
+
+    ospanSetPill.textContent = `Set ${ospanState.setIndex + 1} / ${ospanState.sets.length} (Size ${currentSet.setSize})`;
+    ospanStepPill.textContent = `Item ${ospanState.itemIndex + 1} / ${currentSet.setSize}`;
+    ospanEqKicker.textContent = 'SOLVE EQUATION MENTALLY';
+    ospanEquationText.textContent = step.eq.equationStr;
+
+    showOspanPlaySubpanel('math_eq');
+    ospanMathTimerFill.style.transition = 'none';
+    ospanMathTimerFill.style.transform = 'scaleX(1)';
+    void ospanMathTimerFill.offsetWidth;
+    ospanMathTimerFill.style.transition = `transform ${ospanState.timeoutMs}ms linear`;
+    ospanMathTimerFill.style.transform = 'scaleX(0)';
+
+    scheduleOspanTimer(() => {
+      if (ospanState.phase === 'math_eq' && activeTask === 'ospan') {
+        advanceOspanMathToTf(true);
+      }
+    }, ospanState.timeoutMs);
+  }
+
+  function advanceOspanMathToTf(timedOut) {
+    if (ospanState.phase !== 'math_eq' && ospanState.phase !== 'calib_eq') return;
+    clearOspanTimers();
+
+    const elapsedMs = Math.max(0, performance.now() - ospanState.mathStartTimestamp);
+    const isCalib = ospanState.phase === 'calib_eq';
+
+    if (isCalib) {
+      if (!timedOut) ospanState.calibRts.push(elapsedMs);
+      ospanState.phase = 'calib_tf';
+    } else {
+      if (!timedOut) ospanState.mathRts.push(elapsedMs);
+      ospanState.phase = 'math_tf';
+    }
+
+    ospanProposedText.textContent = String(ospanState.currentEq.proposed);
+    showOspanPlaySubpanel('math_tf');
+  }
+
+  function handleOspanTrueFalse(userSaidTrue) {
+    if (activeTask !== 'ospan') return;
+    if (ospanState.phase !== 'math_tf' && ospanState.phase !== 'calib_tf') return;
+
+    const isCorrect = userSaidTrue === ospanState.currentEq.isTrue;
+    ospanState.mathTotal += 1;
+    if (isCorrect) {
+      ospanState.mathCorrect += 1;
+      playChimpTone('pick', 6);
+    } else {
+      playChimpTone('error');
+    }
+    updateOspanMathAccPill();
+
+    if (ospanState.phase === 'calib_tf') {
+      ospanState.calibIndex += 1;
+      presentOspanCalibrationStep();
+      return;
+    }
+
+    // Flash target consonant for 800ms
+    const currentSet = ospanState.sets[ospanState.setIndex];
+    const letter = currentSet.steps[ospanState.itemIndex].letter;
+    ospanState.phase = 'letter';
+    ospanLetterText.textContent = letter;
+    showOspanPlaySubpanel('letter');
+
+    scheduleOspanTimer(() => {
+      if (ospanState.phase !== 'letter' || activeTask !== 'ospan') return;
+      ospanState.itemIndex += 1;
+      presentOspanMathStep();
+    }, 800);
+  }
+
+  function renderOspanRecallGrid() {
+    if (ospanLetterGrid.children.length === OSPAN_LETTERS.length) return;
+    ospanLetterGrid.innerHTML = '';
+    OSPAN_LETTERS.forEach((letter) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ospan-key-btn';
+      btn.textContent = letter;
+      btn.setAttribute('aria-label', `Letter ${letter}`);
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        appendOspanRecallToken(letter);
+      });
+      ospanLetterGrid.appendChild(btn);
+    });
+  }
+
+  function renderOspanRecallSlots() {
+    const currentSet = ospanState.sets[ospanState.setIndex];
+    if (!currentSet) return;
+    ospanSlotsRow.innerHTML = '';
+    for (let i = 0; i < currentSet.setSize; i++) {
+      const slot = document.createElement('div');
+      const tok = ospanState.recallBuffer[i];
+      if (tok === '_') {
+        slot.className = 'ospan-slot blank-slot';
+        slot.textContent = '—';
+      } else if (tok) {
+        slot.className = 'ospan-slot filled';
+        slot.textContent = tok;
+      } else {
+        slot.className = 'ospan-slot';
+        slot.textContent = '';
+      }
+      ospanSlotsRow.appendChild(slot);
+    }
+  }
+
+  function presentOspanRecallPhase() {
+    clearOspanTimers();
+    const currentSet = ospanState.sets[ospanState.setIndex];
+    ospanState.phase = 'recall';
+    ospanState.recallBuffer = [];
+
+    ospanStepPill.textContent = 'Serial Recall';
+    ospanRecallKicker.textContent = `SELECT ${currentSet.setSize} LETTERS IN EXACT ORDER`;
+    renderOspanRecallGrid();
+    renderOspanRecallSlots();
+    showOspanPlaySubpanel('recall');
+  }
+
+  function appendOspanRecallToken(token) {
+    if (activeTask !== 'ospan' || ospanState.phase !== 'recall') return;
+    const currentSet = ospanState.sets[ospanState.setIndex];
+    if (!currentSet || ospanState.recallBuffer.length >= currentSet.setSize) return;
+    ospanState.recallBuffer.push(token);
+    playChimpTone('pick', ospanState.recallBuffer.length + 3);
+    renderOspanRecallSlots();
+  }
+
+  function backspaceOspanRecall() {
+    if (activeTask !== 'ospan' || ospanState.phase !== 'recall') return;
+    if (ospanState.recallBuffer.length === 0) return;
+    ospanState.recallBuffer.pop();
+    renderOspanRecallSlots();
+  }
+
+  function clearOspanRecall() {
+    if (activeTask !== 'ospan' || ospanState.phase !== 'recall') return;
+    ospanState.recallBuffer = [];
+    renderOspanRecallSlots();
+  }
+
+  function submitOspanRecall() {
+    if (activeTask !== 'ospan' || ospanState.phase !== 'recall') return;
+    const currentSet = ospanState.sets[ospanState.setIndex];
+    if (!currentSet) return;
+
+    let exactCorrectCount = 0;
+    for (let i = 0; i < currentSet.setSize; i++) {
+      if (ospanState.recallBuffer[i] === currentSet.letters[i]) {
+        exactCorrectCount += 1;
+      }
+    }
+    const allCorrect = exactCorrectCount === currentSet.setSize;
+    playChimpTone(allCorrect ? 'win' : 'pick', 6);
+
+    ospanState.setRecords.push({
+      setSize: currentSet.setSize,
+      correctCount: exactCorrectCount,
+      allCorrect
+    });
+
+    ospanState.setIndex += 1;
+    ospanState.itemIndex = 0;
+    if (ospanState.setIndex >= ospanState.sets.length) {
+      finishOspanRun();
+    } else {
+      presentOspanMathStep();
+    }
+  }
+
+  function renderOspanSetSizeChart(sizePoints) {
+    if (!ospanSetsizeChart) return;
+    const width = 460;
+    const height = 160;
+    const padLeft = 46;
+    const padRight = 22;
+    const padTop = 12;
+    const padBottom = 26;
+    const plotW = width - padLeft - padRight;
+    const plotH = height - padTop - padBottom;
+
+    const mapX = (sz) => padLeft + ((sz - 3) / 4) * plotW;
+    const mapY = (pct) => padTop + (1 - pct / 100) * plotH;
+
+    let gridSvg = '';
+    [0, 25, 50, 75, 100].forEach((val) => {
+      const py = mapY(val);
+      gridSvg += `<line x1="${padLeft}" y1="${py.toFixed(1)}" x2="${width - padRight}" y2="${py.toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+      gridSvg += `<text x="${padLeft - 8}" y="${(py + 3).toFixed(1)}" fill="rgba(255,255,255,0.65)" font-size="10" font-family="Inter, sans-serif" text-anchor="end">${val}%</text>`;
+    });
+
+    [3, 4, 5, 6, 7].forEach((sz) => {
+      const px = mapX(sz);
+      gridSvg += `<line x1="${px.toFixed(1)}" y1="${padTop}" x2="${px.toFixed(1)}" y2="${padTop + plotH}" stroke="rgba(255,255,255,0.08)" stroke-width="1" />`;
+      gridSvg += `<text x="${px.toFixed(1)}" y="${(padTop + plotH + 17).toFixed(1)}" fill="rgba(255,255,255,0.75)" font-size="11" font-weight="600" font-family="Inter, sans-serif" text-anchor="middle">Size ${sz}</text>`;
+    });
+
+    const coords = sizePoints.map((p) => ({ x: mapX(p.setSize), y: mapY(p.accPct) }));
+    const pathD = coords.map((c, idx) => `${idx === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+    let dotsSvg = `<path d="${pathD}" fill="none" stroke="#ffd154" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />`;
+    coords.forEach((c) => {
+      dotsSvg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#ffd154" stroke="#142b49" stroke-width="1.6" />`;
+    });
+
+    ospanSetsizeChart.innerHTML = `
+      <svg class="stats-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Operation Span Accuracy by Set Size">
+        ${gridSvg}
+        ${dotsSvg}
+      </svg>
+    `;
+  }
+
+  function finishOspanRun() {
+    clearOspanTimers();
+    ospanState.phase = 'results';
+
+    const maxPossible = ospanState.setRecords.reduce((acc, r) => acc + r.setSize, 0);
+    const partialScore = ospanState.setRecords.reduce((acc, r) => acc + r.correctCount, 0);
+    const absoluteScore = ospanState.setRecords.reduce((acc, r) => acc + (r.allCorrect ? r.setSize : 0), 0);
+    const partialPct = maxPossible > 0 ? (partialScore / maxPossible) * 100 : 0;
+
+    const mathAccPct = ospanState.mathTotal > 0 ? (ospanState.mathCorrect / ospanState.mathTotal) * 100 : 100;
+    const meanMathRt = ospanState.mathRts.length > 0
+      ? ospanState.mathRts.reduce((a, b) => a + b, 0) / ospanState.mathRts.length
+      : null;
+
+    const binIndex = Math.max(0, Math.min(ospanPartialPctCounts.length - 1, Math.floor((partialPct - 30) / 5)));
+    const pct = computePercentileFromCounts(ospanPartialPctCounts, binIndex);
+
+    ospanValidityBadge.classList.toggle('hidden', mathAccPct >= 85);
+    ospanResPartial.textContent = `${partialScore} / ${maxPossible}`;
+    ospanResAbsolute.textContent = String(absoluteScore);
+    ospanResPercentile.textContent = `${pct.toFixed(1)}%`;
+    ospanResMathAcc.textContent = `${mathAccPct.toFixed(1)}%`;
+    ospanResMathRt.textContent = meanMathRt !== null ? `${Math.round(meanMathRt).toLocaleString()} ms` : 'N/A';
+    ospanResTimeout.textContent = `${ospanState.timeoutMs.toLocaleString()} ms`;
+    ospanResMode.textContent = ospanState.mode === 'full' ? 'Full (15 Sets)' : ospanState.mode === 'quick' ? 'Quick (10 Sets)' : 'Ultra-Quick (3 Sets)';
+
+    const activeSizes = ospanState.mode === 'ultra' ? [3, 4, 5] : [3, 4, 5, 6, 7];
+    const sizePoints = activeSizes.map((sz) => {
+      const subset = ospanState.setRecords.filter((r) => r.setSize === sz);
+      const got = subset.reduce((a, r) => a + r.correctCount, 0);
+      const tot = subset.reduce((a, r) => a + r.setSize, 0);
+      return { setSize: sz, accPct: tot > 0 ? (got / tot) * 100 : 0 };
+    });
+
+    renderOspanSetSizeChart(sizePoints);
+    renderOspanStatsChart(partialPct);
+    recordTaskScore(
+      'ospan',
+      `${partialScore}/${maxPossible} (Abs ${absoluteScore})`,
+      pct,
+      partialPct,
+      false
+    );
+
+    hideAllScreens();
+    ospanScreenResults.classList.remove('hidden');
+    ospanRunAgainBtn.focus();
+  }
+
+  function resetOspanToStart() {
+    clearOspanTimers();
+    ospanState.phase = 'start';
+    ospanState.sets = [];
+    ospanState.setRecords = [];
+    ospanState.recallBuffer = [];
+    document.querySelectorAll('#ospan-start-mode-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.ospanMode === ospanState.mode);
+    });
+    hideAllScreens();
+    ospanScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     USEFUL FIELD OF VIEW (UFOV) IMPLEMENTATION
+     ========================================================= */
+  const UFOV_SPOKE_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+
+  function renderUfovArenaContent(mode) {
+    // mode: 'fixation' | 'flash' | 'mask' | 'spokes'
+    ufovArena.innerHTML = '';
+
+    // Subtle radial guide rings
+    ufovArena.innerHTML = `
+      <div style="position:absolute;inset:10%;border-radius:999px;border:1px dashed rgba(255,255,255,0.1);pointer-events:none;"></div>
+      <div style="position:absolute;inset:28%;border-radius:999px;border:1px dashed rgba(255,255,255,0.07);pointer-events:none;"></div>
+    `;
+
+    if (mode === 'fixation') {
+      ufovArena.innerHTML += `
+        <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border:2px solid rgba(255,255,255,0.45);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.8rem;color:#fff;">+</div>
+      `;
+      return;
+    }
+
+    if (mode === 'flash') {
+      // Same monochrome white color and bounding box so discrimination requires cabin/bed shape recognition
+      const vehicleSvg = ufovState.centerType === 'car'
+        ? `<svg width="38" height="22" viewBox="0 0 38 22" fill="none" stroke="#ffffff" stroke-width="2"><path d="M4 13l5-6h16l6 6h3v4H4v-4z"/><line x1="15" y1="7" x2="15" y2="13"/><circle cx="10" cy="18" r="2.2" fill="#ffffff"/><circle cx="28" cy="18" r="2.2" fill="#ffffff"/></svg>`
+        : `<svg width="38" height="22" viewBox="0 0 38 22" fill="none" stroke="#ffffff" stroke-width="2"><rect x="4" y="6" width="19" height="11"/><path d="M23 9h7l4 4v4H23V9z"/><circle cx="10" cy="18" r="2.2" fill="#ffffff"/><circle cx="28" cy="18" r="2.2" fill="#ffffff"/></svg>`;
+
+      let clutterHtml = '';
+      if (ufovState.mode === 'clutter') {
+        // 23 rotated monochrome triangles/diamonds across inner (18%), mid (29%), and outer (40%) eccentricities
+        const rings = [18, 29, 40];
+        rings.forEach((rPct, rIdx) => {
+          UFOV_SPOKE_ANGLES.forEach((deg, sIdx) => {
+            if (rIdx === 2 && sIdx === ufovState.periphSpoke) return;
+            const jitterDeg = deg + (rIdx === 1 ? 22.5 : 0);
+            const rad = (jitterDeg * Math.PI) / 180;
+            const dx = 50 + rPct * Math.cos(rad);
+            const dy = 50 + rPct * Math.sin(rad);
+            const rot = (sIdx * 47 + rIdx * 31) % 360;
+            const shape = (sIdx + rIdx) % 2 === 0
+              ? `<polygon points="10,2 18,17 2,17" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="1.8"/>`
+              : `<rect x="4" y="4" width="12" height="12" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="1.8"/>`;
+            clutterHtml += `<div style="position:absolute;left:${dx.toFixed(1)}%;top:${dy.toFixed(1)}%;transform:translate(-50%,-50%) rotate(${rot}deg);width:20px;height:20px;display:flex;align-items:center;justify-content:center;"><svg width="20" height="20" viewBox="0 0 20 20">${shape}</svg></div>`;
+          });
+        });
+      }
+
+      const angleRad = (UFOV_SPOKE_ANGLES[ufovState.periphSpoke] * Math.PI) / 180;
+      const radiusPct = 40;
+      const sx = 50 + radiusPct * Math.cos(angleRad);
+      const sy = 50 + radiusPct * Math.sin(angleRad);
+      const targetSvg = `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#ffffff" stroke-width="2"><circle cx="11" cy="11" r="7.5"/><line x1="11" y1="6" x2="11" y2="16"/><line x1="6" y1="11" x2="16" y2="11"/></svg>`;
+
+      ufovArena.innerHTML += `
+        ${clutterHtml}
+        <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border:2px solid rgba(255,255,255,0.68);border-radius:8px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);">${vehicleSvg}</div>
+        <div style="position:absolute;left:${sx.toFixed(1)}%;top:${sy.toFixed(1)}%;transform:translate(-50%,-50%);width:22px;height:22px;display:flex;align-items:center;justify-content:center;">${targetSvg}</div>
+      `;
+      return;
+    }
+
+    if (mode === 'mask') {
+      // Full-field high-contrast visual noise mask to wipe out peripheral retinal persistence
+      ufovArena.innerHTML += `
+        <div style="position:absolute;inset:0;background-image:repeating-linear-gradient(45deg,rgba(255,255,255,0.28) 0 4px,rgba(0,0,0,0.52) 4px 8px),repeating-linear-gradient(-45deg,rgba(255,255,255,0.22) 0 4px,transparent 4px 8px);"></div>
+      `;
+      return;
+    }
+
+    if (mode === 'spokes') {
+      ufovArena.innerHTML += `
+        <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:0.75rem;font-weight:700;color:rgba(255,255,255,0.55);text-align:center;">TAP<br/>TARGET</div>
+      `;
+      UFOV_SPOKE_ANGLES.forEach((deg, idx) => {
+        const rad = (deg * Math.PI) / 180;
+        const sx = 50 + 40 * Math.cos(rad);
+        const sy = 50 + 40 * Math.sin(rad);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ufov-spoke-btn';
+        btn.style.left = `${sx.toFixed(1)}%`;
+        btn.style.top = `${sy.toFixed(1)}%`;
+        btn.textContent = String(idx + 1);
+        btn.setAttribute('aria-label', `Spoke ${idx + 1}`);
+        btn.addEventListener('pointerdown', (e) => {
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          handleUfovPeriphChoice(idx);
+        });
+        ufovArena.appendChild(btn);
+      });
+    }
+  }
+
+  function runNextUfovTrial() {
+    clearUfovTimers();
+    if (ufovState.trialIndex >= ufovState.totalTrials) {
+      finishUfovRun();
+      return;
+    }
+
+    ufovState.phase = 'fixation';
+    ufovState.centerType = Math.random() < 0.5 ? 'car' : 'truck';
+    ufovState.periphSpoke = Math.floor(Math.random() * 8);
+    ufovState.userCenterChoice = null;
+
+    ufovTrialPill.textContent = `Trial ${ufovState.trialIndex + 1} / ${ufovState.totalTrials}`;
+    ufovSoaPill.textContent = `${ufovState.soaMs} ms`;
+    ufovResponsePanel.style.visibility = 'hidden';
+    ufovCenterChoiceRow.style.visibility = 'hidden';
+    renderUfovArenaContent('fixation');
+
+    hideAllScreens();
+    ufovScreenPlay.classList.remove('hidden');
+
+    scheduleUfovTimer(() => {
+      if (ufovState.phase !== 'fixation' || activeTask !== 'ufov') return;
+      ufovState.phase = 'flash';
+      renderUfovArenaContent('flash');
+
+      scheduleUfovTimer(() => {
+        if (ufovState.phase !== 'flash' || activeTask !== 'ufov') return;
+        ufovState.phase = 'mask';
+        renderUfovArenaContent('mask');
+
+        scheduleUfovTimer(() => {
+          if (ufovState.phase !== 'mask' || activeTask !== 'ufov') return;
+          ufovState.phase = 'resp_center';
+          renderUfovArenaContent('fixation');
+          ufovPromptText.textContent = '1. WHICH VEHICLE WAS IN THE CENTER?';
+          ufovResponsePanel.style.visibility = 'visible';
+          ufovCenterChoiceRow.style.visibility = 'visible';
+        }, 260);
+      }, ufovState.soaMs);
+    }, 550);
+  }
+
+  function handleUfovCenterChoice(choice) {
+    if (activeTask !== 'ufov' || ufovState.phase !== 'resp_center') return;
+    ufovState.userCenterChoice = choice;
+    ufovState.phase = 'resp_periph';
+    playChimpTone('pick', 5);
+
+    ufovCenterChoiceRow.style.visibility = 'hidden';
+    ufovPromptText.textContent = '2. WHERE DID THE TARGET ⊕ FLASH? (TAP SPOKE OR KEYS 1–8)';
+    renderUfovArenaContent('spokes');
+  }
+
+  function handleUfovPeriphChoice(spokeIdx) {
+    if (activeTask !== 'ufov' || ufovState.phase !== 'resp_periph') return;
+
+    const centerOk = ufovState.userCenterChoice === ufovState.centerType;
+    const periphOk = spokeIdx === ufovState.periphSpoke;
+    const bothOk = centerOk && periphOk;
+    const currentSoa = ufovState.soaMs;
+
+    ufovState.records.push({
+      soaMs: currentSoa,
+      centerOk,
+      periphOk,
+      bothOk
+    });
+
+    // 2-down / 1-up adaptive staircase down to 16 ms (1 frame at 60Hz)
+    if (bothOk) {
+      playChimpTone('pick', 9);
+      ufovState.consecutiveCorrect += 1;
+      if (ufovState.consecutiveCorrect >= 2) {
+        ufovState.consecutiveCorrect = 0;
+        if (ufovState.lastDirection === 'up') {
+          ufovState.reversalSoas.push(currentSoa);
+        }
+        ufovState.lastDirection = 'down';
+        const step = currentSoa > 120 ? 25 : currentSoa > 50 ? 15 : 8;
+        ufovState.soaMs = Math.max(16, currentSoa - step);
+      }
+    } else {
+      playChimpTone('error');
+      ufovState.consecutiveCorrect = 0;
+      if (ufovState.lastDirection === 'down') {
+        ufovState.reversalSoas.push(currentSoa);
+      }
+      ufovState.lastDirection = 'up';
+      const step = currentSoa >= 120 ? 25 : 16;
+      ufovState.soaMs = Math.min(400, currentSoa + step);
+    }
+
+    ufovState.trialIndex += 1;
+    runNextUfovTrial();
+  }
+
+  function finishUfovRun() {
+    clearUfovTimers();
+    ufovState.phase = 'results';
+
+    const total = ufovState.records.length;
+    const centerAcc = total > 0 ? (ufovState.records.filter((r) => r.centerOk).length / total) * 100 : 0;
+    const periphAcc = total > 0 ? (ufovState.records.filter((r) => r.periphOk).length / total) * 100 : 0;
+    const dualAcc = total > 0 ? (ufovState.records.filter((r) => r.bothOk).length / total) * 100 : 0;
+
+    const correctSoas = ufovState.records.filter((r) => r.bothOk).map((r) => r.soaMs);
+    const minSoa = correctSoas.length > 0 ? Math.min(...correctSoas) : ufovState.soaMs;
+
+    // Threshold from last 4 staircase reversals (or final SOA fallback)
+    const tailReversals = ufovState.reversalSoas.slice(-4);
+    const thresholdMs = tailReversals.length >= 2
+      ? Math.round(tailReversals.reduce((a, b) => a + b, 0) / tailReversals.length)
+      : ufovState.soaMs;
+
+    const isClutter = ufovState.mode === 'clutter';
+    const normCounts = isClutter
+      ? buildGaussianCounts(15, 30, 25, 185, 65, 1240)
+      : ufovThresholdCounts;
+    const pct = isClutter
+      ? computeLowerIsBetterPercentile(normCounts, thresholdMs, 30, 25)
+      : computeLowerIsBetterPercentile(ufovThresholdCounts, thresholdMs, 20, 20);
+
+    ufovResThreshold.textContent = `${thresholdMs} ms`;
+    ufovResPercentile.textContent = `${pct.toFixed(1)}%`;
+    ufovResAccuracy.textContent = `${dualAcc.toFixed(1)}%`;
+    ufovResCenterAcc.textContent = `${centerAcc.toFixed(1)}%`;
+    ufovResMinSoa.textContent = `${minSoa} ms`;
+    ufovResPeriphAcc.textContent = `${periphAcc.toFixed(1)}%`;
+    if (ufovResNormLabel) {
+      ufovResNormLabel.textContent = isClutter ? 'M = 185 ms (Subtest 3)' : 'M = 110 ms (Subtest 2)';
+    }
+
+    recordTaskScore('ufov', `${thresholdMs} ms (${isClutter ? 'Subtest 3' : 'Subtest 2'})`, pct, thresholdMs, true);
+    renderUfovStatsChart(thresholdMs);
+
+    hideAllScreens();
+    ufovScreenResults.classList.remove('hidden');
+    ufovRunAgainBtn.focus();
+  }
+
+  function startNewUfovRun() {
+    clearUfovTimers();
+    ufovState.trialIndex = 0;
+    ufovState.soaMs = 160;
+    ufovState.reversalSoas = [];
+    ufovState.lastDirection = null;
+    ufovState.consecutiveCorrect = 0;
+    ufovState.records = [];
+    runNextUfovTrial();
+  }
+
+  function resetUfovToStart() {
+    clearUfovTimers();
+    ufovState.phase = 'start';
+    ufovState.records = [];
+    document.querySelectorAll('#ufov-start-mode-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.ufovMode === ufovState.mode);
+    });
+    hideAllScreens();
+    ufovScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     VISUAL TRACKING (MULTIPLE OBJECT TRACKING) IMPLEMENTATION
+     ========================================================= */
+  function spawnMotBalls(totalBalls, numTargets, speedPxPerSec) {
+    const w = motArena.clientWidth || 440;
+    const h = motArena.clientHeight || 290;
+    const pad = 26;
+    const minSep = 44;
+    const balls = [];
+
+    for (let i = 0; i < totalBalls; i++) {
+      let x = pad + Math.random() * (w - pad * 2);
+      let y = pad + Math.random() * (h - pad * 2);
+      for (let tries = 0; tries < 80; tries++) {
+        const cx = pad + Math.random() * (w - pad * 2);
+        const cy = pad + Math.random() * (h - pad * 2);
+        if (balls.every((b) => Math.hypot(cx - b.x, cy - b.y) >= minSep)) {
+          x = cx;
+          y = cy;
+          break;
+        }
+      }
+      const angle = Math.random() * Math.PI * 2;
+      balls.push({
+        id: i,
+        isTarget: i < numTargets,
+        x,
+        y,
+        vx: Math.cos(angle) * speedPxPerSec,
+        vy: Math.sin(angle) * speedPxPerSec,
+        el: null
+      });
+    }
+    return balls;
+  }
+
+  function renderMotArenaDOM() {
+    motArena.innerHTML = '';
+    motState.balls.forEach((b) => {
+      const orb = document.createElement('div');
+      orb.className = 'mot-orb';
+      orb.style.left = `${b.x.toFixed(1)}px`;
+      orb.style.top = `${b.y.toFixed(1)}px`;
+      orb.setAttribute('role', 'button');
+      orb.setAttribute('aria-label', `Sphere ${b.id + 1}`);
+
+      orb.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        handleMotOrbTap(b.id);
+      });
+
+      b.el = orb;
+      motArena.appendChild(orb);
+    });
+    syncMotOrbStyles();
+  }
+
+  function syncMotOrbStyles() {
+    motState.balls.forEach((b) => {
+      if (!b.el) return;
+      b.el.classList.remove('target-cue', 'picked', 'reveal-hit', 'reveal-miss');
+      if (motState.phase === 'cue' && b.isTarget) {
+        b.el.classList.add('target-cue');
+      } else if (motState.phase === 'select' && motState.selectedIds.has(b.id)) {
+        b.el.classList.add('picked');
+      } else if (motState.phase === 'feedback') {
+        if (b.isTarget && motState.selectedIds.has(b.id)) {
+          b.el.classList.add('reveal-hit');
+        } else if (b.isTarget || motState.selectedIds.has(b.id)) {
+          b.el.classList.add('reveal-miss');
+        }
+      }
+    });
+  }
+
+  function runNextMotTrial() {
+    clearMotTimers();
+    if (motState.trialIndex >= motState.totalTrials) {
+      finishMotRun();
+      return;
+    }
+
+    const totalBalls = Math.max(8, motState.numTargets * 2 + 2);
+    motState.totalBalls = totalBalls;
+    motState.selectedIds.clear();
+    motState.phase = 'cue';
+
+    motTrialPill.textContent = `Trial ${motState.trialIndex + 1} / ${motState.totalTrials}`;
+    motLoadPill.textContent = `Track ${motState.numTargets} / ${totalBalls}`;
+    motPhasePill.textContent = 'Memorize Gold Targets';
+    motSubmitBtn.classList.add('hidden');
+
+    hideAllScreens();
+    motScreenPlay.classList.remove('hidden');
+
+    const speed = 115 + (motState.numTargets - 2) * 14;
+    motState.balls = spawnMotBalls(totalBalls, motState.numTargets, speed);
+    renderMotArenaDOM();
+
+    scheduleMotTimer(() => {
+      if (motState.phase !== 'cue' || activeTask !== 'visualtracking') return;
+      motState.phase = 'move';
+      motPhasePill.textContent = 'Track Moving Targets...';
+      syncMotOrbStyles();
+
+      const durationMs = 5800;
+      motState.lastFrameTimestamp = performance.now();
+      motState.moveEndTimestamp = motState.lastFrameTimestamp + durationMs;
+
+      const stepMotion = (now) => {
+        if (motState.phase !== 'move' || activeTask !== 'visualtracking') return;
+        const dt = Math.min(0.05, (now - motState.lastFrameTimestamp) / 1000);
+        motState.lastFrameTimestamp = now;
+
+        const w = motArena.clientWidth || 440;
+        const h = motArena.clientHeight || 290;
+        const r = 18;
+
+        // Update positions and wall bounces
+        for (const b of motState.balls) {
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx); }
+          if (b.x > w - r) { b.x = w - r; b.vx = -Math.abs(b.vx); }
+          if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy); }
+          if (b.y > h - r) { b.y = h - r; b.vy = -Math.abs(b.vy); }
+        }
+
+        // Elastic sphere-sphere collisions so targets never overlap or hide behind distractors
+        for (let i = 0; i < motState.balls.length; i++) {
+          for (let j = i + 1; j < motState.balls.length; j++) {
+            const a = motState.balls[i];
+            const b = motState.balls[j];
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = r * 2.05;
+            if (dist > 0 && dist < minDist) {
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const overlap = (minDist - dist) * 0.5;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              const dvx = b.vx - a.vx;
+              const dvy = b.vy - a.vy;
+              const dot = dvx * nx + dvy * ny;
+              if (dot < 0) {
+                a.vx += dot * nx;
+                a.vy += dot * ny;
+                b.vx -= dot * nx;
+                b.vy -= dot * ny;
+              }
+            }
+          }
+        }
+
+        for (const b of motState.balls) {
+          if (b.el) {
+            b.el.style.left = `${b.x.toFixed(1)}px`;
+            b.el.style.top = `${b.y.toFixed(1)}px`;
+          }
+        }
+
+        if (now >= motState.moveEndTimestamp) {
+          motState.phase = 'select';
+          motPhasePill.textContent = `Tap All ${motState.numTargets} Original Targets`;
+          motSubmitBtn.textContent = `Confirm Selection (0 / ${motState.numTargets})`;
+          motSubmitBtn.disabled = true;
+          motSubmitBtn.classList.remove('hidden');
+          return;
+        }
+        motState.rafId = requestAnimationFrame(stepMotion);
+      };
+
+      motState.rafId = requestAnimationFrame(stepMotion);
+    }, 1800);
+  }
+
+  function handleMotOrbTap(ballId) {
+    if (activeTask !== 'visualtracking' || motState.phase !== 'select') return;
+    if (motState.selectedIds.has(ballId)) {
+      motState.selectedIds.delete(ballId);
+      playChimpTone('pick', 4);
+    } else {
+      if (motState.selectedIds.size >= motState.numTargets) return;
+      motState.selectedIds.add(ballId);
+      playChimpTone('pick', 7);
+    }
+    syncMotOrbStyles();
+    motSubmitBtn.textContent = `Confirm Selection (${motState.selectedIds.size} / ${motState.numTargets})`;
+    motSubmitBtn.disabled = motState.selectedIds.size < motState.numTargets;
+  }
+
+  function submitMotSelection() {
+    if (activeTask !== 'visualtracking' || motState.phase !== 'select') return;
+    if (motState.selectedIds.size < motState.numTargets) return;
+
+    motState.phase = 'feedback';
+    motSubmitBtn.classList.add('hidden');
+
+    let hits = 0;
+    motState.balls.forEach((b) => {
+      if (b.isTarget && motState.selectedIds.has(b.id)) hits += 1;
+    });
+
+    const perfect = hits === motState.numTargets;
+    playChimpTone(perfect ? 'win' : 'error');
+
+    // Horiguchi / Pashler capacity estimate K = N * ((hits/N - falseAlarmRate) / (1 - falseAlarmRate))
+    const distractors = motState.totalBalls - motState.numTargets;
+    const falseAlarms = motState.numTargets - hits;
+    const hr = hits / motState.numTargets;
+    const far = distractors > 0 ? falseAlarms / distractors : 0;
+    const estK = Math.max(0, motState.numTargets * ((hr - far) / Math.max(0.1, 1 - far)));
+
+    motState.records.push({
+      numTargets: motState.numTargets,
+      hits,
+      perfect,
+      estK
+    });
+
+    syncMotOrbStyles();
+
+    // Adapt load up on 100% hit, down if >=2 targets missed
+    if (perfect) {
+      motState.numTargets = Math.min(6, motState.numTargets + 1);
+    } else if (hits <= motState.numTargets - 2) {
+      motState.numTargets = Math.max(2, motState.numTargets - 1);
+    }
+
+    scheduleMotTimer(() => {
+      if (activeTask !== 'visualtracking') return;
+      motState.trialIndex += 1;
+      runNextMotTrial();
+    }, 1250);
+  }
+
+  function finishMotRun() {
+    clearMotTimers();
+    motState.phase = 'results';
+
+    const totalTargets = motState.records.reduce((a, r) => a + r.numTargets, 0);
+    const totalHits = motState.records.reduce((a, r) => a + r.hits, 0);
+    const accPct = totalTargets > 0 ? (totalHits / totalTargets) * 100 : 0;
+    const peakLoad = Math.max(...motState.records.map((r) => (r.perfect ? r.numTargets : r.hits)), 1);
+
+    // Average capacity K across the upper half of trials
+    const sortedK = motState.records.map((r) => r.estK).sort((a, b) => b - a);
+    const topSlice = sortedK.slice(0, Math.max(1, Math.ceil(sortedK.length / 2)));
+    const meanK = topSlice.reduce((a, b) => a + b, 0) / topSlice.length;
+
+    const binIndex = Math.max(0, Math.min(motCapacityCounts.length - 1, Math.floor((meanK - 1.5) / 0.35)));
+    const pct = computePercentileFromCounts(motCapacityCounts, binIndex);
+
+    motResCapacity.textContent = `${meanK.toFixed(1)} targets`;
+    motResPercentile.textContent = `${pct.toFixed(1)}%`;
+    motResAccuracy.textContent = `${accPct.toFixed(1)}%`;
+    motResHits.textContent = `${totalHits} / ${totalTargets}`;
+    motResPeak.textContent = `${peakLoad} targets`;
+
+    recordTaskScore('visualtracking', `${meanK.toFixed(1)} targets (${accPct.toFixed(0)}%)`, pct, meanK, false);
+    renderMotStatsChart(meanK);
+
+    hideAllScreens();
+    motScreenResults.classList.remove('hidden');
+    motRunAgainBtn.focus();
+  }
+
+  function startNewMotRun() {
+    clearMotTimers();
+    motState.trialIndex = 0;
+    motState.numTargets = 3;
+    motState.records = [];
+    runNextMotTrial();
+  }
+
+  function resetMotToStart() {
+    clearMotTimers();
+    motState.phase = 'start';
+    motState.numTargets = 3;
+    motState.records = [];
+    hideAllScreens();
+    motScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     LEFT-HAND MELODY & RHYTHM IMPLEMENTATION
+     ========================================================= */
+  const MT_NOTE_FREQS = [261.63, 329.63, 392.00, 493.88]; // C4, E4, G4, B4
+  const MT_TRIAL_LENGTHS = [4, 4, 5, 5, 6, 7];
+  const MT_IOI_POOL = [340, 440, 580, 700];
+
+  function playMelodyPadNote(padIdx, durationSec = 0.24) {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(MT_NOTE_FREQS[padIdx] || 329.63, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + durationSec + 0.02);
+    } catch (e) {}
+  }
+
+  function renderMtBeatDots(total, activeIdx, doneCount) {
+    mtBeatDots.innerHTML = '';
+    for (let i = 0; i < total; i++) {
+      const dot = document.createElement('span');
+      dot.className = `mt-beat-dot${i === activeIdx ? ' active' : i < doneCount ? ' done' : ''}`;
+      mtBeatDots.appendChild(dot);
+    }
+  }
+
+  function setMtPadsEnabled(enabled) {
+    mtPadGrid.querySelectorAll('.mt-pad-btn').forEach((btn) => {
+      btn.disabled = !enabled;
+      if (!enabled) btn.classList.remove('pressed');
+    });
+  }
+
+  function runNextMtTrial() {
+    clearMtTimers();
+    if (mtState.trialIndex >= mtState.totalTrials) {
+      finishMtRun();
+      return;
+    }
+
+    const len = MT_TRIAL_LENGTHS[mtState.trialIndex] || 5;
+    const notes = [];
+    for (let i = 0; i < len; i++) {
+      let n = Math.floor(Math.random() * 4);
+      if (i > 0 && n === notes[i - 1] && Math.random() < 0.72) {
+        n = (n + 1 + Math.floor(Math.random() * 3)) % 4;
+      }
+      notes.push(n);
+    }
+    const iois = [];
+    for (let i = 0; i < len - 1; i++) {
+      iois.push(MT_IOI_POOL[Math.floor(Math.random() * MT_IOI_POOL.length)]);
+    }
+
+    mtState.phase = 'listen';
+    mtState.targetNotes = notes;
+    mtState.targetIois = iois;
+    mtState.userNotes = [];
+    mtState.userTimes = [];
+
+    mtTrialPill.textContent = `Trial ${mtState.trialIndex + 1} / ${mtState.totalTrials}`;
+    mtLengthPill.textContent = `${len} Notes`;
+    mtPhasePill.textContent = 'Listen Carefully...';
+    setMtPadsEnabled(false);
+    renderMtBeatDots(len, -1, 0);
+
+    hideAllScreens();
+    mtScreenPlay.classList.remove('hidden');
+
+    let cursorMs = 550;
+
+    notes.forEach((padIdx, stepIdx) => {
+      const startAt = cursorMs;
+      scheduleMtTimer(() => {
+        if (activeTask !== 'melodytap' || mtState.phase !== 'listen') return;
+        playMelodyPadNote(padIdx, 0.24);
+        renderMtBeatDots(len, stepIdx, 0);
+      }, startAt);
+
+      if (stepIdx < iois.length) {
+        cursorMs += iois[stepIdx];
+      }
+    });
+
+    scheduleMtTimer(() => {
+      if (activeTask !== 'melodytap' || mtState.phase !== 'listen') return;
+      mtState.phase = 'tap';
+      mtPhasePill.textContent = 'Your Turn · Tap Left Hand (A S D F)';
+      setMtPadsEnabled(true);
+      renderMtBeatDots(len, -1, 0);
+    }, cursorMs + 420);
+  }
+
+  function handleMtPadInput(padIdx) {
+    if (activeTask !== 'melodytap' || mtState.phase !== 'tap') return;
+    const len = mtState.targetNotes.length;
+    if (mtState.userNotes.length >= len) return;
+
+    mtState.userNotes.push(padIdx);
+    mtState.userTimes.push(performance.now());
+    playMelodyPadNote(padIdx, 0.2);
+
+    const padBtns = mtPadGrid.querySelectorAll('.mt-pad-btn');
+    if (padBtns[padIdx]) {
+      padBtns[padIdx].classList.add('pressed');
+      scheduleMtTimer(() => {
+        if (padBtns[padIdx]) padBtns[padIdx].classList.remove('pressed');
+      }, 130);
+    }
+
+    renderMtBeatDots(len, -1, mtState.userNotes.length);
+
+    if (mtState.userNotes.length >= len) {
+      mtState.phase = 'feedback';
+      setMtPadsEnabled(false);
+
+      let correctNotes = 0;
+      for (let i = 0; i < len; i++) {
+        if (mtState.userNotes[i] === mtState.targetNotes[i]) correctNotes += 1;
+      }
+      const pitchPct = (correctNotes / len) * 100;
+
+      let ioiErrSum = 0;
+      for (let i = 0; i < mtState.targetIois.length; i++) {
+        const actualIoi = mtState.userTimes[i + 1] - mtState.userTimes[i];
+        ioiErrSum += Math.abs(actualIoi - mtState.targetIois[i]);
+      }
+      const meanIoiErr = mtState.targetIois.length > 0 ? ioiErrSum / mtState.targetIois.length : 0;
+      const rhythmPct = Math.max(0, Math.min(100, 100 - meanIoiErr / 2.2));
+      const trialComposite = pitchPct * 0.6 + rhythmPct * 0.4;
+      const perfect = correctNotes === len;
+
+      mtState.records.push({
+        totalNotes: len,
+        correctNotes,
+        pitchPct,
+        meanIoiErr,
+        rhythmPct,
+        trialComposite,
+        perfect
+      });
+
+      mtPhasePill.textContent = perfect
+        ? `Exact Pitch! (±${Math.round(meanIoiErr)} ms)`
+        : `${correctNotes}/${len} Notes (±${Math.round(meanIoiErr)} ms)`;
+
+      scheduleMtTimer(() => {
+        if (activeTask !== 'melodytap') return;
+        mtState.trialIndex += 1;
+        runNextMtTrial();
+      }, 900);
+    }
+  }
+
+  function finishMtRun() {
+    clearMtTimers();
+    mtState.phase = 'results';
+
+    const totalNotes = mtState.records.reduce((a, r) => a + r.totalNotes, 0);
+    const totalCorrect = mtState.records.reduce((a, r) => a + r.correctNotes, 0);
+    const perfectCount = mtState.records.filter((r) => r.perfect).length;
+    const pitchAccPct = totalNotes > 0 ? (totalCorrect / totalNotes) * 100 : 0;
+    const meanIoiErr = mtState.records.length > 0
+      ? mtState.records.reduce((a, r) => a + r.meanIoiErr, 0) / mtState.records.length
+      : 0;
+    const compositeScore = mtState.records.length > 0
+      ? mtState.records.reduce((a, r) => a + r.trialComposite, 0) / mtState.records.length
+      : 0;
+
+    const binIndex = Math.max(0, Math.min(melodyTapScoreCounts.length - 1, Math.floor((compositeScore - 25) / 5)));
+    const pct = computePercentileFromCounts(melodyTapScoreCounts, binIndex);
+
+    mtResScore.textContent = `${Math.round(compositeScore)} / 100`;
+    mtResPercentile.textContent = `${pct.toFixed(1)}%`;
+    mtResPitchAcc.textContent = `${pitchAccPct.toFixed(1)}%`;
+    mtResPitchDetail.textContent = `${totalCorrect} / ${totalNotes}`;
+    mtResPerfect.textContent = `${perfectCount} / ${mtState.records.length}`;
+    mtResIoiErr.textContent = `±${Math.round(meanIoiErr)} ms`;
+
+    recordTaskScore(
+      'melodytap',
+      `${Math.round(compositeScore)}/100 (${pitchAccPct.toFixed(0)}% pitch)`,
+      pct,
+      compositeScore,
+      false
+    );
+    renderMtStatsChart(compositeScore);
+
+    hideAllScreens();
+    mtScreenResults.classList.remove('hidden');
+    mtRunAgainBtn.focus();
+  }
+
+  function startNewMtRun() {
+    clearMtTimers();
+    mtState.trialIndex = 0;
+    mtState.records = [];
+    runNextMtTrial();
+  }
+
+  function resetMtToStart() {
+    clearMtTimers();
+    mtState.phase = 'start';
+    mtState.trialIndex = 0;
+    mtState.records = [];
+    hideAllScreens();
+    mtScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     OBJECT-LOCATION MEMORY IMPLEMENTATION (R HIPPOCAMPUS)
+     ========================================================= */
+  const OL_SYMBOL_POOL = ['🔑', '🧭', '⚓', '🎲', '🔔', '💎', '🧲', ' Lantern'.trim() ? '🏮' : '🕯️', '🎻', '🚀', '🌵', '🦉'];
+  const OL_TRIAL_LOADS = [4, 5, 5, 6, 7];
+
+  function renderOlGrid(mode) {
+    // mode: 'study' | 'recall' | 'feedback'
+    olGrid.innerHTML = '';
+    const targetByCell = new Map(olState.pairs.map((p) => [p.cellIdx, p.symbol]));
+
+    for (let cellIdx = 0; cellIdx < 16; cellIdx++) {
+      const cell = document.createElement('div');
+      cell.className = 'ol-cell';
+
+      if (mode === 'study') {
+        cell.classList.add('disabled');
+        if (targetByCell.has(cellIdx)) {
+          cell.textContent = targetByCell.get(cellIdx);
+          cell.classList.add('placed');
+        }
+      } else if (mode === 'recall') {
+        if (olState.placements.has(cellIdx)) {
+          cell.textContent = olState.placements.get(cellIdx);
+          cell.classList.add('placed', 'disabled');
+        } else {
+          cell.addEventListener('pointerdown', (e) => {
+            if (e.button !== undefined && e.button !== 0) return;
+            e.preventDefault();
+            handleOlCellSelect(cellIdx);
+          });
+        }
+      } else if (mode === 'feedback') {
+        cell.classList.add('disabled');
+        const trueSym = targetByCell.get(cellIdx);
+        const userSym = olState.placements.get(cellIdx);
+        if (trueSym && userSym === trueSym) {
+          cell.textContent = trueSym;
+          cell.classList.add('correct-reveal');
+        } else if (trueSym) {
+          cell.textContent = trueSym;
+          cell.classList.add('wrong-reveal');
+        } else if (userSym) {
+          cell.textContent = userSym;
+          cell.classList.add('wrong-reveal');
+        }
+      }
+
+      olGrid.appendChild(cell);
+    }
+  }
+
+  function runNextOlTrial() {
+    clearOlTimers();
+    if (olState.trialIndex >= olState.totalTrials) {
+      finishOlRun();
+      return;
+    }
+
+    const load = OL_TRIAL_LOADS[olState.trialIndex] || 5;
+    const cells = shufflePositions(16).slice(0, load);
+    const symbols = shufflePositions(OL_SYMBOL_POOL.length)
+      .slice(0, load)
+      .map((idx) => OL_SYMBOL_POOL[idx]);
+
+    olState.pairs = cells.map((cellIdx, i) => ({ cellIdx, symbol: symbols[i] }));
+    olState.promptOrder = shufflePositions(load);
+    olState.promptStep = 0;
+    olState.placements = new Map();
+    olState.phase = 'study';
+
+    olTrialPill.textContent = `Trial ${olState.trialIndex + 1} / ${olState.totalTrials}`;
+    olLoadPill.textContent = `${load} Objects`;
+    olPhasePill.textContent = 'Memorize Object Locations';
+    olCueWrap.classList.add('hidden');
+
+    hideAllScreens();
+    olScreenPlay.classList.remove('hidden');
+    renderOlGrid('study');
+    playVisualCue('reveal');
+
+    const studyMs = 2200 + load * 450;
+    scheduleOlTimer(() => {
+      if (activeTask !== 'objectlocation' || olState.phase !== 'study') return;
+      olState.phase = 'recall';
+      olPhasePill.textContent = 'Tap Each Object’s Cell';
+      olCueWrap.classList.remove('hidden');
+      updateOlRecallPrompt();
+      renderOlGrid('recall');
+    }, studyMs);
+  }
+
+  function updateOlRecallPrompt() {
+    const load = olState.pairs.length;
+    const pairIdx = olState.promptOrder[olState.promptStep];
+    const pair = olState.pairs[pairIdx];
+    if (!pair) return;
+    olCueSymbol.textContent = pair.symbol;
+    olCueProgress.textContent = `${olState.promptStep + 1} / ${load}`;
+  }
+
+  function handleOlCellSelect(cellIdx) {
+    if (activeTask !== 'objectlocation' || olState.phase !== 'recall') return;
+    if (olState.placements.has(cellIdx)) return;
+
+    const pairIdx = olState.promptOrder[olState.promptStep];
+    const pair = olState.pairs[pairIdx];
+    if (!pair) return;
+
+    olState.placements.set(cellIdx, pair.symbol);
+    const isCorrect = cellIdx === pair.cellIdx;
+    playChimpTone(isCorrect ? 'pick' : 'error', olState.promptStep + 5);
+
+    olState.promptStep += 1;
+    if (olState.promptStep < olState.pairs.length) {
+      updateOlRecallPrompt();
+      renderOlGrid('recall');
+    } else {
+      olState.phase = 'feedback';
+      olCueWrap.classList.add('hidden');
+
+      let correctCount = 0;
+      olState.pairs.forEach((p) => {
+        if (olState.placements.get(p.cellIdx) === p.symbol) correctCount += 1;
+      });
+      const perfect = correctCount === olState.pairs.length;
+      olPhasePill.textContent = perfect
+        ? `All ${olState.pairs.length} Locations Correct!`
+        : `${correctCount} / ${olState.pairs.length} Locations Correct`;
+
+      olState.records.push({
+        load: olState.pairs.length,
+        correctCount,
+        perfect
+      });
+
+      renderOlGrid('feedback');
+      scheduleOlTimer(() => {
+        if (activeTask !== 'objectlocation') return;
+        olState.trialIndex += 1;
+        runNextOlTrial();
+      }, 1250);
+    }
+  }
+
+  function finishOlRun() {
+    clearOlTimers();
+    olState.phase = 'results';
+
+    const totalObjects = olState.records.reduce((a, r) => a + r.load, 0);
+    const totalCorrect = olState.records.reduce((a, r) => a + r.correctCount, 0);
+    const accPct = totalObjects > 0 ? (totalCorrect / totalObjects) * 100 : 0;
+    const perfectGrids = olState.records.filter((r) => r.perfect).length;
+    const peakLoad = Math.max(...olState.records.map((r) => (r.perfect ? r.load : r.correctCount)), 0);
+
+    const binIndex = Math.max(0, Math.min(objectLocationAccCounts.length - 1, Math.floor((accPct - 30) / 5)));
+    const pct = computePercentileFromCounts(objectLocationAccCounts, binIndex);
+
+    olResScore.textContent = `${accPct.toFixed(1)}%`;
+    olResPercentile.textContent = `${pct.toFixed(1)}%`;
+    olResPlaced.textContent = `${totalCorrect} / ${totalObjects}`;
+    olResPerfect.textContent = `${perfectGrids} / ${olState.records.length}`;
+    olResPeak.textContent = `${peakLoad} objects`;
+
+    recordTaskScore(
+      'objectlocation',
+      `${accPct.toFixed(0)}% (${totalCorrect}/${totalObjects})`,
+      pct,
+      accPct,
+      false
+    );
+    renderOlStatsChart(accPct);
+
+    hideAllScreens();
+    olScreenResults.classList.remove('hidden');
+    olRunAgainBtn.focus();
+  }
+
+  function startNewOlRun() {
+    clearOlTimers();
+    olState.trialIndex = 0;
+    olState.records = [];
+    runNextOlTrial();
+  }
+
+  function resetOlToStart() {
+    clearOlTimers();
+    olState.phase = 'start';
+    olState.trialIndex = 0;
+    olState.records = [];
+    hideAllScreens();
+    olScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     KEYBOARD NAVIGATION (CHIMP TEST)
+     ========================================================= */
+  function moveKeyboardFocus(dRow, dCol) {
+    const cols = prefs.cols;
+    const rows = prefs.rows;
+    const curRow = Math.floor(chimpState.focusedIndex / cols);
+    const curCol = chimpState.focusedIndex % cols;
+
+    let nextRow = (curRow + dRow + rows) % rows;
+    let nextCol = (curCol + dCol + cols) % cols;
+    let candidate = nextRow * cols + nextCol;
+
+    for (let step = 0; step < cols * rows; step++) {
+      const c = chimpState.cells[candidate];
+      if (c && c.number !== null && !c.removed) {
+        chimpState.focusedIndex = candidate;
+        renderChimpBoard();
+        return;
+      }
+      nextCol = (nextCol + (dCol !== 0 ? dCol : 1) + cols) % cols;
+      if (dRow !== 0) {
+        nextRow = (nextRow + dRow + rows) % rows;
+      } else if (nextCol === 0) {
+        nextRow = (nextRow + 1) % rows;
+      }
+      candidate = nextRow * cols + nextCol;
+    }
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab' && customizeDrawer.classList.contains('hidden')) {
+      e.preventDefault();
+      if (taskDropdownMenu.classList.contains('hidden')) {
+        openTaskDropdown();
+      } else if (document.activeElement === taskSearchInput) {
+        closeTaskDropdown();
+      } else {
+        taskSearchInput.focus();
+        taskSearchInput.select();
+      }
+      return;
+    }
+
+    if (!taskDropdownMenu.classList.contains('hidden')) {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeTaskDropdown();
+      }
+      return;
+    }
+
+    if (!customizeDrawer.classList.contains('hidden')) {
+      if (e.key === 'Escape') {
+        closeDrawer();
+      }
+      return;
+    }
+
+    // Do not fire background game shortcuts while viewing Scores / Brain Map
+    if (!scoresScreen.classList.contains('hidden')) {
+      return;
+    }
+
+    // Do not intercept typing inside form inputs (except dedicated recall inputs handled by their forms)
+    const activeTag = document.activeElement ? document.activeElement.tagName : '';
+    if ((activeTag === 'INPUT' || activeTag === 'TEXTAREA') && document.activeElement !== nmAnswerInput) {
+      return;
+    }
+
+    if (activeTask === 'visual') {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (vmState.phase === 'start') {
+          e.preventDefault();
+          startNewVisualRun();
+        } else if (vmState.phase === 'gameover') {
+          e.preventDefault();
+          startNewVisualRun();
+        }
+      }
+      return;
+    }
+
+    if (activeTask === 'number') {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (nmState.phase === 'reveal') {
+          e.preventDefault();
+          enterNumberRecall();
+        } else if (e.key === 'Enter' && nmState.phase === 'start' && document.activeElement !== nmStartLevelInput) {
+          e.preventDefault();
+          startNewNumberRun();
+        } else if (e.key === 'Enter' && nmState.phase === 'feedback' && nmState.wasCorrect) {
+          e.preventDefault();
+          advanceNumberRound();
+        } else if (e.key === 'Enter' && nmState.phase === 'gameover' && nmState.buttonsReady) {
+          e.preventDefault();
+          startNewNumberRun();
+        }
+      }
+      return;
+    }
+
+    if (activeTask === 'sequence') {
+      if (e.key === 'Enter' || e.key === ' ') {
+        if (smState.phase === 'start' && document.activeElement !== smStartLevelInput) {
+          e.preventDefault();
+          startNewSequenceRun();
+        } else if (smState.phase === 'gameover') {
+          e.preventDefault();
+          startNewSequenceRun();
+        }
+      }
+      return;
+    }
+
+    if (activeTask === 'verbal') {
+      if (vbmState.phase === 'play') {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleVerbalChoice(true);
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleVerbalChoice(false);
+        }
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        if (vbmState.phase === 'start' || vbmState.phase === 'gameover') {
+          e.preventDefault();
+          startNewVerbalRun();
+        }
+      }
+      return;
+    }
+
+    if (activeTask === 'reaction') {
+      if (e.key === ' ' || e.key === 'Enter') {
+        if (rtState.phase === 'gameover') {
+          e.preventDefault();
+          rtState.times = [];
+          startReactionAttempt();
+        } else {
+          e.preventDefault();
+          handleReactionPress();
+        }
+      }
+      return;
+    }
+
+    if (activeTask === 'flanker') {
+      if (e.repeat) return;
+      if (fkState.phase === 'stimulus') {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleFlankerResponse('left');
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleFlankerResponse('right');
+        }
+      } else if (fkState.phase === 'start' || fkState.phase === 'results') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          startNewFlankerRun();
+        }
+      }
+      return;
+    }
+
+    if (activeTask === 'posner') {
+      if (e.repeat) return;
+      const keyLower = e.key.toLowerCase();
+      if (keyLower === 'f' || e.key === 'ArrowLeft') {
+        if (pcState.phase === 'fixation' || pcState.phase === 'cue' || pcState.phase === 'target') {
+          e.preventDefault();
+          handlePosnerResponse('left');
+        }
+      } else if (keyLower === 'j' || e.key === 'ArrowRight') {
+        if (pcState.phase === 'fixation' || pcState.phase === 'cue' || pcState.phase === 'target') {
+          e.preventDefault();
+          handlePosnerResponse('right');
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (pcState.phase === 'start' || pcState.phase === 'results')) {
+        e.preventDefault();
+        startNewPosnerRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'stopsignal') {
+      if (e.repeat) return;
+      if (sstState.phase === 'stimulus') {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleStopSignalResponse('left');
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleStopSignalResponse('right');
+        }
+      } else if (sstState.phase === 'break') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          runNextStopSignalTrial();
+        }
+      } else if (sstState.phase === 'start' || sstState.phase === 'results') {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          startNewStopSignalRun();
+        }
+      }
+      return;
+    }
+
+    if (activeTask === 'gonogo') {
+      if (e.repeat) return;
+      if (e.key === ' ') {
+        if (gngState.phase === 'circle') {
+          e.preventDefault();
+          handleGoNoGoPress();
+        } else if (gngState.phase === 'start' || gngState.phase === 'results') {
+          e.preventDefault();
+          startNewGoNoGoRun();
+        }
+      } else if (e.key === 'Enter' && (gngState.phase === 'start' || gngState.phase === 'results')) {
+        e.preventDefault();
+        startNewGoNoGoRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'visualsearch') {
+      if (e.repeat) return;
+      const keyLower = e.key.toLowerCase();
+      if (vsState.phase === 'search') {
+        if (keyLower === 'f') {
+          e.preventDefault();
+          handleVisualSearchResponse(true);
+        } else if (keyLower === 'j') {
+          e.preventDefault();
+          handleVisualSearchResponse(false);
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (vsState.phase === 'start' || vsState.phase === 'results')) {
+        e.preventDefault();
+        startNewVisualSearchRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'mentalrotation') {
+      if (e.repeat) return;
+      const keyLower = e.key.toLowerCase();
+      if (mrState.phase === 'stimulus') {
+        if (keyLower === 'f') {
+          e.preventDefault();
+          handleMentalRotationResponse(false);
+        } else if (keyLower === 'j') {
+          e.preventDefault();
+          handleMentalRotationResponse(true);
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (mrState.phase === 'start' || mrState.phase === 'results')) {
+        e.preventDefault();
+        startNewMentalRotationRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'nback') {
+      if (e.repeat) return;
+      const keyLower = e.key.toLowerCase();
+      if (nbState.phase === 'stream') {
+        if (nbState.modality === 'single') {
+          if (e.key === ' ' || keyLower === 'm' || keyLower === 'l') {
+            e.preventDefault();
+            handleNBackChannelPress('letter');
+          }
+        } else if (nbState.modality === 'dual') {
+          if (keyLower === 'a' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            handleNBackChannelPress('pos');
+          } else if (keyLower === 'l' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            handleNBackChannelPress('letter');
+          }
+        } else if (nbState.modality === 'quad') {
+          if (e.key === '1' || keyLower === 'a') {
+            e.preventDefault();
+            handleNBackChannelPress('pos');
+          } else if (e.key === '2' || keyLower === 's') {
+            e.preventDefault();
+            handleNBackChannelPress('color');
+          } else if (e.key === '3' || keyLower === 'k') {
+            e.preventDefault();
+            handleNBackChannelPress('shape');
+          } else if (e.key === '4' || keyLower === 'l') {
+            e.preventDefault();
+            handleNBackChannelPress('letter');
+          }
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (nbState.phase === 'start' || nbState.phase === 'results') && document.activeElement !== nbStartNInput) {
+        e.preventDefault();
+        startNewNBackRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'taskswitching') {
+      if (e.repeat) return;
+      const keyLower = e.key.toLowerCase();
+      if (tsState.phase === 'stimulus') {
+        if (keyLower === 'f' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleTaskSwitchingResponse('left');
+        } else if (keyLower === 'j' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleTaskSwitchingResponse('right');
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (tsState.phase === 'start' || tsState.phase === 'results')) {
+        e.preventDefault();
+        startNewTaskSwitchingRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'stroop') {
+      if (e.repeat) return;
+      const keyLower = e.key.toLowerCase();
+      if (stState.phase === 'stimulus') {
+        if (keyLower === 'r' || e.key === '1') {
+          e.preventDefault();
+          handleStroopResponse('red');
+        } else if (keyLower === 'g' || e.key === '2') {
+          e.preventDefault();
+          handleStroopResponse('green');
+        } else if (keyLower === 'b' || e.key === '3') {
+          e.preventDefault();
+          handleStroopResponse('blue');
+        } else if (keyLower === 'y' || e.key === '4') {
+          e.preventDefault();
+          handleStroopResponse('yellow');
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (stState.phase === 'start' || stState.phase === 'results')) {
+        e.preventDefault();
+        startNewStroopRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'iat') {
+      if (e.repeat) return;
+      const keyLower = e.key.toLowerCase();
+      if (iatState.phase === 'play') {
+        if (keyLower === 'e' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleIatResponse('left');
+        } else if (keyLower === 'i' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleIatResponse('right');
+        }
+      } else if (iatState.phase === 'intro' && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        startIatBlockTrials();
+      } else if ((e.key === 'Enter' || e.key === ' ') && (iatState.phase === 'start' || iatState.phase === 'results')) {
+        e.preventDefault();
+        startNewIatRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'toweroflondon') {
+      if (e.repeat) return;
+      if (tolState.phase === 'play') {
+        if (e.key === '1') {
+          e.preventDefault();
+          handleTolPegTap(0);
+        } else if (e.key === '2') {
+          e.preventDefault();
+          handleTolPegTap(1);
+        } else if (e.key === '3') {
+          e.preventDefault();
+          handleTolPegTap(2);
+        } else if (e.key === 'r' || e.key === 'R') {
+          e.preventDefault();
+          resetCurrentTolBoard();
+        } else if (e.key === 'Escape') {
+          e.preventDefault();
+          tolState.selectedPeg = null;
+          updateTolBoardUI();
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (tolState.phase === 'start' || tolState.phase === 'results')) {
+        e.preventDefault();
+        startNewTowerOfLondonRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'trailmaking') {
+      if (e.repeat) return;
+      if ((e.key === 'Enter' || e.key === ' ') && (tmtState.phase === 'practiceA' || tmtState.phase === 'practiceB')) {
+        e.preventDefault();
+        startTrailActivePart(tmtState.phase === 'practiceA' ? 'A' : 'B');
+      } else if ((e.key === 'Enter' || e.key === ' ') && tmtState.phase === 'results') {
+        e.preventDefault();
+        resetTrailMakingToStart();
+      }
+      return;
+    }
+
+    if (activeTask === 'ospan') {
+      if (e.repeat) return;
+      const keyUpper = e.key.toUpperCase();
+      if (ospanState.phase === 'math_eq' || ospanState.phase === 'calib_eq') {
+        if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          advanceOspanMathToTf(false);
+        }
+      } else if (ospanState.phase === 'math_tf' || ospanState.phase === 'calib_tf') {
+        if (keyUpper === 'T' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleOspanTrueFalse(true);
+        } else if (keyUpper === 'F' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleOspanTrueFalse(false);
+        }
+      } else if (ospanState.phase === 'recall') {
+        if (OSPAN_LETTERS.includes(keyUpper)) {
+          e.preventDefault();
+          appendOspanRecallToken(keyUpper);
+        } else if (e.key === '-' || e.key === ' ') {
+          e.preventDefault();
+          appendOspanRecallToken('_');
+        } else if (e.key === 'Backspace' || e.key === 'Delete') {
+          e.preventDefault();
+          backspaceOspanRecall();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          submitOspanRecall();
+        }
+      } else if (ospanState.phase === 'results' && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        resetOspanToStart();
+      }
+      return;
+    }
+
+    if (activeTask === 'ufov') {
+      if (e.repeat) return;
+      const keyLower = e.key.toLowerCase();
+      if (ufovState.phase === 'resp_center') {
+        if (keyLower === 'c' || e.key === '1') {
+          e.preventDefault();
+          handleUfovCenterChoice('car');
+        } else if (keyLower === 't' || e.key === '2') {
+          e.preventDefault();
+          handleUfovCenterChoice('truck');
+        }
+      } else if (ufovState.phase === 'resp_periph') {
+        const digit = Number(e.key);
+        if (digit >= 1 && digit <= 8) {
+          e.preventDefault();
+          handleUfovPeriphChoice(digit - 1);
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (ufovState.phase === 'start' || ufovState.phase === 'results')) {
+        e.preventDefault();
+        startNewUfovRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'visualtracking') {
+      if (e.repeat) return;
+      if (motState.phase === 'select' && (e.key === 'Enter' || e.key === ' ')) {
+        e.preventDefault();
+        submitMotSelection();
+      } else if ((e.key === 'Enter' || e.key === ' ') && (motState.phase === 'start' || motState.phase === 'results')) {
+        e.preventDefault();
+        startNewMotRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'melodytap') {
+      if (e.repeat) return;
+      const keyLower = e.key.toLowerCase();
+      if (mtState.phase === 'tap') {
+        if (keyLower === 'a') {
+          e.preventDefault();
+          handleMtPadInput(0);
+        } else if (keyLower === 's') {
+          e.preventDefault();
+          handleMtPadInput(1);
+        } else if (keyLower === 'd') {
+          e.preventDefault();
+          handleMtPadInput(2);
+        } else if (keyLower === 'f') {
+          e.preventDefault();
+          handleMtPadInput(3);
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (mtState.phase === 'start' || mtState.phase === 'results')) {
+        e.preventDefault();
+        startNewMtRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'objectlocation') {
+      if (e.repeat) return;
+      if ((e.key === 'Enter' || e.key === ' ') && (olState.phase === 'start' || olState.phase === 'results')) {
+        e.preventDefault();
+        startNewOlRun();
+      }
+      return;
+    }
+
+    if (chimpState.phase === 'intermission') {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        startChimpRound(false);
+      } else if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        retryCurrentChimpLevel();
+      }
+      return;
+    }
+
+    if (chimpState.phase === 'gameover') {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        startNewChimpRun();
+      }
+      return;
+    }
+
+    if (chimpState.phase === 'study' || chimpState.phase === 'recall') {
+      if (e.key === 'r' || e.key === 'R') {
+        e.preventDefault();
+        retryCurrentChimpLevel();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        moveKeyboardFocus(-1, 0);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        moveKeyboardFocus(1, 0);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        moveKeyboardFocus(0, -1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        moveKeyboardFocus(0, 1);
+      } else if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleChimpTileSelect(chimpState.focusedIndex);
+      }
+    }
+  });
+
+  // Searchable task dropdown wiring
+  taskDropdownTrigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (taskDropdownMenu.classList.contains('hidden')) {
+      openTaskDropdown();
+    } else {
+      closeTaskDropdown();
+    }
+  });
+
+  taskSearchInput.addEventListener('input', () => {
+    renderTaskDropdownLists(taskSearchInput.value);
+  });
+
+  taskSearchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const firstMatch = taskAllList.querySelector('.task-option');
+      if (firstMatch && firstMatch.dataset.taskId) {
+        const targetId = firstMatch.dataset.taskId;
+        closeTaskDropdown();
+        switchTask(targetId);
+      }
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      closeTaskDropdown();
+      taskDropdownTrigger.focus();
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!taskDropdown.contains(e.target)) {
+      closeTaskDropdown();
+    }
+    const bmDropdown = document.getElementById('bm-game-dropdown');
+    const bmMenu = document.getElementById('bm-game-dropdown-menu');
+    const bmTrigger = document.getElementById('bm-game-dropdown-trigger');
+    if (bmDropdown && bmMenu && !bmDropdown.contains(e.target) && !bmMenu.classList.contains('hidden')) {
+      bmDropdown.classList.remove('open');
+      bmMenu.classList.add('hidden');
+      if (bmTrigger) bmTrigger.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    updateChimpBoardDimensions();
+    updateVisualBoardDimensions();
+    updateSequenceBoardDimensions();
+  });
+
+  // Prevent wheel/touch scroll inside the dropdown menu from bubbling into page scroll at top/bottom bounds
+  taskDropdownMenu.addEventListener('wheel', (e) => {
+    const atTop = taskDropdownMenu.scrollTop <= 0 && e.deltaY < 0;
+    const atBottom = taskDropdownMenu.scrollTop + taskDropdownMenu.clientHeight >= taskDropdownMenu.scrollHeight - 1 && e.deltaY > 0;
+    if (atTop || atBottom) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  let dropdownTouchStartY = 0;
+  taskDropdownMenu.addEventListener('touchstart', (e) => {
+    if (e.touches && e.touches.length > 0) {
+      dropdownTouchStartY = e.touches[0].clientY;
+    }
+  }, { passive: true });
+
+  taskDropdownMenu.addEventListener('touchmove', (e) => {
+    const currentY = e.touches[0].clientY;
+    const deltaY = dropdownTouchStartY - currentY;
+    const atTop = taskDropdownMenu.scrollTop <= 0 && deltaY < 0;
+    const atBottom = taskDropdownMenu.scrollTop + taskDropdownMenu.clientHeight >= taskDropdownMenu.scrollHeight - 1 && deltaY > 0;
+    if (atTop || atBottom) {
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  if (bmDetailPanel) {
+    bmDetailPanel.addEventListener('wheel', (e) => {
+      if (e.target && e.target.closest('#bm-game-dropdown-menu')) return;
+      const atTop = bmDetailPanel.scrollTop <= 0 && e.deltaY < 0;
+      const atBottom = bmDetailPanel.scrollTop + bmDetailPanel.clientHeight >= bmDetailPanel.scrollHeight - 1 && e.deltaY > 0;
+      if (atTop || atBottom) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+
+    let bmTouchStartY = 0;
+    bmDetailPanel.addEventListener('touchstart', (e) => {
+      if (e.target && e.target.closest('#bm-game-dropdown-menu')) return;
+      if (e.touches && e.touches.length > 0) {
+        bmTouchStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
+
+    bmDetailPanel.addEventListener('touchmove', (e) => {
+      if (e.target && e.target.closest('#bm-game-dropdown-menu')) return;
+      const currentY = e.touches[0].clientY;
+      const deltaY = bmTouchStartY - currentY;
+      const atTop = bmDetailPanel.scrollTop <= 0 && deltaY < 0;
+      const atBottom = bmDetailPanel.scrollTop + bmDetailPanel.clientHeight >= bmDetailPanel.scrollHeight - 1 && deltaY > 0;
+      if (atTop || atBottom) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+  }
+
+  let draftPrefs = { ...prefs };
+
+  function syncStartLevelUI(val) {
+    const maxCells = prefs.cols * prefs.rows;
+    const clamped = Math.max(1, Math.min(maxCells, Number(val) || 1));
+    startLevelInput.max = String(maxCells);
+    startLevelInput.value = String(clamped);
+    cfgStartLevel.max = String(maxCells);
+    cfgStartLevel.value = String(clamped);
+    cfgStartLevelVal.textContent = String(clamped);
+  }
+
+  function syncVmStartLevelUI(val) {
+    const clamped = Math.max(1, Math.min(50, val));
+    vmStartLevelInput.value = String(clamped);
+    cfgVmStartLevel.value = String(Math.min(30, clamped));
+    cfgVmStartLevelVal.textContent = String(clamped);
+  }
+
+  function syncNmStartLevelUI(val) {
+    const clamped = Math.max(1, Math.min(40, val));
+    nmStartLevelInput.value = String(clamped);
+    cfgNmStartLevel.value = String(Math.min(25, clamped));
+    cfgNmStartLevelVal.textContent = String(clamped);
+  }
+
+  function syncSmStartLevelUI(val) {
+    const clamped = Math.max(1, Math.min(50, val));
+    smStartLevelInput.value = String(clamped);
+    cfgSmStartLevel.value = String(Math.min(30, clamped));
+    cfgSmStartLevelVal.textContent = String(clamped);
+  }
+
+  function syncFkModeUI(mode) {
+    document.querySelectorAll('#fk-start-mode-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.fkMode === mode);
+    });
+    document.querySelectorAll('#cfg-fk-mode-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.fkMode === mode);
+    });
+  }
+
+  function syncPcModeUI(mode) {
+    document.querySelectorAll('#pc-start-mode-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.pcMode === mode);
+    });
+    document.querySelectorAll('#cfg-pc-mode-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.pcMode === mode);
+    });
+  }
+
+  function syncSstModeUI(mode) {
+    document.querySelectorAll('#sst-start-mode-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.sstMode === mode);
+    });
+    document.querySelectorAll('#cfg-sst-mode-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.sstMode === mode);
+    });
+  }
+
+  function syncNbLevelUI(n, modality = prefs.nbModality) {
+    const clamped = Math.max(1, Math.min(9, Number(n) || 2));
+    if (nbStartNInput) nbStartNInput.value = String(clamped);
+    if (cfgNbLevel) cfgNbLevel.value = String(clamped);
+    if (cfgNbLevelVal) cfgNbLevelVal.textContent = `${clamped}-Back`;
+    document.querySelectorAll('#nb-start-modality-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.nbModality === modality);
+    });
+    document.querySelectorAll('#cfg-nb-modality-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.nbModality === modality);
+    });
+  }
+
+  function openDrawer() {
+    draftPrefs = { ...prefs };
+    const maxCells = draftPrefs.cols * draftPrefs.rows;
+    cfgStartLevel.max = String(maxCells);
+    cfgStartLevel.value = String(Math.min(draftPrefs.startLevel, maxCells));
+    cfgStartLevelVal.textContent = cfgStartLevel.value;
+
+    cfgVmStartLevel.value = String(Math.min(30, draftPrefs.vmStartLevel));
+    cfgVmStartLevelVal.textContent = String(draftPrefs.vmStartLevel);
+
+    cfgNmStartLevel.value = String(Math.min(25, draftPrefs.nmStartLevel));
+    cfgNmStartLevelVal.textContent = String(draftPrefs.nmStartLevel);
+
+    cfgSmStartLevel.value = String(Math.min(30, draftPrefs.smStartLevel));
+    cfgSmStartLevelVal.textContent = String(draftPrefs.smStartLevel);
+
+    cfgFkPause.value = String(draftPrefs.fkPauseMs);
+    cfgFkPauseVal.textContent = `${draftPrefs.fkPauseMs} ms`;
+    syncFkModeUI(draftPrefs.fkMode);
+    syncPcModeUI(draftPrefs.pcMode);
+    syncSstModeUI(draftPrefs.sstMode);
+    syncNbLevelUI(draftPrefs.nbLevel, draftPrefs.nbModality);
+
+    document.getElementById('cfg-chimp-group-level').classList.toggle('hidden', activeTask !== 'chimp');
+    document.getElementById('cfg-chimp-group-strikes').classList.toggle('hidden', activeTask !== 'chimp');
+    document.getElementById('cfg-chimp-group-timer').classList.toggle('hidden', activeTask !== 'chimp');
+    document.getElementById('cfg-chimp-group-grid').classList.toggle('hidden', activeTask !== 'chimp');
+    document.getElementById('cfg-vm-group-level').classList.toggle('hidden', activeTask !== 'visual');
+    document.getElementById('cfg-nm-group-level').classList.toggle('hidden', activeTask !== 'number');
+    document.getElementById('cfg-sm-group-level').classList.toggle('hidden', activeTask !== 'sequence');
+    document.getElementById('cfg-fk-group-mode').classList.toggle('hidden', activeTask !== 'flanker');
+    document.getElementById('cfg-fk-group-pause').classList.toggle('hidden', activeTask !== 'flanker');
+    document.getElementById('cfg-pc-group-mode').classList.toggle('hidden', activeTask !== 'posner');
+    document.getElementById('cfg-sst-group-mode').classList.toggle('hidden', activeTask !== 'stopsignal');
+    document.getElementById('cfg-nb-group-level').classList.toggle('hidden', activeTask !== 'nback');
+
+    document.querySelectorAll('#cfg-strikes-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.strikes) === draftPrefs.maxStrikes);
+    });
+    document.querySelectorAll('#cfg-timer-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.timer) === draftPrefs.studyTimeMs);
+    });
+    document.querySelectorAll('#cfg-grid-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle(
+        'active',
+        Number(btn.dataset.cols) === draftPrefs.cols && Number(btn.dataset.rows) === draftPrefs.rows
+      );
+    });
+    syncColorDrawerUI(draftPrefs);
+
+    customizeDrawer.classList.remove('hidden');
+  }
+
+  const THEME_PRESETS = {
+    blue: { label: 'Classic Blue', canvas: '#2b70b0', accent: '#ffd154' },
+    navy: { label: 'Deep Navy', canvas: '#142B49', accent: '#35D6C1' },
+    dark: { label: 'Slate Dark', canvas: '#111827', accent: '#38bdf8' },
+    emerald: { label: 'Emerald', canvas: '#134e4a', accent: '#34d399' }
+  };
+
+  function applyTheme(themeKey, customCanvas = '#2b70b0', customAccent = '#ffd154') {
+    const root = document.documentElement;
+    if (themeKey === 'custom') {
+      document.body.removeAttribute('data-theme');
+      root.style.setProperty('--bg-canvas', customCanvas);
+      root.style.setProperty('--tile-bg', customCanvas);
+      root.style.setProperty('--btn-gold', customAccent);
+      root.style.setProperty('--btn-gold-hover', customAccent);
+      root.style.setProperty('--accent-highlight', customAccent);
+      root.style.setProperty('--chart-line', customAccent);
+    } else {
+      root.style.removeProperty('--bg-canvas');
+      root.style.removeProperty('--tile-bg');
+      root.style.removeProperty('--btn-gold');
+      root.style.removeProperty('--btn-gold-hover');
+      root.style.removeProperty('--accent-highlight');
+      root.style.removeProperty('--chart-line');
+      if (!themeKey || themeKey === 'blue') {
+        document.body.removeAttribute('data-theme');
+      } else {
+        document.body.setAttribute('data-theme', themeKey);
+      }
+    }
+  }
+
+  function syncColorDrawerUI(targetPrefs) {
+    const themeKey = targetPrefs.theme || 'blue';
+    document.querySelectorAll('#cfg-theme-group .split-swatch-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.theme === themeKey);
+    });
+
+    if (themeKey === 'custom') {
+      if (cfgColorNameTag) cfgColorNameTag.textContent = 'Custom';
+      if (cfgCanvasWheel) cfgCanvasWheel.value = targetPrefs.customCanvasColor || '#2b70b0';
+      if (cfgAccentWheel) cfgAccentWheel.value = targetPrefs.customAccentColor || '#ffd154';
+    } else {
+      const preset = THEME_PRESETS[themeKey] || THEME_PRESETS.blue;
+      if (cfgColorNameTag) cfgColorNameTag.textContent = preset.label;
+      if (cfgCanvasWheel) cfgCanvasWheel.value = preset.canvas;
+      if (cfgAccentWheel) cfgAccentWheel.value = preset.accent;
+    }
+  }
+  document.querySelectorAll('#cfg-theme-group .split-swatch-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.theme = btn.dataset.theme;
+      const preset = THEME_PRESETS[draftPrefs.theme];
+      if (preset) {
+        draftPrefs.customCanvasColor = preset.canvas;
+        draftPrefs.customAccentColor = preset.accent;
+      }
+      syncColorDrawerUI(draftPrefs);
+    });
+  });
+
+  if (cfgCanvasWheel) {
+    cfgCanvasWheel.addEventListener('input', () => {
+      draftPrefs.theme = 'custom';
+      draftPrefs.customCanvasColor = cfgCanvasWheel.value;
+      if (!draftPrefs.customAccentColor) {
+        draftPrefs.customAccentColor = cfgAccentWheel ? cfgAccentWheel.value : '#ffd154';
+      }
+      syncColorDrawerUI(draftPrefs);
+    });
+  }
+
+  if (cfgAccentWheel) {
+    cfgAccentWheel.addEventListener('input', () => {
+      draftPrefs.theme = 'custom';
+      draftPrefs.customAccentColor = cfgAccentWheel.value;
+      if (!draftPrefs.customCanvasColor) {
+        draftPrefs.customCanvasColor = cfgCanvasWheel ? cfgCanvasWheel.value : '#2b70b0';
+      }
+      syncColorDrawerUI(draftPrefs);
+    });
+  }
+
+  function closeDrawer() {
+    customizeDrawer.classList.add('hidden');
+  }
+
+  function resetActiveTaskToStart() {
+    if (activeTask === 'chimp') resetChimpToStart();
+    else if (activeTask === 'visual') resetVisualToStart();
+    else if (activeTask === 'number') resetNumberToStart();
+    else if (activeTask === 'sequence') resetSequenceToStart();
+    else if (activeTask === 'verbal') resetVerbalToStart();
+    else if (activeTask === 'reaction') resetReactionToStart();
+    else if (activeTask === 'flanker') resetFlankerToStart();
+    else if (activeTask === 'posner') resetPosnerToStart();
+    else if (activeTask === 'stopsignal') resetStopSignalToStart();
+    else if (activeTask === 'gonogo') resetGoNoGoToStart();
+    else if (activeTask === 'visualsearch') resetVisualSearchToStart();
+    else if (activeTask === 'mentalrotation') resetMentalRotationToStart();
+    else if (activeTask === 'nback') resetNBackToStart();
+    else if (activeTask === 'taskswitching') resetTaskSwitchingToStart();
+    else if (activeTask === 'stroop') resetStroopToStart();
+    else if (activeTask === 'toweroflondon') resetTowerOfLondonToStart();
+    else if (activeTask === 'trailmaking') resetTrailMakingToStart();
+    else if (activeTask === 'ospan') resetOspanToStart();
+    else if (activeTask === 'ufov') resetUfovToStart();
+    else if (activeTask === 'visualtracking') resetMotToStart();
+    else if (activeTask === 'melodytap') resetMtToStart();
+    else if (activeTask === 'objectlocation') resetOlToStart();
+    else resetIatToStart();
+  }
+
+  function updateSoundUI() {
+    soundIconOn.classList.toggle('hidden', !soundEnabled);
+    soundIconOff.classList.toggle('hidden', soundEnabled);
+    soundToggleBtn.setAttribute('aria-pressed', String(soundEnabled));
+  }
+
+  soundToggleBtn.addEventListener('click', () => {
+    soundEnabled = !soundEnabled;
+    saveSoundPref(soundEnabled);
+    updateSoundUI();
+    if (soundEnabled) playChimpTone('pick', 6);
+  });
+
+  document.getElementById('brand-home').addEventListener('click', () => {
+    resetActiveTaskToStart();
+  });
+
+  hudRetryBtn.addEventListener('click', () => {
+    retryCurrentChimpLevel();
+  });
+
+  hudScoresBtn.addEventListener('click', () => {
+    if (!scoresScreen.classList.contains('hidden')) {
+      resetActiveTaskToStart();
+    } else {
+      openScoresTableView();
+    }
+  });
+
+  tabScoreTableBtn.addEventListener('click', () => switchScoresSubTab('table'));
+  tabBrainMapBtn.addEventListener('click', () => switchScoresSubTab('brain'));
+
+  document.querySelectorAll('[data-bm-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      brainMapState.mode = btn.dataset.bmMode;
+      renderBrainMapWorkspace();
+    });
+  });
+
+  document.querySelectorAll('[data-bm-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      brainMapState.view = btn.dataset.bmView;
+      renderBrainMapWorkspace();
+    });
+  });
+
+  document.querySelectorAll('[data-bm-hemi]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      brainMapState.hemisphere = btn.dataset.bmHemi;
+      renderBrainMapWorkspace();
+    });
+  });
+
+  scoresBackBtn.addEventListener('click', () => {
+    resetActiveTaskToStart();
+  });
+
+  if (scoresCompletedFirstToggle) {
+    scoresCompletedFirstToggle.addEventListener('change', () => {
+      renderScoresTableRows();
+    });
+  }
+
+  openCustomizeBtn.addEventListener('click', openDrawer);
+  resultsCustomizeBtn.addEventListener('click', openDrawer);
+  vmResultsCustomizeBtn.addEventListener('click', openDrawer);
+  nmCustomizeBtn.addEventListener('click', openDrawer);
+  smResultsCustomizeBtn.addEventListener('click', openDrawer);
+  fkResultsCustomizeBtn.addEventListener('click', openDrawer);
+  pcResultsCustomizeBtn.addEventListener('click', openDrawer);
+  sstResultsCustomizeBtn.addEventListener('click', openDrawer);
+  nbResultsCustomizeBtn.addEventListener('click', openDrawer);
+  closeCustomizeBtn.addEventListener('click', closeDrawer);
+
+  customizeDrawer.addEventListener('click', (e) => {
+    if (e.target === customizeDrawer) closeDrawer();
+  });
+
+  // Chimp Stepper & Start Listeners
+  decStartLevelBtn.addEventListener('click', () => {
+    const cur = Number(startLevelInput.value) || prefs.startLevel;
+    syncStartLevelUI(cur - 1);
+  });
+  incStartLevelBtn.addEventListener('click', () => {
+    const cur = Number(startLevelInput.value) || prefs.startLevel;
+    syncStartLevelUI(cur + 1);
+  });
+  startLevelInput.addEventListener('change', () => {
+    syncStartLevelUI(Number(startLevelInput.value) || 1);
+  });
+  startTestBtn.addEventListener('click', startNewChimpRun);
+  continueBtn.addEventListener('click', () => startChimpRound(false));
+  replayLayoutBtn.addEventListener('click', () => startChimpRound(true));
+  playAgainBtn.addEventListener('click', startNewChimpRun);
+
+  // Visual Memory Stepper & Start Listeners
+  vmDecStartLevelBtn.addEventListener('click', () => {
+    const cur = Number(vmStartLevelInput.value) || prefs.vmStartLevel;
+    syncVmStartLevelUI(cur - 1);
+  });
+  vmIncStartLevelBtn.addEventListener('click', () => {
+    const cur = Number(vmStartLevelInput.value) || prefs.vmStartLevel;
+    syncVmStartLevelUI(cur + 1);
+  });
+  vmStartLevelInput.addEventListener('change', () => {
+    syncVmStartLevelUI(Number(vmStartLevelInput.value) || 1);
+  });
+  vmStartBtn.addEventListener('click', startNewVisualRun);
+  vmPlayAgainBtn.addEventListener('click', startNewVisualRun);
+
+  // Number Memory Listeners
+  nmDecStartLevelBtn.addEventListener('click', () => {
+    const cur = Number(nmStartLevelInput.value) || prefs.nmStartLevel;
+    syncNmStartLevelUI(cur - 1);
+  });
+  nmIncStartLevelBtn.addEventListener('click', () => {
+    const cur = Number(nmStartLevelInput.value) || prefs.nmStartLevel;
+    syncNmStartLevelUI(cur + 1);
+  });
+  nmStartLevelInput.addEventListener('change', () => {
+    syncNmStartLevelUI(Number(nmStartLevelInput.value) || 1);
+  });
+  nmStartBtn.addEventListener('click', startNewNumberRun);
+  nmSkipRevealBtn.addEventListener('click', enterNumberRecall);
+  nmRecallForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    handleNumberSubmit();
+  });
+  nmNextBtn.addEventListener('click', advanceNumberRound);
+  nmPlayAgainBtn.addEventListener('click', startNewNumberRun);
+
+  // Sequence Memory Listeners
+  smDecStartLevelBtn.addEventListener('click', () => {
+    const cur = Number(smStartLevelInput.value) || prefs.smStartLevel;
+    syncSmStartLevelUI(cur - 1);
+  });
+  smIncStartLevelBtn.addEventListener('click', () => {
+    const cur = Number(smStartLevelInput.value) || prefs.smStartLevel;
+    syncSmStartLevelUI(cur + 1);
+  });
+  smStartLevelInput.addEventListener('change', () => {
+    syncSmStartLevelUI(Number(smStartLevelInput.value) || 1);
+  });
+  smStartBtn.addEventListener('click', startNewSequenceRun);
+  smLast4Btn.addEventListener('click', playLastFourSequence);
+  smPlayAgainBtn.addEventListener('click', startNewSequenceRun);
+
+  // Verbal Memory Listeners
+  vbmStartBtn.addEventListener('click', startNewVerbalRun);
+  vbmPlayAgainBtn.addEventListener('click', startNewVerbalRun);
+  vbmSeenBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleVerbalChoice(true);
+  });
+  vbmNewBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleVerbalChoice(false);
+  });
+
+  // Reaction Time Listeners
+  stageEl.addEventListener('pointerdown', (e) => {
+    if (activeTask !== 'reaction') return;
+    if (rtState.phase === 'gameover') return;
+    if (e.target.closest('button')) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleReactionPress();
+  });
+  rtPlayAgainBtn.addEventListener('click', () => {
+    rtState.times = [];
+    startReactionAttempt();
+  });
+
+  // Flanker Task Listeners
+  document.querySelectorAll('#fk-start-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      prefs.fkMode = btn.dataset.fkMode;
+      savePrefs(prefs);
+      syncFkModeUI(prefs.fkMode);
+      updateFlankerHud();
+    });
+  });
+  fkStartBtn.addEventListener('click', startNewFlankerRun);
+  fkRunAgainBtn.addEventListener('click', startNewFlankerRun);
+  fkLeftBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleFlankerResponse('left');
+  });
+  fkRightBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleFlankerResponse('right');
+  });
+
+  // Posner Cueing Listeners
+  document.querySelectorAll('#pc-start-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      prefs.pcMode = btn.dataset.pcMode;
+      savePrefs(prefs);
+      syncPcModeUI(prefs.pcMode);
+      updatePosnerHud();
+    });
+  });
+  pcStartBtn.addEventListener('click', startNewPosnerRun);
+  pcRunAgainBtn.addEventListener('click', startNewPosnerRun);
+  pcLeftBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handlePosnerResponse('left');
+  });
+  pcRightBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handlePosnerResponse('right');
+  });
+
+  // Stop-Signal Task Listeners
+  document.querySelectorAll('#sst-start-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      prefs.sstMode = btn.dataset.sstMode;
+      savePrefs(prefs);
+      syncSstModeUI(prefs.sstMode);
+      updateStopSignalHud();
+    });
+  });
+  sstStartBtn.addEventListener('click', startNewStopSignalRun);
+  sstRunAgainBtn.addEventListener('click', startNewStopSignalRun);
+  sstContinueBlockBtn.addEventListener('click', runNextStopSignalTrial);
+  sstLeftBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleStopSignalResponse('left');
+  });
+  sstRightBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleStopSignalResponse('right');
+  });
+
+  // Go/No-Go Listeners
+  gngStartBtn.addEventListener('click', startNewGoNoGoRun);
+  gngRunAgainBtn.addEventListener('click', startNewGoNoGoRun);
+  gngRespondBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleGoNoGoPress();
+  });
+
+  // Visual Search Listeners
+  vsStartBtn.addEventListener('click', startNewVisualSearchRun);
+  vsRunAgainBtn.addEventListener('click', startNewVisualSearchRun);
+  vsPresentBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleVisualSearchResponse(true);
+  });
+  vsAbsentBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleVisualSearchResponse(false);
+  });
+
+  // Mental Rotation Listeners
+  mrStartBtn.addEventListener('click', startNewMentalRotationRun);
+  mrRunAgainBtn.addEventListener('click', startNewMentalRotationRun);
+  mrNormalBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleMentalRotationResponse(false);
+  });
+  mrMirroredBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleMentalRotationResponse(true);
+  });
+
+  // Continuous N-Back Listeners
+  document.querySelectorAll('#nb-start-modality-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      prefs.nbModality = btn.dataset.nbModality;
+      savePrefs(prefs);
+      syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
+      updateNBackHud();
+    });
+  });
+  nbDecNBtn.addEventListener('click', () => {
+    const cur = Number(nbStartNInput.value) || prefs.nbLevel;
+    prefs.nbLevel = Math.max(1, cur - 1);
+    savePrefs(prefs);
+    syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
+    updateNBackHud();
+  });
+  nbIncNBtn.addEventListener('click', () => {
+    const cur = Number(nbStartNInput.value) || prefs.nbLevel;
+    prefs.nbLevel = Math.min(9, cur + 1);
+    savePrefs(prefs);
+    syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
+    updateNBackHud();
+  });
+  nbStartNInput.addEventListener('change', () => {
+    prefs.nbLevel = Math.max(1, Math.min(9, Number(nbStartNInput.value) || 2));
+    savePrefs(prefs);
+    syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
+    updateNBackHud();
+  });
+  nbStartBtn.addEventListener('click', startNewNBackRun);
+  nbRunAgainBtn.addEventListener('click', startNewNBackRun);
+  nbMatchBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleNBackChannelPress('letter');
+  });
+  document.querySelectorAll('.nb-mod-btn').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      handleNBackChannelPress(btn.dataset.nbChannel);
+    });
+  });
+
+  // Task-Switching Listeners
+  tsStartBtn.addEventListener('click', startNewTaskSwitchingRun);
+  tsRunAgainBtn.addEventListener('click', startNewTaskSwitchingRun);
+  tsLeftBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleTaskSwitchingResponse('left');
+  });
+  tsRightBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleTaskSwitchingResponse('right');
+  });
+
+  // Stroop Test Listeners
+  stStartBtn.addEventListener('click', startNewStroopRun);
+  stRunAgainBtn.addEventListener('click', startNewStroopRun);
+  document.querySelectorAll('.st-color-btn').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      handleStroopResponse(btn.dataset.ink);
+    });
+  });
+
+  // IAT Listeners
+  document.querySelectorAll('#iat-expect-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      iatState.expectation = btn.dataset.iatExpect;
+      document.querySelectorAll('#iat-expect-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+  iatStartBtn.addEventListener('click', startNewIatRun);
+  iatBeginBlockBtn.addEventListener('click', startIatBlockTrials);
+  iatLeftBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleIatResponse('left');
+  });
+  iatRightBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleIatResponse('right');
+  });
+  iatLikeFlowers.addEventListener('input', () => {
+    iatState.likeFlowers = Number(iatLikeFlowers.value);
+    iatLikeFlowersVal.textContent = `${iatState.likeFlowers} / 7`;
+  });
+  iatLikeInsects.addEventListener('input', () => {
+    iatState.likeInsects = Number(iatLikeInsects.value);
+    iatLikeInsectsVal.textContent = `${iatState.likeInsects} / 7`;
+  });
+  iatSubmitPostBtn.addEventListener('click', finishIatRun);
+  iatRunAgainBtn.addEventListener('click', resetIatToStart);
+
+  // Tower of London Listeners
+  tolStartBtn.addEventListener('click', startNewTowerOfLondonRun);
+  tolResetTrialBtn.addEventListener('click', resetCurrentTolBoard);
+  tolRunAgainBtn.addEventListener('click', startNewTowerOfLondonRun);
+
+  // Trail Making A & B Listeners
+  tmtStartPartBtn.addEventListener('click', () => {
+    if (tmtState.phase === 'practiceA') {
+      startTrailActivePart('A');
+    } else if (tmtState.phase === 'practiceB') {
+      startTrailActivePart('B');
+    }
+  });
+  tmtPlayAgainBtn.addEventListener('click', resetTrailMakingToStart);
+
+  // Operation Span Listeners
+  document.querySelectorAll('#ospan-start-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ospanState.mode = btn.dataset.ospanMode;
+      document.querySelectorAll('#ospan-start-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+  ospanCalibrateStartBtn.addEventListener('click', beginOspanCalibration);
+  ospanSkipCalibBtn.addEventListener('click', () => startOspanMainSets(4000));
+  ospanSolvedBtn.addEventListener('click', () => advanceOspanMathToTf(false));
+  ospanTrueBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleOspanTrueFalse(true);
+  });
+  ospanFalseBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleOspanTrueFalse(false);
+  });
+  ospanBlankBtn.addEventListener('click', () => appendOspanRecallToken('_'));
+  ospanBackspaceBtn.addEventListener('click', backspaceOspanRecall);
+  ospanClearBtn.addEventListener('click', clearOspanRecall);
+  ospanSubmitRecallBtn.addEventListener('click', submitOspanRecall);
+  ospanRunAgainBtn.addEventListener('click', resetOspanToStart);
+
+  // UFOV Listeners
+  document.querySelectorAll('#ufov-start-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ufovState.mode = btn.dataset.ufovMode;
+      document.querySelectorAll('#ufov-start-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+  ufovStartBtn.addEventListener('click', startNewUfovRun);
+  ufovCarBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleUfovCenterChoice('car');
+  });
+  ufovTruckBtn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    e.preventDefault();
+    handleUfovCenterChoice('truck');
+  });
+  ufovRunAgainBtn.addEventListener('click', startNewUfovRun);
+
+  // Visual Tracking (MOT) Listeners
+  motStartBtn.addEventListener('click', startNewMotRun);
+  motSubmitBtn.addEventListener('click', submitMotSelection);
+  motRunAgainBtn.addEventListener('click', startNewMotRun);
+
+  // Left-Hand Melody & Rhythm Listeners
+  mtStartBtn.addEventListener('click', startNewMtRun);
+  mtRunAgainBtn.addEventListener('click', startNewMtRun);
+  mtPadGrid.querySelectorAll('.mt-pad-btn').forEach((btn) => {
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      handleMtPadInput(Number(btn.dataset.mtPad));
+    });
+  });
+
+  // Object-Location Memory Listeners
+  olStartBtn.addEventListener('click', startNewOlRun);
+  olRunAgainBtn.addEventListener('click', startNewOlRun);
+
+  // Customize Drawer Sliders & Pills
+  cfgStartLevel.addEventListener('input', () => {
+    draftPrefs.startLevel = Number(cfgStartLevel.value);
+    cfgStartLevelVal.textContent = String(draftPrefs.startLevel);
+  });
+  cfgVmStartLevel.addEventListener('input', () => {
+    draftPrefs.vmStartLevel = Number(cfgVmStartLevel.value);
+    cfgVmStartLevelVal.textContent = String(draftPrefs.vmStartLevel);
+  });
+  cfgNmStartLevel.addEventListener('input', () => {
+    draftPrefs.nmStartLevel = Number(cfgNmStartLevel.value);
+    cfgNmStartLevelVal.textContent = String(draftPrefs.nmStartLevel);
+  });
+  cfgSmStartLevel.addEventListener('input', () => {
+    draftPrefs.smStartLevel = Number(cfgSmStartLevel.value);
+    cfgSmStartLevelVal.textContent = String(draftPrefs.smStartLevel);
+  });
+  cfgFkPause.addEventListener('input', () => {
+    draftPrefs.fkPauseMs = Number(cfgFkPause.value);
+    cfgFkPauseVal.textContent = `${draftPrefs.fkPauseMs} ms`;
+  });
+  cfgNbLevel.addEventListener('input', () => {
+    draftPrefs.nbLevel = Number(cfgNbLevel.value);
+    cfgNbLevelVal.textContent = `${draftPrefs.nbLevel}-Back`;
+  });
+
+  document.querySelectorAll('#cfg-nb-modality-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.nbModality = btn.dataset.nbModality;
+      document.querySelectorAll('#cfg-nb-modality-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  document.querySelectorAll('#cfg-fk-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.fkMode = btn.dataset.fkMode;
+      document.querySelectorAll('#cfg-fk-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  document.querySelectorAll('#cfg-pc-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.pcMode = btn.dataset.pcMode;
+      document.querySelectorAll('#cfg-pc-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  document.querySelectorAll('#cfg-sst-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.sstMode = btn.dataset.sstMode;
+      document.querySelectorAll('#cfg-sst-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  document.querySelectorAll('#cfg-strikes-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.maxStrikes = Number(btn.dataset.strikes);
+      document.querySelectorAll('#cfg-strikes-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  document.querySelectorAll('#cfg-timer-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.studyTimeMs = Number(btn.dataset.timer);
+      document.querySelectorAll('#cfg-timer-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  document.querySelectorAll('#cfg-grid-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.cols = Number(btn.dataset.cols);
+      draftPrefs.rows = Number(btn.dataset.rows);
+      const maxCells = draftPrefs.cols * draftPrefs.rows;
+      cfgStartLevel.max = String(maxCells);
+      if (draftPrefs.startLevel > maxCells) {
+        draftPrefs.startLevel = maxCells;
+        cfgStartLevel.value = String(maxCells);
+        cfgStartLevelVal.textContent = String(maxCells);
+      }
+      document.querySelectorAll('#cfg-grid-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  resetBestBtn.addEventListener('click', () => {
+    if (activeTask === 'chimp') {
+      chimpState.bestScore = 0;
+      saveBest(STORAGE_KEYS.chimpBest, 0);
+      updateChimpHud();
+    } else if (activeTask === 'visual') {
+      vmState.bestLevel = 0;
+      saveBest(STORAGE_KEYS.vmBest, 0);
+      updateVisualHud();
+    } else if (activeTask === 'number') {
+      nmState.bestScore = 0;
+      saveBest(STORAGE_KEYS.nmBest, 0);
+      updateNumberHud();
+    } else if (activeTask === 'sequence') {
+      smState.bestScore = 0;
+      saveBest(STORAGE_KEYS.smBest, 0);
+      updateSequenceHud();
+    } else if (activeTask === 'verbal') {
+      vbmState.bestScore = 0;
+      saveBest(STORAGE_KEYS.vbmBest, 0);
+      updateVerbalHud();
+    } else if (activeTask === 'reaction') {
+      rtState.bestMean = 0;
+      saveBest(STORAGE_KEYS.rtBest, 0);
+      updateReactionHud();
+    }
+    delete sessionScores[activeTask];
+    try {
+      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+    } catch (e) {}
+  });
+
+  applySettingsBtn.addEventListener('click', () => {
+    const gridChanged = prefs.cols !== draftPrefs.cols || prefs.rows !== draftPrefs.rows;
+    Object.assign(prefs, draftPrefs);
+    savePrefs(prefs);
+    applyTheme(prefs.theme, prefs.customCanvasColor, prefs.customAccentColor);
+    syncStartLevelUI(prefs.startLevel);
+    syncVmStartLevelUI(prefs.vmStartLevel);
+    syncNmStartLevelUI(prefs.nmStartLevel);
+    syncSmStartLevelUI(prefs.smStartLevel);
+    syncFkModeUI(prefs.fkMode);
+    syncPcModeUI(prefs.pcMode);
+    syncSstModeUI(prefs.sstMode);
+    syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
+    updateChimpBoardDimensions();
+    updateChimpHud();
+    updateFlankerHud();
+    updatePosnerHud();
+    updateStopSignalHud();
+    updateNBackHud();
+    closeDrawer();
+
+    const isViewingScores = !scoresScreen.classList.contains('hidden');
+    if (isViewingScores) {
+      if (brainMapState.activeTab === 'brain') {
+        renderBrainMapWorkspace();
+      } else {
+        renderScoresTableRows();
+      }
+      return;
+    }
+
+    // Only reset if currently on a start screen (or if Chimp grid dimensions changed)
+    if (activeTask === 'chimp' && (chimpState.phase === 'start' || gridChanged)) {
+      resetChimpToStart();
+    } else if (activeTask === 'visual' && vmState.phase === 'start') {
+      resetVisualToStart();
+    } else if (activeTask === 'number' && nmState.phase === 'start') {
+      resetNumberToStart();
+    } else if (activeTask === 'sequence' && smState.phase === 'start') {
+      resetSequenceToStart();
+    } else if (activeTask === 'flanker' && fkState.phase === 'start') {
+      resetFlankerToStart();
+    } else if (activeTask === 'posner' && pcState.phase === 'start') {
+      resetPosnerToStart();
+    } else if (activeTask === 'stopsignal' && sstState.phase === 'start') {
+      resetStopSignalToStart();
+    } else if (activeTask === 'nback' && nbState.phase === 'start') {
+      resetNBackToStart();
+    }
+  });
+
+  /* =========================================================
+     INITIALIZE APP
+     ========================================================= */
+  loadFullVerbalDictionary();
+  renderTaskDropdownLists('');
+  applyTheme(prefs.theme, prefs.customCanvasColor, prefs.customAccentColor);
+  updateSoundUI();
+  syncStartLevelUI(prefs.startLevel);
+  syncVmStartLevelUI(prefs.vmStartLevel);
+  syncNmStartLevelUI(prefs.nmStartLevel);
+  syncSmStartLevelUI(prefs.smStartLevel);
+  renderChimpStatsChart();
+  renderVisualStatsChart();
+  renderNumberStatsChart();
+  renderSequenceStatsChart();
+  renderVerbalStatsChart();
+  renderReactionStatsChart();
+  renderFlankerStatsChart();
+  renderPosnerStatsChart();
+  renderStopSignalStatsChart();
+  renderGoNoGoStatsChart();
+  renderVisualSearchStatsChart();
+  renderMentalRotationStatsChart();
+  renderNBackStatsChart();
+  renderTaskSwitchingStatsChart();
+  renderStroopStatsChart();
+  renderIatStatsChart();
+  renderTowerOfLondonStatsChart();
+  renderTrailMakingStatsChart();
+  renderOspanStatsChart();
+  renderUfovStatsChart();
+  renderMotStatsChart();
+  renderMtStatsChart();
+  renderOlStatsChart();
+  updateChimpBoardDimensions();
+  updateVisualBoardDimensions();
+  updateSequenceBoardDimensions();
+  updateChimpHud();
+  updateVisualHud();
+  updateNumberHud();
+  updateSequenceHud();
+  updateVerbalHud();
+  updateReactionHud();
+  updateFlankerHud();
+  updatePosnerHud();
+  updateStopSignalHud();
+  updateGoNoGoHud();
+  updateVisualSearchHud();
+  updateMentalRotationHud();
+  updateNBackHud();
+  updateTaskSwitchingHud();
+  updateStroopHud();
+  updateIatHud();
+})();
