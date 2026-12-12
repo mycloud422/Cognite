@@ -18,6 +18,7 @@
   };
 
   const TASKS_CATALOG = [
+    { id: 'bimanual', name: 'Bimanual Dual-Cursor Tracking', tag: 'Interhemispheric Motor Inhibition' },
     { id: 'chimp', name: 'Chimp Test', tag: 'Ordered Spatial Memory' },
     { id: 'nback', name: 'Continuous N-Back', tag: 'Dynamic Working Memory' },
     { id: 'flanker', name: 'Flanker Task', tag: 'Perceptual Interference Control' },
@@ -29,6 +30,7 @@
     { id: 'objectlocation', name: 'Object-Location Memory', tag: 'Spatial Relational Binding' },
     { id: 'ospan', name: 'Operation Span', tag: 'Executive Working Memory' },
     { id: 'posner', name: 'Posner Cueing', tag: 'Covert Spatial Attention' },
+    { id: 'prl', name: 'Probabilistic Reversal Learning', tag: 'Value-Based Flexibility' },
     { id: 'reaction', name: 'Reaction Time', tag: 'Visuomotor Processing Speed' },
     { id: 'sequence', name: 'Sequence Memory', tag: 'Sequential Spatial Memory' },
     { id: 'stopsignal', name: 'Stop-Signal Task', tag: 'Motor Inhibitory Control' },
@@ -80,7 +82,27 @@
       bestPercentile: bestPct,
       latest: scoreLabel,
       latestPercentile: pctStr,
+      bestRating: prev.bestRating ?? null,
+      latestRating: prev.latestRating ?? null,
       completedAt: Date.now()
+    };
+    try {
+      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+    } catch (e) {}
+  }
+
+  function saveTaskRunRating(taskId, rating) {
+    if (rating === null || !Number.isFinite(rating)) return;
+    const prev = sessionScores[taskId] || {};
+    const rounded = Number(rating.toFixed(1));
+    const prevBest = prev.bestRating !== undefined && prev.bestRating !== null && Number.isFinite(Number(prev.bestRating))
+      ? Number(prev.bestRating)
+      : null;
+    const bestRating = prevBest !== null ? Math.max(prevBest, rounded) : rounded;
+    sessionScores[taskId] = {
+      ...prev,
+      bestRating,
+      latestRating: rounded
     };
     try {
       localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
@@ -186,6 +208,8 @@
   const melodyTapScoreCounts = buildGaussianCounts(15, 25, 5, 68, 14, 1230);
   // Object-Location Spatial Paired-Associates Accuracy % (Burgess et al., 2002; Crane & Milner, 2005 adult norms: M = 74%, SD = 13%; step = 5%, bins 30%..100%)
   const objectLocationAccCounts = buildGaussianCounts(15, 30, 5, 74, 13, 1240);
+  const bimanualLockCounts = buildGaussianCounts(15, 20, 5, 62, 15, 1180);
+  const prlOptCounts = buildGaussianCounts(15, 25, 5, 68, 15, 1260);
 
   function computeLowerIsBetterPercentile(countsArray, value, binStart, binStep) {
     const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
@@ -444,6 +468,49 @@
     const atBinCount = reactionTimeCounts[binIndex] || 0;
     const percentile = ((slowerCount + 0.5 * atBinCount) / totalSamples) * 100;
     return Math.min(99.9, Math.max(0.1, percentile));
+  }
+
+  function renderBragRatingCard(cardId, opts) {
+    const el = document.getElementById(cardId);
+    if (!el) return null;
+    if (!opts || opts.pct === null || opts.baselineVal === null || !Number.isFinite(opts.baselineVal)) {
+      el.classList.add('hidden');
+      el.innerHTML = '';
+      return null;
+    }
+
+    const { pct, accPct, baselineVal, fastVal, slowVal, speedLabel } = opts;
+    const clampedAcc = Math.max(0, Math.min(100, accPct));
+    const accScore = clampedAcc >= 80
+      ? 6 + ((clampedAcc - 80) / 20) * 4
+      : Math.max(1, (clampedAcc / 80) * 6);
+
+    const speedRatio = (slowVal - baselineVal) / Math.max(1e-6, slowVal - fastVal);
+    const speedScore = Math.max(1, Math.min(10, 3 + speedRatio * 7));
+    const controlScore = Math.max(0.5, Math.min(10, pct / 10));
+
+    let composite = controlScore * 0.4 + speedScore * 0.35 + accScore * 0.25;
+    if (clampedAcc < 80) composite = Math.min(composite, 5.5);
+    if (speedScore < 4.5) composite = Math.min(composite, 6.0);
+    composite = Math.max(1.0, Math.min(10.0, composite));
+
+    const accClass = clampedAcc >= 90 ? 'good' : clampedAcc >= 80 ? 'warn' : 'bad';
+    const accTag = clampedAcc >= 90 ? 'Great' : clampedAcc >= 80 ? 'OK' : 'Low Accuracy';
+    const speedClass = speedScore >= 7.5 ? 'good' : speedScore >= 4.5 ? 'warn' : 'bad';
+    const speedTag = speedScore >= 7.5 ? 'Fast' : speedScore >= 4.5 ? 'Solid' : 'Slow Speed';
+
+    el.innerHTML = `
+      <div class="brag-rating-left">
+        <span class="brag-rating-kicker">Run Rating</span>
+        <span class="brag-rating-score">${composite.toFixed(1)} <small>/ 10</small></span>
+      </div>
+      <div class="brag-rating-badges">
+        <span class="brag-badge ${accClass}">Accuracy: ${clampedAcc.toFixed(0)}% (${accTag})</span>
+        <span class="brag-badge ${speedClass}">${speedLabel}: ${speedTag}</span>
+      </div>
+    `;
+    el.classList.remove('hidden');
+    return Number(composite.toFixed(1));
   }
 
   function loadPrefs() {
@@ -813,6 +880,40 @@
     promptOrder: [], // shuffled indices into pairs
     promptStep: 0,
     placements: new Map(), // cellIdx -> symbol
+    records: [],
+    timers: []
+  };
+
+  const bmtState = {
+    phase: 'start', // 'start' | 'countdown' | 'play' | 'results'
+    roundIndex: 0,
+    totalRounds: 3,
+    roundDurationMs: 12000,
+    targetRadius: 34,
+    leftTarget: { x: 160, y: 170 },
+    rightTarget: { x: 480, y: 170 },
+    leftCursor: { x: 160, y: 170 },
+    rightCursor: { x: 480, y: 170 },
+    keys: { w: false, a: false, s: false, d: false },
+    roundElapsedMs: 0,
+    lastFrameTs: 0,
+    rafId: null,
+    timers: [],
+    records: [],
+    roundStats: null,
+    seedPhaseA: 0,
+    seedPhaseB: 0
+  };
+
+  const prlState = {
+    phase: 'start', // 'start' | 'choice' | 'feedback' | 'results'
+    trialIndex: 0,
+    totalTrials: 60,
+    reversalTrials: [15, 31, 45], // 0-indexed reversal points (trials 16, 32, 46)
+    highStim: 0, // 0 or 1
+    leftStim: 0,
+    rightStim: 1,
+    points: 0,
     records: [],
     timers: []
   };
@@ -1440,6 +1541,51 @@
   const olRunAgainBtn = document.getElementById('ol-run-again-btn');
   const olInfoSection = document.getElementById('ol-info-section');
   const olStatsChart = document.getElementById('ol-stats-chart');
+
+  // Bimanual Dual-Cursor Tracking Elements
+  const bmtScreenStart = document.getElementById('bmt-screen-start');
+  const bmtStartBtn = document.getElementById('bmt-start-btn');
+  const bmtScreenPlay = document.getElementById('bmt-screen-play');
+  const bmtRoundPill = document.getElementById('bmt-round-pill');
+  const bmtTimerPill = document.getElementById('bmt-timer-pill');
+  const bmtLockPill = document.getElementById('bmt-lock-pill');
+  const bmtCanvas = document.getElementById('bmt-canvas');
+  const bmtScreenResults = document.getElementById('bmt-screen-results');
+  const bmtResLock = document.getElementById('bmt-res-lock');
+  const bmtResPercentile = document.getElementById('bmt-res-percentile');
+  const bmtResErr = document.getElementById('bmt-res-err');
+  const bmtResLeftPct = document.getElementById('bmt-res-left-pct');
+  const bmtResLeftErr = document.getElementById('bmt-res-left-err');
+  const bmtResRightPct = document.getElementById('bmt-res-right-pct');
+  const bmtResRightErr = document.getElementById('bmt-res-right-err');
+  const bmtRunAgainBtn = document.getElementById('bmt-run-again-btn');
+  const bmtInfoSection = document.getElementById('bmt-info-section');
+  const bmtStatsChart = document.getElementById('bmt-stats-chart');
+
+  // Probabilistic Reversal Learning (PRL) Elements
+  const prlScreenStart = document.getElementById('prl-screen-start');
+  const prlStartBtn = document.getElementById('prl-start-btn');
+  const prlScreenPlay = document.getElementById('prl-screen-play');
+  const prlTrialPill = document.getElementById('prl-trial-pill');
+  const prlPointsPill = document.getElementById('prl-points-pill');
+  const prlFeedbackBanner = document.getElementById('prl-feedback-banner');
+  const prlLeftBtn = document.getElementById('prl-left-btn');
+  const prlRightBtn = document.getElementById('prl-right-btn');
+  const prlLeftGlyph = document.getElementById('prl-left-glyph');
+  const prlLeftName = document.getElementById('prl-left-name');
+  const prlRightGlyph = document.getElementById('prl-right-glyph');
+  const prlRightName = document.getElementById('prl-right-name');
+  const prlScreenResults = document.getElementById('prl-screen-results');
+  const prlResOpt = document.getElementById('prl-res-opt');
+  const prlResPercentile = document.getElementById('prl-res-percentile');
+  const prlResPoints = document.getElementById('prl-res-points');
+  const prlResPersev = document.getElementById('prl-res-persev');
+  const prlResReversals = document.getElementById('prl-res-reversals');
+  const prlResWinStay = document.getElementById('prl-res-winstay');
+  const prlResLoseShift = document.getElementById('prl-res-loseshift');
+  const prlRunAgainBtn = document.getElementById('prl-run-again-btn');
+  const prlInfoSection = document.getElementById('prl-info-section');
+  const prlStatsChart = document.getElementById('prl-stats-chart');
 
   // All Scores Table Elements
   const scoresScreen = document.getElementById('scores-screen');
@@ -2167,14 +2313,54 @@
     return id;
   }
 
+  function clearBmtTimers() {
+    while (bmtState.timers.length > 0) {
+      clearTimeout(bmtState.timers.pop());
+    }
+    if (bmtState.rafId !== null) {
+      cancelAnimationFrame(bmtState.rafId);
+      bmtState.rafId = null;
+    }
+  }
+
+  function scheduleBmtTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = bmtState.timers.indexOf(id);
+      if (idx !== -1) bmtState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    bmtState.timers.push(id);
+    return id;
+  }
+
+  function clearPrlTimers() {
+    while (prlState.timers.length > 0) {
+      clearTimeout(prlState.timers.pop());
+    }
+  }
+
+  function schedulePrlTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = prlState.timers.indexOf(id);
+      if (idx !== -1) prlState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    prlState.timers.push(id);
+    return id;
+  }
+
   /* =========================================================
      MODE SWITCHING (SEARCHABLE DROPDOWN + LAST 3 PLAYED)
      ========================================================= */
+  function formatTaskNum(num) {
+    return `#${String(num).padStart(2, '0')}`;
+  }
+
   function renderTaskDropdownLists(filterQuery = '') {
     const query = filterQuery.trim().toLowerCase();
     const currentMeta = TASKS_CATALOG.find((t) => t.id === activeTask);
     if (currentMeta) {
-      if (taskCurrentNum) taskCurrentNum.textContent = `#${currentMeta.number}`;
+      if (taskCurrentNum) taskCurrentNum.textContent = formatTaskNum(currentMeta.number);
       taskCurrentLabel.textContent = currentMeta.name;
       if (taskCurrentTag) taskCurrentTag.textContent = currentMeta.tag;
     }
@@ -2190,7 +2376,7 @@
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = `task-option${item.id === activeTask ? ' active' : ''}`;
-        btn.innerHTML = `<span class="task-option-num">#${item.number}</span><span class="task-option-body"><span>${item.name}</span><span class="task-option-tag">${item.tag}</span></span>`;
+        btn.innerHTML = `<span class="task-option-num">${formatTaskNum(item.number)}</span><span class="task-option-body"><span>${item.name}</span><span class="task-option-tag">${item.tag}</span></span>`;
         btn.addEventListener('click', () => {
           closeTaskDropdown();
           switchTask(item.id);
@@ -2206,6 +2392,7 @@
       (t) =>
         t.name.toLowerCase().includes(query) ||
         t.tag.toLowerCase().includes(query) ||
+        formatTaskNum(t.number).includes(query) ||
         `#${t.number}`.includes(query)
     );
 
@@ -2223,7 +2410,7 @@
       btn.type = 'button';
       btn.dataset.taskId = item.id;
       btn.className = `task-option${item.id === activeTask ? ' active' : ''}${query && idx === 0 ? ' highlighted' : ''}`;
-      btn.innerHTML = `<span class="task-option-num">#${item.number}</span><span class="task-option-body"><span>${item.name}</span><span class="task-option-tag">${item.tag}</span></span>`;
+      btn.innerHTML = `<span class="task-option-num">${formatTaskNum(item.number)}</span><span class="task-option-body"><span>${item.name}</span><span class="task-option-tag">${item.tag}</span></span>`;
       btn.addEventListener('click', () => {
         closeTaskDropdown();
         switchTask(item.id);
@@ -2322,6 +2509,12 @@
     olScreenStart.classList.add('hidden');
     olScreenPlay.classList.add('hidden');
     olScreenResults.classList.add('hidden');
+    bmtScreenStart.classList.add('hidden');
+    bmtScreenPlay.classList.add('hidden');
+    bmtScreenResults.classList.add('hidden');
+    prlScreenStart.classList.add('hidden');
+    prlScreenPlay.classList.add('hidden');
+    prlScreenResults.classList.add('hidden');
     scoresScreen.classList.add('hidden');
     stageEl.classList.remove('rt-wait', 'rt-go', 'rt-interactive');
   }
@@ -2356,6 +2549,8 @@
     clearMotTimers();
     clearMtTimers();
     clearOlTimers();
+    clearBmtTimers();
+    clearPrlTimers();
     activeTask = mode;
     recordRecentTask(mode);
     renderTaskDropdownLists('');
@@ -2391,6 +2586,8 @@
     motInfoSection.classList.toggle('hidden', mode !== 'visualtracking');
     mtInfoSection.classList.toggle('hidden', mode !== 'melodytap');
     olInfoSection.classList.toggle('hidden', mode !== 'objectlocation');
+    bmtInfoSection.classList.toggle('hidden', mode !== 'bimanual');
+    prlInfoSection.classList.toggle('hidden', mode !== 'prl');
 
     if (mode !== 'chimp') {
       hudRetryBtn.classList.add('hidden');
@@ -2440,6 +2637,10 @@
       resetMtToStart();
     } else if (mode === 'objectlocation') {
       resetOlToStart();
+    } else if (mode === 'bimanual') {
+      resetBmtToStart();
+    } else if (mode === 'prl') {
+      resetPrlToStart();
     } else {
       resetIatToStart();
     }
@@ -2513,12 +2714,18 @@
     }
 
     if (saved && (saved.best || saved.latest || saved.score)) {
+      const hasRating = saved.bestRating !== undefined && saved.bestRating !== null && Number.isFinite(Number(saved.bestRating));
+      const latestRatingStr = saved.latestRating !== undefined && saved.latestRating !== null && Number.isFinite(Number(saved.latestRating))
+        ? `Latest: ${Number(saved.latestRating).toFixed(1)} / 10`
+        : '';
       return {
         completed: true,
         completedAt: saved.completedAt || 1,
         best: saved.best || saved.score || '—',
         latest: saved.latest || saved.score || '—',
-        percentile: saved.bestPercentile || saved.percentile || '—'
+        percentile: saved.bestPercentile || saved.percentile || '—',
+        runRating: hasRating ? `${Number(saved.bestRating).toFixed(1)} / 10` : '—',
+        runRatingTitle: latestRatingStr
       };
     }
 
@@ -2527,7 +2734,9 @@
       completedAt: 0,
       best: 'Not played yet',
       latest: '—',
-      percentile: '—'
+      percentile: '—',
+      runRating: '—',
+      runRatingTitle: ''
     };
   }
 
@@ -2593,12 +2802,13 @@
         ? `<button type="button" class="scores-delete-mini" data-delete-task="${task.id}" title="Delete ${task.name} score entry">Delete</button>`
         : '';
       tr.innerHTML = `
-        <td style="opacity:0.6;font-weight:700;">#${task.number}</td>
+        <td style="opacity:0.6;font-weight:700;">${formatTaskNum(task.number)}</td>
         <td style="font-weight:700;color:var(--text-pure);">${task.name}</td>
         <td style="opacity:0.75;">${task.tag}</td>
         <td style="font-weight:700;color:${!info.completed ? 'rgba(255,255,255,0.42)' : 'var(--accent-highlight)'};">${info.best}</td>
         <td style="font-weight:600;color:${!info.completed ? 'rgba(255,255,255,0.38)' : 'var(--text-white)'};">${info.latest}</td>
         <td style="font-weight:700;">${info.percentile}</td>
+        <td style="font-weight:700;color:${info.runRating && info.runRating !== '—' ? 'var(--accent-highlight)' : 'rgba(255,255,255,0.38)'};" title="${info.runRatingTitle || ''}">${info.runRating || '—'}</td>
         <td>
           <div style="display:inline-flex;align-items:center;gap:6px;">
             <button type="button" class="scores-play-mini" data-launch-task="${task.id}">Play</button>
@@ -2785,6 +2995,14 @@
       view: 'inside',
       domain: 'Interhemispheric Integration',
       description: 'Dense white-matter commissural tract integrating bilateral visual fields, cross-hemisphere attention shifts, and bimanual coordination.'
+    },
+    {
+      id: 'vmpfc',
+      name: 'Ventromedial Prefrontal / Orbitofrontal Cortex (vmPFC / OFC)',
+      shortLabel: 'vmPFC / OFC',
+      view: 'inside',
+      domain: 'Value & Decision',
+      description: 'Tracks expected reward value, updates stimulus-outcome contingencies during probabilistic reversals, and inhibits perseverative responding.'
     }
   ];
 
@@ -2879,6 +3097,28 @@
         { regionId: 'hippocampus_mtl', weight: 0.85, hemisphere: 'right', source: 'Burgess et al. (2002); Crane & Milner (2005) Neuropsychologia', rationale: 'Right hippocampus & parahippocampal gyrus bind distinct object identities to allocentric grid locations (w = 0.85).' },
         { regionId: 'spl', weight: 0.65, hemisphere: 'right', source: 'Todd & Marois (2004) Nature', rationale: 'Right SPL/IPS maintains spatial coordinate slots across the 4×4 array (w = 0.65).' },
         { regionId: 'temporal_lang', weight: 0.40, hemisphere: 'right', source: 'Ungerleider & Haxby (1994)', rationale: 'Right ventral occipitotemporal cortex encodes distinct visual object identities (w = 0.40).' }
+      ]
+    },
+    bimanual: {
+      comparisonGroup: 'Adult asynchronous bimanual coordination norms (Swinnen, 2002; Kennerley et al., 2002)',
+      metricLabel: 'Simultaneous dual-cursor on-target lock % across 3 × 12s rounds',
+      skills: ['bimanual_inhibition', 'visuomotor_tracking'],
+      regions: [
+        { regionId: 'corpus_callosum', weight: 1.00, hemisphere: 'bilateral', source: 'Kennerley et al. (2002) Nat. Neurosci.; Eliassen et al. (2000)', rationale: 'Callosal motor fibers inhibit interhemispheric mirroring so left and right hands track unrelated trajectories simultaneously (w = 1.00).' },
+        { regionId: 'motor_somato', weight: 0.70, hemisphere: 'bilateral', source: 'Swinnen (2002) Nat. Rev. Neurosci.', rationale: 'Bilateral M1/S1 independently drives left-hand WASD steering and right-hand pointer tracking (w = 0.70).' },
+        { regionId: 'cerebellum', weight: 0.55, hemisphere: 'bilateral', source: 'Debaere et al. (2001) NeuroImage', rationale: 'Cerebellar networks coordinate asynchronous bimanual timing and continuous trajectory error correction (w = 0.55).' },
+        { regionId: 'spl', weight: 0.40, hemisphere: 'bilateral', source: 'Wenderoth et al. (2004)', rationale: 'Superior parietal lobule monitors two independent visuospatial target coordinates across both hemifields (w = 0.40).' }
+      ]
+    },
+    prl: {
+      comparisonGroup: 'Adult probabilistic reversal learning norms (Cools et al., 2002; Fellows & Farah, 2003)',
+      metricLabel: 'Optimal 80/20 stimulus choice % across 60 trials & 3 reversals',
+      skills: ['value_updating', 'reversal_flexibility'],
+      regions: [
+        { regionId: 'vmpfc', weight: 1.00, hemisphere: 'bilateral', source: 'Fellows & Farah (2003) Brain; O’Doherty et al. (2001)', rationale: 'Ventromedial / orbitofrontal cortex updates expected reward value when contingencies reverse (w = 1.00).' },
+        { regionId: 'basal_ganglia', weight: 0.75, hemisphere: 'bilateral', source: 'Cools et al. (2002) J. Neurosci.', rationale: 'Ventral striatum computes reward prediction errors under noisy 80/20 feedback (w = 0.75).' },
+        { regionId: 'acc_presma', weight: 0.55, hemisphere: 'bilateral', source: 'Bush et al. (2002); Rushworth et al. (2007)', rationale: 'Anterior cingulate cortex monitors outcome volatility and signals when to switch strategies (w = 0.55).' },
+        { regionId: 'vlpfc', weight: 0.40, hemisphere: 'right', source: 'Cools et al. (2002)', rationale: 'Right IFG inhibits perseverative selection of the previously rewarded stimulus (w = 0.40).' }
       ]
     },
     ospan: {
@@ -3274,8 +3514,14 @@
       }
     ];
 
-    // Gap-free medial cutaway structures including interactive Corpus Callosum
+    // Gap-free medial cutaway structures including interactive Corpus Callosum & vmPFC
     const insideRegions = [
+      {
+        id: 'vmpfc',
+        label: 'vmPFC / OFC',
+        lx: 114, ly: 162,
+        d: 'M 78 148 C 82 135, 96 135, 104 142 L 138 148 C 148 156, 148 172, 136 177 C 110 181, 82 170, 78 148 Z'
+      },
       {
         id: 'acc_presma',
         label: 'ACC / pre-SMA',
@@ -3345,11 +3591,25 @@
 
     // In Outside view, the cortex regions themselves form the exact outer contour (avoiding double-stroke mismatches);
     // in Inside view, draw the outer cerebral silhouette around the internal subcortical structures.
+    const medialLandmark = (d, lx, ly, text) => {
+      const tx = isRight ? `translate(${lx * 2}, 0) scale(-1, 1)` : '';
+      return `
+        <path d="${d}" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-dasharray="3 3" pointer-events="none" />
+        <g transform="${tx}" pointer-events="none">
+          <text x="${lx}" y="${ly}" fill="rgba(255,255,255,0.28)" font-size="8.5" font-weight="600" font-family="Inter, sans-serif" text-anchor="middle">${text}</text>
+        </g>
+      `;
+    };
+
     const brainSilhouetteSvg = isOutside
       ? `<path d="M 244 238 L 284 236 L 266 286 L 236 286 Z" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.24)" stroke-width="1.3" pointer-events="none" />`
       : `
         <path d="M 72 138 C 72 88, 114 54, 174 48 C 194 46, 214 46, 230 48 C 248 48, 264 50, 278 54 C 318 60, 354 78, 376 108 C 408 134, 420 176, 404 212 C 390 228, 368 232, 348 226 C 294 242, 210 244, 166 222 C 154 206, 162 186, 180 174 C 138 192, 82 184, 72 138 Z" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.28)" stroke-width="1.6" pointer-events="none" />
         <path d="M 244 238 L 284 236 L 266 286 L 236 286 Z" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.24)" stroke-width="1.3" pointer-events="none" />
+        ${medialLandmark('M 246 54 C 296 58, 346 76, 370 112 L 318 138 C 304 114, 278 100, 246 98 Z', 312, 96, 'Precuneus')}
+        ${medialLandmark('M 370 112 C 404 138, 412 178, 396 210 C 378 226, 342 228, 312 216 L 318 138 Z', 364, 172, 'Medial Visual')}
+        ${medialLandmark('M 262 136 C 282 136, 300 148, 298 164 C 296 178, 276 184, 258 176 C 246 168, 246 144, 262 136 Z', 284, 162, 'Thalamus')}
+        ${medialLandmark('M 246 240 L 282 238 L 265 282 L 238 282 Z', 260, 265, 'Brainstem')}
       `;
 
     const mirrorTransform = isRight ? 'translate(480, 0) scale(-1, 1)' : '';
@@ -3528,6 +3788,7 @@
           (t) =>
             t.name.toLowerCase().includes(q) ||
             t.tag.toLowerCase().includes(q) ||
+            formatTaskNum(t.number).includes(q) ||
             `#${t.number}`.includes(q)
         );
         bmOptionList.innerHTML = '';
@@ -3544,7 +3805,7 @@
           optBtn.type = 'button';
           optBtn.dataset.gameId = t.id;
           optBtn.className = `task-option${t.id === selectedTask.id ? ' active' : ''}${q && idx === 0 ? ' highlighted' : ''}`;
-          optBtn.innerHTML = `<span class="task-option-num">#${t.number}</span><span class="task-option-body"><span>${t.name}${hasMap ? '' : ' (Unmapped)'}</span><span class="task-option-tag">${t.tag}</span></span>`;
+          optBtn.innerHTML = `<span class="task-option-num">${formatTaskNum(t.number)}</span><span class="task-option-body"><span>${t.name}${hasMap ? '' : ' (Unmapped)'}</span><span class="task-option-tag">${t.tag}</span></span>`;
           optBtn.addEventListener('click', (e) => {
             e.stopPropagation();
             selectBmGame(t.id);
@@ -3644,7 +3905,7 @@
               <div style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                   <div>
-                    <strong style="font-size:0.86rem;color:var(--text-pure);">#${task.number} ${task.name}</strong>
+                    <strong style="font-size:0.86rem;color:var(--text-pure);">${formatTaskNum(task.number)} ${task.name}</strong>
                     <div style="font-size:0.72rem;color:rgba(255,255,255,0.56);">
                       Weight: <strong style="color:var(--accent-highlight);">w = ${wVal}</strong> · ${isIat ? 'IAT Result' : 'Percentile'}: <strong style="color:${comparablePercentile !== null ? 'var(--accent-highlight)' : 'rgba(255,255,255,0.5)'};">${pctDisplay}</strong>
                     </div>
@@ -4262,6 +4523,16 @@
   function renderOlStatsChart(highlightAccPct = null) {
     const bin = highlightAccPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAccPct - 30) / 5)));
     renderDistributionChart(olStatsChart, objectLocationAccCounts, 1240, bin, 'olAreaGrad', 'Object-Location Memory Accuracy Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
+  }
+
+  function renderBmtStatsChart(highlightLockPct = null) {
+    const bin = highlightLockPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightLockPct - 20) / 5)));
+    renderDistributionChart(bmtStatsChart, bimanualLockCounts, 1180, bin, 'bmtAreaGrad', 'Bimanual Dual-Cursor Tracking Lock Distribution Chart', 14, 1.1, 5, 20, (v) => `${v}%`);
+  }
+
+  function renderPrlStatsChart(highlightScore = null) {
+    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, Math.floor((highlightScore - 25) / 5)));
+    renderDistributionChart(prlStatsChart, prlOptCounts, 1260, bin, 'prlAreaGrad', 'Probabilistic Reversal Learning Reversal Score Distribution Chart', 14, 1.1, 5, 25);
   }
 
   function startNewChimpRun() {
@@ -5233,6 +5504,7 @@
     const trial = fkState.trials[fkState.currentIndex];
     fkState.phase = 'fixation';
     fkTrialCounter.textContent = `TRIAL ${fkState.currentIndex + 1} OF ${fkState.trials.length}`;
+    fkFixation.textContent = '+';
     fkFixation.classList.remove('hidden');
     fkArrows.classList.add('hidden');
     showFlankerScreen('play');
@@ -5345,10 +5617,23 @@
       fkResPercentile.textContent = `${pct.toFixed(1)}%`;
       recordTaskScore('flanker', `${diffMs >= 0 ? '+' : ''}${diffMs} ms`, pct, diffMs, true);
       renderFlankerStatsChart(diffMs);
+      const fkTotalAcc = fkState.records.length > 0
+        ? (fkState.records.filter((r) => !r.timedOut && r.correct).length / fkState.records.length) * 100
+        : 0;
+      const fkRating = renderBragRatingCard('fk-brag-card', {
+        pct,
+        accPct: fkTotalAcc,
+        baselineVal: cong.meanRt,
+        fastVal: 380,
+        slowVal: 720,
+        speedLabel: `Speed (${Math.round(cong.meanRt)} ms)`
+      });
+      saveTaskRunRating('flanker', fkRating);
     } else {
       fkResEffect.textContent = 'Not enough data';
       fkResPercentile.textContent = '—';
       renderFlankerStatsChart(null);
+      renderBragRatingCard('fk-brag-card', null);
     }
 
     const accCost = incong.errorRatePct - cong.errorRatePct;
@@ -5363,7 +5648,29 @@
     fkState.trials = buildShuffledFlankerTrials(prefs.fkMode);
     fkState.currentIndex = 0;
     fkState.records = [];
-    runNextFlankerTrial();
+    fkState.phase = 'countdown';
+
+    fkTrialCounter.textContent = 'GET READY · HANDS ON ← → KEYS';
+    fkArrows.classList.add('hidden');
+    fkFixation.textContent = '3';
+    fkFixation.classList.remove('hidden');
+    showFlankerScreen('play');
+
+    scheduleFlankerTimer(() => {
+      if (fkState.phase !== 'countdown' || activeTask !== 'flanker') return;
+      fkFixation.textContent = '2';
+    }, 800);
+
+    scheduleFlankerTimer(() => {
+      if (fkState.phase !== 'countdown' || activeTask !== 'flanker') return;
+      fkFixation.textContent = '1';
+    }, 1600);
+
+    scheduleFlankerTimer(() => {
+      if (fkState.phase !== 'countdown' || activeTask !== 'flanker') return;
+      fkFixation.textContent = '+';
+      runNextFlankerTrial();
+    }, 2400);
   }
 
   function resetFlankerToStart() {
@@ -5372,6 +5679,7 @@
     fkState.trials = [];
     fkState.currentIndex = 0;
     fkState.records = [];
+    fkFixation.textContent = '+';
     syncFkModeUI(prefs.fkMode);
     showFlankerScreen('start');
   }
@@ -5558,10 +5866,23 @@
       pcResPercentile.textContent = `${pct.toFixed(1)}%`;
       recordTaskScore('posner', `${effectMs >= 0 ? '+' : ''}${effectMs} ms`, pct, effectMs, true);
       renderPosnerStatsChart(effectMs);
+      const pcAccPct = pcState.records.length > 0
+        ? ((pcState.records.length - missedTrials) / pcState.records.length) * 100
+        : 0;
+      const pcRating = renderBragRatingCard('pc-brag-card', {
+        pct,
+        accPct: pcAccPct,
+        baselineVal: validStats.meanRt,
+        fastVal: 300,
+        slowVal: 580,
+        speedLabel: `Speed (${Math.round(validStats.meanRt)} ms)`
+      });
+      saveTaskRunRating('posner', pcRating);
     } else {
       pcResEffect.textContent = 'Not enough data';
       pcResPercentile.textContent = '—';
       renderPosnerStatsChart(null);
+      renderBragRatingCard('pc-brag-card', null);
     }
 
     showPosnerScreen('results');
@@ -6296,10 +6617,21 @@
       vsResPercentile.textContent = `${pct.toFixed(1)}%`;
       recordTaskScore('visualsearch', `${presentFit.slope.toFixed(1)} ms/item`, pct, presentFit.slope, true);
       renderVisualSearchStatsChart(presentFit.slope);
+      const vsBaseRt = presentPoints[0] && presentPoints[0].meanRt !== null ? presentPoints[0].meanRt : null;
+      const vsRating = renderBragRatingCard('vs-brag-card', {
+        pct,
+        accPct: accuracyPct,
+        baselineVal: vsBaseRt,
+        fastVal: 580,
+        slowVal: 1250,
+        speedLabel: vsBaseRt !== null ? `Speed (${Math.round(vsBaseRt)} ms)` : 'Speed'
+      });
+      saveTaskRunRating('visualsearch', vsRating);
     } else {
       vsResPresentSlope.textContent = 'Not enough data';
       vsResPercentile.textContent = '—';
       renderVisualSearchStatsChart(null);
+      renderBragRatingCard('vs-brag-card', null);
     }
 
     vsResAbsentSlope.textContent = absentFit !== null
@@ -6562,10 +6894,21 @@
       mrResPercentile.textContent = `${pct.toFixed(1)}%`;
       recordTaskScore('mentalrotation', `${fit.slope.toFixed(2)} ms/deg`, pct, fit.slope, true);
       renderMentalRotationStatsChart(fit.slope);
+      const mrBaseRt = anglePoints[0] && anglePoints[0].meanRt !== null ? anglePoints[0].meanRt : null;
+      const mrRating = renderBragRatingCard('mr-brag-card', {
+        pct,
+        accPct: accuracyPct,
+        baselineVal: mrBaseRt,
+        fastVal: 750,
+        slowVal: 1700,
+        speedLabel: mrBaseRt !== null ? `Speed (${Math.round(mrBaseRt)} ms)` : 'Speed'
+      });
+      saveTaskRunRating('mentalrotation', mrRating);
     } else {
       mrResSlope.textContent = 'Not enough data';
       mrResPercentile.textContent = '—';
       renderMentalRotationStatsChart(null);
+      renderBragRatingCard('mr-brag-card', null);
     }
 
     mrResAccuracy.textContent = `${accuracyPct.toFixed(1)}%`;
@@ -6896,10 +7239,20 @@
       tsResPercentile.textContent = `${pct.toFixed(1)}%`;
       recordTaskScore('taskswitching', `${switchCost >= 0 ? '+' : ''}${switchCost} ms`, pct, switchCost, true);
       renderTaskSwitchingStatsChart(switchCost);
+      const tsRating = renderBragRatingCard('ts-brag-card', {
+        pct,
+        accPct: overallAccPct,
+        baselineVal: repeatMeanRt,
+        fastVal: 550,
+        slowVal: 1150,
+        speedLabel: `Speed (${Math.round(repeatMeanRt)} ms)`
+      });
+      saveTaskRunRating('taskswitching', tsRating);
     } else {
       tsResSwitchCost.textContent = 'Not enough data';
       tsResPercentile.textContent = '—';
       renderTaskSwitchingStatsChart(null);
+      renderBragRatingCard('ts-brag-card', null);
     }
 
     showTaskSwitchingScreen('results');
@@ -7102,10 +7455,20 @@
       stResPercentile.textContent = `${pct.toFixed(1)}%`;
       recordTaskScore('stroop', `${effectMs >= 0 ? '+' : ''}${effectMs} ms`, pct, effectMs, true);
       renderStroopStatsChart(effectMs);
+      const stRating = renderBragRatingCard('st-brag-card', {
+        pct,
+        accPct: overallAccPct,
+        baselineVal: cong.meanRt,
+        fastVal: 520,
+        slowVal: 1000,
+        speedLabel: `Speed (${Math.round(cong.meanRt)} ms)`
+      });
+      saveTaskRunRating('stroop', stRating);
     } else {
       stResEffect.textContent = 'Not enough data';
       stResPercentile.textContent = '—';
       renderStroopStatsChart(null);
+      renderBragRatingCard('st-brag-card', null);
     }
 
     showStroopScreen('results');
@@ -8158,6 +8521,15 @@
       true
     );
     renderTrailMakingStatsChart(diffSec);
+    const tmtRating = renderBragRatingCard('tmt-brag-card', {
+      pct,
+      accPct: Math.max(0, 100 - totalMistakes * 5),
+      baselineVal: tmtState.timeASec,
+      fastVal: 20,
+      slowVal: 50,
+      speedLabel: `Part A (${tmtState.timeASec.toFixed(1)} s)`
+    });
+    saveTaskRunRating('trailmaking', tmtRating);
 
     hideAllScreens();
     tmtScreenResults.classList.remove('hidden');
@@ -9205,6 +9577,7 @@
      LEFT-HAND MELODY & RHYTHM IMPLEMENTATION
      ========================================================= */
   const MT_NOTE_FREQS = [261.63, 329.63, 392.00, 493.88]; // C4, E4, G4, B4
+  const MT_NOTE_LABELS = ['A (C4)', 'S (E4)', 'D (G4)', 'F (B4)'];
   const MT_TRIAL_LENGTHS = [4, 4, 5, 5, 6, 7];
   const MT_IOI_POOL = [340, 440, 580, 700];
 
@@ -9239,7 +9612,10 @@
   function setMtPadsEnabled(enabled) {
     mtPadGrid.querySelectorAll('.mt-pad-btn').forEach((btn) => {
       btn.disabled = !enabled;
-      if (!enabled) btn.classList.remove('pressed');
+      if (!enabled) {
+        btn.classList.remove('pressed');
+        btn.classList.remove('lit');
+      }
     });
   }
 
@@ -9297,8 +9673,13 @@
     scheduleMtTimer(() => {
       if (activeTask !== 'melodytap' || mtState.phase !== 'listen') return;
       mtState.phase = 'tap';
-      mtPhasePill.textContent = 'Your Turn · Tap Left Hand (A S D F)';
+      const firstNoteIdx = notes[0];
+      mtPhasePill.textContent = `Your Turn · 1st Note: ${MT_NOTE_LABELS[firstNoteIdx] || ''}`;
       setMtPadsEnabled(true);
+      const padBtns = mtPadGrid.querySelectorAll('.mt-pad-btn');
+      if (padBtns[firstNoteIdx]) {
+        padBtns[firstNoteIdx].classList.add('lit');
+      }
       renderMtBeatDots(len, -1, 0);
     }, cursorMs + 420);
   }
@@ -9313,6 +9694,9 @@
     playMelodyPadNote(padIdx, 0.2);
 
     const padBtns = mtPadGrid.querySelectorAll('.mt-pad-btn');
+    if (mtState.userNotes.length === 1) {
+      padBtns.forEach((btn) => btn.classList.remove('lit'));
+    }
     if (padBtns[padIdx]) {
       padBtns[padIdx].classList.add('pressed');
       scheduleMtTimer(() => {
@@ -9611,6 +9995,450 @@
     olState.records = [];
     hideAllScreens();
     olScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     BIMANUAL DUAL-CURSOR TRACKING IMPLEMENTATION
+     ========================================================= */
+  function drawBmtFrame(countdownText = null) {
+    if (!bmtCanvas) return;
+    const ctx = bmtCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const W = bmtCanvas.width;
+    const H = bmtCanvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    ctx.fillStyle = 'rgba(255, 209, 84, 0.03)';
+    ctx.fillRect(0, 0, W / 2, H);
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.03)';
+    ctx.fillRect(W / 2, 0, W / 2, H);
+
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 12);
+    ctx.lineTo(W / 2, H - 12);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - 8, H / 2);
+    ctx.lineTo(W / 2 + 8, H / 2);
+    ctx.moveTo(W / 2, H / 2 - 8);
+    ctx.lineTo(W / 2, H / 2 + 8);
+    ctx.stroke();
+
+    const r = bmtState.targetRadius;
+    const dL = Math.hypot(bmtState.leftCursor.x - bmtState.leftTarget.x, bmtState.leftCursor.y - bmtState.leftTarget.y);
+    const dR = Math.hypot(bmtState.rightCursor.x - bmtState.rightTarget.x, bmtState.rightCursor.y - bmtState.rightTarget.y);
+    const inL = dL <= r;
+    const inR = dR <= r;
+
+    const drawTarget = (pos, color, inside) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = inside ? 'rgba(52, 211, 153, 0.18)' : 'rgba(255, 255, 255, 0.04)';
+      ctx.fill();
+      ctx.lineWidth = inside ? 3 : 2;
+      ctx.strokeStyle = inside ? '#34d399' : color;
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    drawTarget(bmtState.leftTarget, 'rgba(255, 209, 84, 0.85)', inL);
+    drawTarget(bmtState.rightTarget, 'rgba(56, 189, 248, 0.85)', inR);
+
+    const drawCursor = (pos, fill, label) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+      ctx.font = '700 10px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+      ctx.textAlign = 'center';
+      ctx.fillText(label, pos.x, pos.y - 14);
+      ctx.restore();
+    };
+
+    drawCursor(bmtState.leftCursor, '#ffd154', 'WASD');
+    drawCursor(bmtState.rightCursor, '#38bdf8', 'MOUSE');
+
+    if (countdownText !== null) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(10, 16, 28, 0.56)';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 34px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(countdownText, W / 2, H / 2 - 10);
+      ctx.font = '600 13px Inter, sans-serif';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+      ctx.fillText('Left Hand on W A S D · Right Hand on Mouse', W / 2, H / 2 + 26);
+      ctx.restore();
+    }
+  }
+
+  function updateBmtTargets(tSec, roundIdx) {
+    const speedScale = 1 + roundIdx * 0.22;
+    const pA = bmtState.seedPhaseA;
+    const pB = bmtState.seedPhaseB;
+
+    bmtState.leftTarget.x = 164 + 104 * Math.sin(tSec * 0.95 * speedScale + pA) * Math.cos(tSec * 0.37 + pB);
+    bmtState.leftTarget.y = 170 + 108 * Math.sin(tSec * 1.28 * speedScale + pB + 0.9);
+
+    bmtState.rightTarget.x = 476 + 104 * Math.cos(tSec * 1.18 * speedScale + pB * 1.3);
+    bmtState.rightTarget.y = 170 + 108 * Math.sin(tSec * 0.82 * speedScale + pA * 1.7 + 1.4) * Math.cos(tSec * 0.45);
+  }
+
+  function startBmtRound() {
+    clearBmtTimers();
+    if (bmtState.roundIndex >= bmtState.totalRounds) {
+      finishBmtRun();
+      return;
+    }
+
+    bmtState.phase = 'countdown';
+    bmtState.roundElapsedMs = 0;
+    bmtState.seedPhaseA = Math.random() * Math.PI * 2;
+    bmtState.seedPhaseB = Math.random() * Math.PI * 2;
+    updateBmtTargets(0, bmtState.roundIndex);
+    bmtState.leftCursor.x = bmtState.leftTarget.x;
+    bmtState.leftCursor.y = bmtState.leftTarget.y;
+    bmtState.rightCursor.x = bmtState.rightTarget.x;
+    bmtState.rightCursor.y = bmtState.rightTarget.y;
+
+    bmtState.roundStats = {
+      frames: 0,
+      bothIn: 0,
+      leftIn: 0,
+      rightIn: 0,
+      leftErrSum: 0,
+      rightErrSum: 0
+    };
+
+    bmtRoundPill.textContent = `Round ${bmtState.roundIndex + 1} / ${bmtState.totalRounds}`;
+    bmtTimerPill.textContent = `${(bmtState.roundDurationMs / 1000).toFixed(1)}s`;
+    bmtLockPill.textContent = '0%';
+    hideAllScreens();
+    bmtScreenPlay.classList.remove('hidden');
+
+    drawBmtFrame(`Round ${bmtState.roundIndex + 1} · 2`);
+    scheduleBmtTimer(() => {
+      if (activeTask !== 'bimanual' || bmtState.phase !== 'countdown') return;
+      drawBmtFrame(`Round ${bmtState.roundIndex + 1} · 1`);
+    }, 850);
+
+    scheduleBmtTimer(() => {
+      if (activeTask !== 'bimanual' || bmtState.phase !== 'countdown') return;
+      bmtState.phase = 'play';
+      bmtState.lastFrameTs = performance.now();
+      const tick = (now) => {
+        if (activeTask !== 'bimanual' || bmtState.phase !== 'play') return;
+        const dtMs = Math.min(50, Math.max(0, now - bmtState.lastFrameTs));
+        bmtState.lastFrameTs = now;
+        bmtState.roundElapsedMs += dtMs;
+
+        const dtSec = dtMs / 1000;
+        const moveSpeed = 245;
+        let dx = (bmtState.keys.d ? 1 : 0) - (bmtState.keys.a ? 1 : 0);
+        let dy = (bmtState.keys.s ? 1 : 0) - (bmtState.keys.w ? 1 : 0);
+        if (dx !== 0 && dy !== 0) {
+          const inv = 1 / Math.SQRT2;
+          dx *= inv;
+          dy *= inv;
+        }
+        bmtState.leftCursor.x = Math.max(14, Math.min(310, bmtState.leftCursor.x + dx * moveSpeed * dtSec));
+        bmtState.leftCursor.y = Math.max(14, Math.min(326, bmtState.leftCursor.y + dy * moveSpeed * dtSec));
+
+        updateBmtTargets(bmtState.roundElapsedMs / 1000, bmtState.roundIndex);
+
+        const dL = Math.hypot(bmtState.leftCursor.x - bmtState.leftTarget.x, bmtState.leftCursor.y - bmtState.leftTarget.y);
+        const dR = Math.hypot(bmtState.rightCursor.x - bmtState.rightTarget.x, bmtState.rightCursor.y - bmtState.rightTarget.y);
+        const inL = dL <= bmtState.targetRadius;
+        const inR = dR <= bmtState.targetRadius;
+
+        const st = bmtState.roundStats;
+        st.frames += 1;
+        if (inL) st.leftIn += 1;
+        if (inR) st.rightIn += 1;
+        if (inL && inR) st.bothIn += 1;
+        st.leftErrSum += dL;
+        st.rightErrSum += dR;
+
+        const remSec = Math.max(0, (bmtState.roundDurationMs - bmtState.roundElapsedMs) / 1000);
+        bmtTimerPill.textContent = `${remSec.toFixed(1)}s`;
+        bmtLockPill.textContent = `${Math.round((st.bothIn / Math.max(1, st.frames)) * 100)}%`;
+
+        drawBmtFrame(null);
+
+        if (bmtState.roundElapsedMs >= bmtState.roundDurationMs) {
+          bmtState.records.push(st);
+          bmtState.roundIndex += 1;
+          playChimpTone('pick', 8);
+          startBmtRound();
+          return;
+        }
+
+        bmtState.rafId = requestAnimationFrame(tick);
+      };
+      bmtState.rafId = requestAnimationFrame(tick);
+    }, 1700);
+  }
+
+  function finishBmtRun() {
+    clearBmtTimers();
+    bmtState.phase = 'results';
+
+    const totFrames = Math.max(1, bmtState.records.reduce((a, r) => a + r.frames, 0));
+    const totBoth = bmtState.records.reduce((a, r) => a + r.bothIn, 0);
+    const totLeft = bmtState.records.reduce((a, r) => a + r.leftIn, 0);
+    const totRight = bmtState.records.reduce((a, r) => a + r.rightIn, 0);
+    const meanLeftErr = bmtState.records.reduce((a, r) => a + r.leftErrSum, 0) / totFrames;
+    const meanRightErr = bmtState.records.reduce((a, r) => a + r.rightErrSum, 0) / totFrames;
+    const meanDualErr = (meanLeftErr + meanRightErr) / 2;
+
+    const dualLockPct = (totBoth / totFrames) * 100;
+    const leftPct = (totLeft / totFrames) * 100;
+    const rightPct = (totRight / totFrames) * 100;
+
+    const binIndex = Math.max(0, Math.min(bimanualLockCounts.length - 1, Math.floor((dualLockPct - 20) / 5)));
+    const pct = computePercentileFromCounts(bimanualLockCounts, binIndex);
+
+    bmtResLock.textContent = `${dualLockPct.toFixed(1)}%`;
+    bmtResPercentile.textContent = `${pct.toFixed(1)}%`;
+    bmtResErr.textContent = `${Math.round(meanDualErr)} px`;
+    bmtResLeftPct.textContent = `${leftPct.toFixed(1)}%`;
+    bmtResLeftErr.textContent = `${Math.round(meanLeftErr)} px`;
+    bmtResRightPct.textContent = `${rightPct.toFixed(1)}%`;
+    bmtResRightErr.textContent = `${Math.round(meanRightErr)} px`;
+
+    recordTaskScore('bimanual', `${dualLockPct.toFixed(1)}% Dual Lock`, pct, dualLockPct, false);
+    renderBmtStatsChart(dualLockPct);
+
+    hideAllScreens();
+    bmtScreenResults.classList.remove('hidden');
+    bmtRunAgainBtn.focus();
+  }
+
+  function startNewBmtRun() {
+    clearBmtTimers();
+    bmtState.roundIndex = 0;
+    bmtState.records = [];
+    bmtState.keys = { w: false, a: false, s: false, d: false };
+    startBmtRound();
+  }
+
+  function resetBmtToStart() {
+    clearBmtTimers();
+    bmtState.phase = 'start';
+    bmtState.roundIndex = 0;
+    bmtState.records = [];
+    bmtState.keys = { w: false, a: false, s: false, d: false };
+    hideAllScreens();
+    bmtScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     PROBABILISTIC REVERSAL LEARNING (PRL) IMPLEMENTATION
+     ========================================================= */
+  const PRL_STIMULI = [
+    { glyph: '◆', name: 'Amber Prism', color: '#ffd154' },
+    { glyph: '●', name: 'Cyan Orb', color: '#38bdf8' }
+  ];
+
+  function runNextPrlTrial() {
+    clearPrlTimers();
+    if (prlState.trialIndex >= prlState.totalTrials) {
+      finishPrlRun();
+      return;
+    }
+
+    if (prlState.reversalTrials.includes(prlState.trialIndex)) {
+      prlState.highStim = 1 - prlState.highStim;
+    }
+
+    const swapSides = Math.random() < 0.5;
+    prlState.leftStim = swapSides ? 1 : 0;
+    prlState.rightStim = swapSides ? 0 : 1;
+    prlState.phase = 'choice';
+
+    const sL = PRL_STIMULI[prlState.leftStim];
+    const sR = PRL_STIMULI[prlState.rightStim];
+
+    prlLeftGlyph.textContent = sL.glyph;
+    prlLeftGlyph.style.color = sL.color;
+    prlLeftName.textContent = sL.name;
+    prlRightGlyph.textContent = sR.glyph;
+    prlRightGlyph.style.color = sR.color;
+    prlRightName.textContent = sR.name;
+
+    prlLeftBtn.disabled = false;
+    prlRightBtn.disabled = false;
+    prlLeftBtn.classList.remove('win-flash', 'loss-flash');
+    prlRightBtn.classList.remove('win-flash', 'loss-flash');
+
+    prlTrialPill.textContent = `Trial ${prlState.trialIndex + 1} / ${prlState.totalTrials}`;
+    prlPointsPill.textContent = prlState.points >= 0 ? `+${prlState.points}` : String(prlState.points);
+    prlFeedbackBanner.textContent = 'Choose the higher-value symbol';
+    prlFeedbackBanner.className = 'prl-feedback-banner';
+
+    hideAllScreens();
+    prlScreenPlay.classList.remove('hidden');
+  }
+
+  function handlePrlChoice(side) {
+    if (activeTask !== 'prl' || prlState.phase !== 'choice') return;
+    prlState.phase = 'feedback';
+    prlLeftBtn.disabled = true;
+    prlRightBtn.disabled = true;
+
+    const chosenStim = side === 'left' ? prlState.leftStim : prlState.rightStim;
+    const isOptimal = chosenStim === prlState.highStim;
+    const winProb = isOptimal ? 0.8 : 0.2;
+    const isWin = Math.random() < winProb;
+
+    prlState.points += isWin ? 10 : -10;
+    prlPointsPill.textContent = prlState.points >= 0 ? `+${prlState.points}` : String(prlState.points);
+
+    const chosenBtn = side === 'left' ? prlLeftBtn : prlRightBtn;
+    chosenBtn.classList.add(isWin ? 'win-flash' : 'loss-flash');
+
+    prlFeedbackBanner.textContent = isWin ? '+10 pts · Reward!' : '−10 pts · Loss';
+    prlFeedbackBanner.className = `prl-feedback-banner ${isWin ? 'win' : 'loss'}`;
+    playChimpTone(isWin ? 'pick' : 'error', isWin ? 8 : 3);
+
+    prlState.records.push({
+      trialIndex: prlState.trialIndex,
+      highStim: prlState.highStim,
+      chosenStim,
+      isOptimal,
+      isWin
+    });
+
+    schedulePrlTimer(() => {
+      if (activeTask !== 'prl') return;
+      prlState.trialIndex += 1;
+      runNextPrlTrial();
+    }, 560);
+  }
+
+  function finishPrlRun() {
+    clearPrlTimers();
+    prlState.phase = 'results';
+
+    const total = Math.max(1, prlState.records.length);
+    const optCount = prlState.records.filter((r) => r.isOptimal).length;
+    const optPct = (optCount / total) * 100;
+
+    // Perseverative errors: consecutive non-optimal choices immediately following each reversal
+    let persevErrors = 0;
+    let reversalsCleared = 0;
+    prlState.reversalTrials.forEach((revIdx) => {
+      let postStreak = 0;
+      let switchedAfterRev = false;
+      for (let i = revIdx; i < prlState.records.length && i < revIdx + 12; i++) {
+        const rec = prlState.records[i];
+        if (!rec.isOptimal && !switchedAfterRev) {
+          postStreak += 1;
+        } else if (rec.isOptimal) {
+          switchedAfterRev = true;
+        }
+      }
+      persevErrors += Math.max(0, postStreak - 1);
+      if (switchedAfterRev) reversalsCleared += 1;
+    });
+
+    let winOpportunities = 0;
+    let winStays = 0;
+    let lossOpportunities = 0;
+    let loseShifts = 0;
+    for (let i = 1; i < prlState.records.length; i++) {
+      const prev = prlState.records[i - 1];
+      const curr = prlState.records[i];
+      if (prev.isWin) {
+        winOpportunities += 1;
+        if (curr.chosenStim === prev.chosenStim) winStays += 1;
+      } else {
+        lossOpportunities += 1;
+        if (curr.chosenStim !== prev.chosenStim) loseShifts += 1;
+      }
+    }
+
+    const winStayPct = winOpportunities > 0 ? (winStays / winOpportunities) * 100 : 0;
+    const loseShiftPct = lossOpportunities > 0 ? (loseShifts / lossOpportunities) * 100 : 0;
+
+    // Score reversal flexibility & low perseveration (vmPFC/OFC) separately from lose-shift noise sensitivity
+    const reversalScore = (reversalsCleared / Math.max(1, prlState.reversalTrials.length)) * 45;
+    const persevScore = Math.max(0, 35 - persevErrors * 3.5);
+    const optBonus = Math.max(0, Math.min(20, ((optPct - 50) / 35) * 20));
+    const flexScore = Math.round(Math.max(0, Math.min(100, reversalScore + persevScore + optBonus)));
+
+    const binIndex = Math.max(0, Math.min(prlOptCounts.length - 1, Math.floor((flexScore - 25) / 5)));
+    const pct = computePercentileFromCounts(prlOptCounts, binIndex);
+
+    prlResOpt.textContent = `${flexScore} / 100`;
+    prlResPercentile.textContent = `${pct.toFixed(1)}%`;
+    prlResPoints.textContent = `${optPct.toFixed(1)}%`;
+    prlResPersev.textContent = String(persevErrors);
+    prlResReversals.textContent = `${reversalsCleared} / ${prlState.reversalTrials.length}`;
+    prlResWinStay.textContent = `${winStayPct.toFixed(1)}%`;
+    prlResLoseShift.textContent = `${loseShiftPct.toFixed(1)}%`;
+
+    const profileCard = document.getElementById('prl-profile-card');
+    if (profileCard) {
+      const persevClass = persevErrors <= 4 ? 'good' : persevErrors <= 8 ? 'warn' : 'bad';
+      const persevTag = persevErrors <= 4 ? 'Low Perseveration' : persevErrors <= 8 ? 'Moderate Perseveration' : 'High Perseveration';
+      const stratClass = loseShiftPct <= 35 ? 'good' : loseShiftPct <= 55 ? 'warn' : 'bad';
+      const stratTag = loseShiftPct <= 35 ? 'Steady (Noise-Tolerant)' : loseShiftPct <= 55 ? 'Moderate Lose-Shift' : 'Noise-Sensitive (High Lose-Shift)';
+      profileCard.innerHTML = `
+        <div class="brag-rating-left">
+          <span class="brag-rating-kicker">Profile</span>
+          <span class="brag-rating-score">${reversalsCleared}/${prlState.reversalTrials.length} <small>Rev</small></span>
+        </div>
+        <div class="brag-rating-badges">
+          <span class="brag-badge ${persevClass}">vmPFC: ${persevTag}</span>
+          <span class="brag-badge ${stratClass}">Strategy: ${stratTag}</span>
+        </div>
+      `;
+      profileCard.classList.remove('hidden');
+    }
+
+    recordTaskScore('prl', `${flexScore}/100 (${persevErrors} persev)`, pct, flexScore, false);
+    renderPrlStatsChart(flexScore);
+
+    hideAllScreens();
+    prlScreenResults.classList.remove('hidden');
+    prlRunAgainBtn.focus();
+  }
+
+  function startNewPrlRun() {
+    clearPrlTimers();
+    prlState.trialIndex = 0;
+    prlState.highStim = Math.random() < 0.5 ? 0 : 1;
+    prlState.points = 0;
+    prlState.records = [];
+    runNextPrlTrial();
+  }
+
+  function resetPrlToStart() {
+    clearPrlTimers();
+    prlState.phase = 'start';
+    prlState.trialIndex = 0;
+    prlState.points = 0;
+    prlState.records = [];
+    hideAllScreens();
+    prlScreenStart.classList.remove('hidden');
   }
 
   /* =========================================================
@@ -10123,6 +10951,35 @@
       return;
     }
 
+    if (activeTask === 'bimanual') {
+      const k = e.key.toLowerCase();
+      if (k === 'w' || k === 'a' || k === 's' || k === 'd') {
+        bmtState.keys[k] = true;
+        if (bmtState.phase === 'play' || bmtState.phase === 'countdown') e.preventDefault();
+      } else if ((e.key === 'Enter' || e.key === ' ') && (bmtState.phase === 'start' || bmtState.phase === 'results')) {
+        e.preventDefault();
+        startNewBmtRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'prl') {
+      if (e.repeat) return;
+      if (prlState.phase === 'choice') {
+        if (e.key === 'ArrowLeft' || e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          handlePrlChoice('left');
+        } else if (e.key === 'ArrowRight' || e.key === 'j' || e.key === 'J') {
+          e.preventDefault();
+          handlePrlChoice('right');
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (prlState.phase === 'start' || prlState.phase === 'results')) {
+        e.preventDefault();
+        startNewPrlRun();
+      }
+      return;
+    }
+
     if (chimpState.phase === 'intermission') {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -10507,6 +11364,8 @@
     else if (activeTask === 'visualtracking') resetMotToStart();
     else if (activeTask === 'melodytap') resetMtToStart();
     else if (activeTask === 'objectlocation') resetOlToStart();
+    else if (activeTask === 'bimanual') resetBmtToStart();
+    else if (activeTask === 'prl') resetPrlToStart();
     else resetIatToStart();
   }
 
@@ -10975,6 +11834,92 @@
   olStartBtn.addEventListener('click', startNewOlRun);
   olRunAgainBtn.addEventListener('click', startNewOlRun);
 
+  bmtStartBtn.addEventListener('click', startNewBmtRun);
+  bmtRunAgainBtn.addEventListener('click', startNewBmtRun);
+
+  prlStartBtn.addEventListener('click', startNewPrlRun);
+  prlRunAgainBtn.addEventListener('click', startNewPrlRun);
+  prlLeftBtn.addEventListener('click', () => handlePrlChoice('left'));
+  prlRightBtn.addEventListener('click', () => handlePrlChoice('right'));
+  if (bmtCanvas) {
+    let leftTouchId = null;
+    let rightTouchId = null;
+
+    const toCanvasCoords = (clientX, clientY) => {
+      const rect = bmtCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return null;
+      return {
+        x: ((clientX - rect.left) / rect.width) * bmtCanvas.width,
+        y: ((clientY - rect.top) / rect.height) * bmtCanvas.height
+      };
+    };
+
+    const updateBmtRightPointer = (clientX, clientY) => {
+      if (activeTask !== 'bimanual' || (bmtState.phase !== 'play' && bmtState.phase !== 'countdown')) return;
+      const pt = toCanvasCoords(clientX, clientY);
+      if (!pt) return;
+      bmtState.rightCursor.x = Math.max(330, Math.min(626, pt.x));
+      bmtState.rightCursor.y = Math.max(14, Math.min(326, pt.y));
+    };
+
+    bmtCanvas.addEventListener('mousemove', (e) => updateBmtRightPointer(e.clientX, e.clientY));
+    bmtCanvas.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      updateBmtRightPointer(e.clientX, e.clientY);
+    });
+
+    const handleBmtTouches = (e) => {
+      if (activeTask !== 'bimanual' || (bmtState.phase !== 'play' && bmtState.phase !== 'countdown')) return;
+      e.preventDefault();
+
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        const t = e.changedTouches[i];
+        const pt = toCanvasCoords(t.clientX, t.clientY);
+        if (!pt) continue;
+
+        if (e.type === 'touchstart') {
+          if (pt.x < bmtCanvas.width / 2 && leftTouchId === null) {
+            leftTouchId = t.identifier;
+          } else if (pt.x >= bmtCanvas.width / 2 && rightTouchId === null) {
+            rightTouchId = t.identifier;
+          }
+        }
+      }
+
+      for (let i = 0; i < e.touches.length; i++) {
+        const t = e.touches[i];
+        const pt = toCanvasCoords(t.clientX, t.clientY);
+        if (!pt) continue;
+        if (t.identifier === leftTouchId) {
+          bmtState.leftCursor.x = Math.max(14, Math.min(310, pt.x));
+          bmtState.leftCursor.y = Math.max(14, Math.min(326, pt.y));
+        } else if (t.identifier === rightTouchId) {
+          bmtState.rightCursor.x = Math.max(330, Math.min(626, pt.x));
+          bmtState.rightCursor.y = Math.max(14, Math.min(326, pt.y));
+        }
+      }
+
+      if (e.type === 'touchend' || e.type === 'touchcancel') {
+        for (let i = 0; i < e.changedTouches.length; i++) {
+          const id = e.changedTouches[i].identifier;
+          if (id === leftTouchId) leftTouchId = null;
+          if (id === rightTouchId) rightTouchId = null;
+        }
+      }
+    };
+
+    bmtCanvas.addEventListener('touchstart', handleBmtTouches, { passive: false });
+    bmtCanvas.addEventListener('touchmove', handleBmtTouches, { passive: false });
+    bmtCanvas.addEventListener('touchend', handleBmtTouches, { passive: false });
+    bmtCanvas.addEventListener('touchcancel', handleBmtTouches, { passive: false });
+  }
+  window.addEventListener('keyup', (e) => {
+    const k = e.key.toLowerCase();
+    if (k === 'w' || k === 'a' || k === 's' || k === 'd') {
+      bmtState.keys[k] = false;
+    }
+  });
+
   // Customize Drawer Sliders & Pills
   cfgStartLevel.addEventListener('input', () => {
     draftPrefs.startLevel = Number(cfgStartLevel.value);
@@ -11189,6 +12134,8 @@
   renderMotStatsChart();
   renderMtStatsChart();
   renderOlStatsChart();
+  renderBmtStatsChart();
+  renderPrlStatsChart();
   updateChimpBoardDimensions();
   updateVisualBoardDimensions();
   updateSequenceBoardDimensions();

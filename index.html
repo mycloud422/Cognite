@@ -29,7 +29,7 @@
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
             <span class="task-dropdown-trigger-left">
-              <span class="task-trigger-num" id="task-current-num">#1</span>
+              <span class="task-trigger-num" id="task-current-num">#01</span>
               <span class="task-trigger-body">
                 <span id="task-current-label">Chimp Test</span>
                 <span id="task-current-tag">Ordered Spatial Memory</span>
@@ -97,6 +97,76 @@
     <div class="timer-bar-wrap hidden" id="timer-bar-wrap" aria-hidden="true">
       <div class="timer-bar-fill" id="timer-bar-fill"></div>
     </div>
+
+    <!-- =========================================================
+         BIMANUAL DUAL-CURSOR TRACKING SCREENS (CORPUS CALLOSUM)
+         ========================================================= -->
+    <section class="center-screen hidden" id="bmt-screen-start" style="max-width: 680px;" aria-label="Bimanual Dual-Cursor Tracking Start Screen">
+      <div class="hero-icon-number" style="font-size: 1.55rem; gap: 14px;" aria-hidden="true">
+        <span style="color:var(--btn-gold);">W A S D</span>
+        <span style="opacity:0.45;">|</span>
+        <span style="color:#38bdf8;">MOUSE</span>
+      </div>
+      <h1 class="hero-title">Bimanual Dual-Cursor Tracking</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        Control <strong>two independent cursors at once</strong> across 3 rounds (12s each). Steer the <strong>Gold</strong> cursor inside the left target with <strong>W A S D</strong> (or left thumb on touch) while keeping the <strong>Cyan</strong> cursor inside the right target with your <strong>Mouse / Right Thumb</strong>.
+      </p>
+      <button type="button" class="btn-cta" id="bmt-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="bmt-screen-play" style="max-width: 720px;" aria-label="Bimanual Dual-Cursor Tracking Arena">
+      <div class="tmt-topbar" style="max-width: 640px; margin-bottom: 8px;">
+        <span class="tmt-pill" id="bmt-round-pill">Round 1 / 3</span>
+        <span class="tmt-pill">Time: <strong id="bmt-timer-pill" style="color:var(--text-pure);">12.0s</strong></span>
+        <span class="tmt-pill">Dual Lock: <strong id="bmt-lock-pill" style="color:var(--accent-highlight);">0%</strong></span>
+      </div>
+
+      <div class="bmt-arena-wrap">
+        <canvas id="bmt-canvas" class="bmt-canvas" width="640" height="340"></canvas>
+      </div>
+
+      <div class="bmt-legend-row">
+        <span class="bmt-legend-item"><span class="bmt-dot" style="background:var(--btn-gold);"></span>Left Hand: <strong>W A S D</strong></span>
+        <span class="bmt-legend-item"><span class="bmt-dot" style="background:#38bdf8;"></span>Right Hand: <strong>Mouse / Pointer</strong></span>
+      </div>
+    </section>
+
+    <section class="center-screen hidden" id="bmt-screen-results" style="max-width: 660px;" aria-label="Bimanual Dual-Cursor Tracking Results">
+      <div class="stat-kicker">Bimanual Dual-Cursor Tracking · Corpus Callosum Summary</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">Dual-Lock Time</div>
+          <div class="meta-val" id="bmt-res-lock">64.2%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="bmt-res-percentile">56.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Mean Dual Error</div>
+          <div class="meta-val" id="bmt-res-err">28 px</div>
+        </div>
+      </div>
+
+      <div class="fk-results-grid" style="max-width: 540px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Left Hand (W A S D · R M1/S1)</div>
+          <div class="fk-stat-line"><span>On-Target Time</span><strong id="bmt-res-left-pct">74.5%</strong></div>
+          <div class="fk-stat-line"><span>Mean Distance</span><strong id="bmt-res-left-err">26 px</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Right Hand (Mouse · L M1/S1)</div>
+          <div class="fk-stat-line"><span>On-Target Time</span><strong id="bmt-res-right-pct">81.2%</strong></div>
+          <div class="fk-stat-line"><span>Mean Distance</span><strong id="bmt-res-right-err">21 px</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="bmt-run-again-btn">Run Again</button>
+      </div>
+    </section>
 
     <!-- =========================================================
          CHIMP TEST SCREENS
@@ -595,6 +665,8 @@
           <div class="meta-val" id="fk-res-cost">+0.0%</div>
         </div>
       </div>
+
+      <div class="brag-rating-card hidden" id="fk-brag-card"></div>
       <div class="fk-results-grid">
         <div class="fk-stat-card">
           <div class="fk-stat-card-title">Congruent (←←←←← / →→→→→)</div>
@@ -671,6 +743,8 @@
           <div class="meta-val" id="pc-res-missed">0</div>
         </div>
       </div>
+
+      <div class="brag-rating-card hidden" id="pc-brag-card"></div>
       <div class="fk-results-grid">
         <div class="fk-stat-card">
           <div class="fk-stat-card-title">Valid Cue (80%)</div>
@@ -686,6 +760,83 @@
       <div class="cta-row">
         <button type="button" class="btn-cta" id="pc-run-again-btn">Run Again</button>
         <button type="button" class="btn-secondary" id="pc-results-customize-btn">Customize</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         PROBABILISTIC REVERSAL LEARNING (PRL) SCREENS (vmPFC / OFC)
+         ========================================================= -->
+    <section class="center-screen hidden" id="prl-screen-start" style="max-width: 660px;" aria-label="Probabilistic Reversal Learning Start Screen">
+      <div class="hero-icon-number" style="font-size: 2rem; gap: 14px;" aria-hidden="true">
+        <span style="color:var(--btn-gold);">◆</span>
+        <span style="opacity:0.45;">vs</span>
+        <span style="color:#38bdf8;">●</span>
+      </div>
+      <h1 class="hero-title">Probabilistic Reversal Learning</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        One symbol pays out <strong>80%</strong> of the time and the other only <strong>20%</strong>. Pick with <strong>← / →</strong> (or <strong>F / J</strong>, or click) to learn the better symbol—but stay alert: the payout rule <strong>reverses</strong> without warning! (60 trials)
+      </p>
+      <button type="button" class="btn-cta" id="prl-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="prl-screen-play" style="max-width: 640px;" aria-label="Probabilistic Reversal Learning Trial">
+      <div class="tmt-topbar" style="max-width: 480px; margin-bottom: 10px;">
+        <span class="tmt-pill" id="prl-trial-pill">Trial 1 / 60</span>
+        <span class="tmt-pill">Points: <strong id="prl-points-pill" style="color:var(--accent-highlight);">0</strong></span>
+      </div>
+
+      <div class="prl-feedback-banner" id="prl-feedback-banner" aria-live="polite">Choose the higher-value symbol</div>
+
+      <div class="prl-cards-row" id="prl-cards-row">
+        <button type="button" class="prl-card" id="prl-left-btn" data-side="left" aria-label="Left Symbol">
+          <span class="prl-card-glyph" id="prl-left-glyph">◆</span>
+          <span class="prl-card-name" id="prl-left-name">Amber Prism</span>
+          <span class="prl-card-key">Key ← / F</span>
+        </button>
+        <button type="button" class="prl-card" id="prl-right-btn" data-side="right" aria-label="Right Symbol">
+          <span class="prl-card-glyph" id="prl-right-glyph">●</span>
+          <span class="prl-card-name" id="prl-right-name">Cyan Orb</span>
+          <span class="prl-card-key">Key → / J</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="center-screen hidden" id="prl-screen-results" style="max-width: 660px;" aria-label="Probabilistic Reversal Learning Results">
+      <div class="stat-kicker">Probabilistic Reversal Learning · vmPFC / OFC Summary</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">Reversal Score</div>
+          <div class="meta-val" id="prl-res-opt">71 / 100</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="prl-res-percentile">58.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Optimal Choice</div>
+          <div class="meta-val" id="prl-res-points">76.7%</div>
+        </div>
+      </div>
+
+      <div class="brag-rating-card hidden" id="prl-profile-card"></div>
+
+      <div class="fk-results-grid" style="max-width: 540px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Reversal Flexibility (vmPFC / OFC)</div>
+          <div class="fk-stat-line"><span>Perseverative Errors</span><strong id="prl-res-persev">3</strong></div>
+          <div class="fk-stat-line"><span>Reversals Completed</span><strong id="prl-res-reversals">3 / 3</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Outcome Sensitivity (Striatum)</div>
+          <div class="fk-stat-line"><span>Win-Stay Rate</span><strong id="prl-res-winstay">88.0%</strong></div>
+          <div class="fk-stat-line"><span>Lose-Shift Rate</span><strong id="prl-res-loseshift">31.2%</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="prl-run-again-btn">Run Again</button>
       </div>
     </section>
 
@@ -902,6 +1053,7 @@
           <div class="meta-val" style="font-size: 1.3rem;" id="vs-res-timeouts">0</div>
         </div>
       </div>
+      <div class="brag-rating-card hidden" id="vs-brag-card"></div>
       <div class="vs-chart-card">
         <div class="vs-chart-legend">
           <span class="vs-legend-item"><span class="vs-legend-swatch" style="background:#ffd154;"></span>T Present</span>
@@ -969,6 +1121,7 @@
           <div class="meta-val" style="font-size: 1.35rem;" id="mr-res-timeouts">0</div>
         </div>
       </div>
+      <div class="brag-rating-card hidden" id="mr-brag-card"></div>
       <div class="vs-chart-card">
         <div class="vs-chart-legend">
           <span class="vs-legend-item"><span class="vs-legend-swatch" style="background:#ffd154;"></span>Mean Correct RT by Angular Distance (0°–180°)</span>
@@ -1045,6 +1198,8 @@
           <div class="meta-val" id="ts-res-accuracy">93.8%</div>
         </div>
       </div>
+
+      <div class="brag-rating-card hidden" id="ts-brag-card"></div>
       <div class="fk-results-grid">
         <div class="fk-stat-card">
           <div class="fk-stat-card-title">Repeat Trials (Same Rule)</div>
@@ -1126,6 +1281,8 @@
           <div class="meta-val" id="st-res-accuracy">95.8%</div>
         </div>
       </div>
+
+      <div class="brag-rating-card hidden" id="st-brag-card"></div>
 
       <div class="fk-results-grid" style="grid-template-columns: repeat(3, 1fr); max-width: 620px;">
         <div class="fk-stat-card">
@@ -1434,6 +1591,8 @@
         </div>
       </div>
 
+      <div class="brag-rating-card hidden" id="tmt-brag-card"></div>
+
       <div class="fk-results-grid" style="max-width: 560px; margin-bottom: 20px;">
         <div class="fk-stat-card">
           <div class="fk-stat-card-title">Part A Score (1 → 25)</div>
@@ -1599,8 +1758,8 @@
 
       <div class="ufov-arena" id="ufov-arena"></div>
 
-      <div id="ufov-response-panel" style="width:100%; max-width:440px; min-height:86px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; visibility:hidden;">
-        <div class="stat-kicker" id="ufov-prompt-text">1. SELECT CENTER VEHICLE</div>
+      <div id="ufov-response-panel" style="width:100%; max-width:560px; height:108px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:8px; visibility:hidden;">
+        <div class="stat-kicker" id="ufov-prompt-text" style="min-height:32px; display:flex; align-items:center; justify-content:center;">1. SELECT CENTER VEHICLE</div>
         <div class="fk-touch-row" id="ufov-center-choice-row" style="max-width: 340px;">
           <button type="button" class="fk-touch-btn" id="ufov-car-btn" style="min-height:54px; font-size:1.05rem;">
             <span>Car (Sedan)</span>
@@ -1731,7 +1890,7 @@
       </div>
       <h1 class="hero-title">Left-Hand Melody &amp; Rhythm</h1>
       <p class="hero-sub" style="margin-bottom: 20px; max-width: 540px;">
-        Listen by ear to a 4–7 note rhythmic melody (low <strong>C4</strong> to high <strong>B4</strong>), then tap it back in exact pitch order and beat timing using your <strong>LEFT hand</strong> (<strong>A, S, D, F</strong> keys or the four pads below · 6 trials).
+        Listen by ear to a 4–7 note rhythmic melody (low <strong>C4</strong> to high <strong>B4</strong>). After playback, the <strong>first note</strong> is highlighted as your reference pitch—tap the melody back in exact pitch order and beat timing using your <strong>LEFT hand</strong> (<strong>A, S, D, F</strong> keys or the four pads below · 6 trials).
       </p>
       <button type="button" class="btn-cta" id="mt-start-btn">Start Test</button>
     </section>
@@ -1905,6 +2064,7 @@
                 <th>Best Score</th>
                 <th>Latest Score</th>
                 <th>Percentile</th>
+                <th>Run Rating</th>
                 <th>Action</th>
               </tr>
             </thead>
@@ -2328,6 +2488,38 @@
         <p>Object-Location Paired-Associates measures <strong>spatial-relational memory binding</strong>—linking distinct visual identities ("what") to specific allocentric grid coordinates ("where") across supraspan loads (4 to 7 items).</p>
         <p>Neuroimaging and lesion studies show that binding individual objects to spatial locations recruits the <strong>right hippocampus &amp; parahippocampal cortex</strong> (Burgess et al., 2002; Crane &amp; Milner, 2005), supported by <strong>right SPL/IPS</strong> spatial indexing and <strong>ventral occipitotemporal</strong> object identity.</p>
         <p>Adult relational spatial recall benchmarks average <strong>M = 74.0%</strong> (<strong>SD = 13.0%</strong>) across 4–7 item grids.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (Bimanual Dual-Cursor Tracking) -->
+  <section class="info-section hidden" id="bmt-info-section" aria-label="Bimanual Dual-Cursor Tracking Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (Dual-Lock Time %)</h2>
+        <div class="stats-chart-wrap" id="bmt-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>Bimanual asynchronous tracking directly taxes the <strong>corpus callosum</strong>—specifically callosal motor inhibition that prevents the left and right primary motor cortices from mirroring each other when both hands follow unrelated trajectories.</p>
+        <p>Your <strong>Left Hand</strong> steers the gold cursor via <code>W A S D</code> (driven by right M1/S1) while your <strong>Right Hand</strong> tracks an independent target with the mouse (driven by left M1/S1). Only time when <strong>both</strong> cursors are locked inside their targets counts toward Dual-Lock %.</p>
+        <p>Adult asynchronous bimanual coordination norms center around <strong>M = 62.0%</strong> (<strong>SD = 15.0%</strong>) simultaneous lock.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (Probabilistic Reversal Learning) -->
+  <section class="info-section hidden" id="prl-info-section" aria-label="Probabilistic Reversal Learning Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (Reversal Score 0–100)</h2>
+        <div class="stats-chart-wrap" id="prl-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>Based on classic <strong>Probabilistic Reversal Learning (PRL)</strong> paradigms (Cools et al., 2002; Fellows &amp; Farah, 2003), this task measures value-based cognitive flexibility under noisy 80/20 reward contingencies.</p>
+        <p>Updating expected stimulus value after unannounced contingency reversals critically recruits the <strong>ventromedial prefrontal / orbitofrontal cortex (vmPFC / OFC)</strong> alongside <strong>striatal</strong> prediction-error signaling and <strong>ACC</strong> feedback monitoring.</p>
+        <p>Your <strong>Reversal Score (0–100)</strong> weights reversals cleared (45%), low perseverative errors (35%), and optimal choice above chance (20%), separating true perseveration from noisy lose-shift behavior (<strong>M = 68 / 100</strong>, <strong>SD = 15</strong>).</p>
       </div>
     </div>
   </section>
