@@ -10495,7 +10495,8 @@
           itState.phase = 'mask';
           itStimulusSvg.classList.add('hidden');
           itMaskSvg.classList.remove('hidden');
-          itSoaPill.textContent = `${Math.round(elapsed)} ms (target ${itState.soaMs})`;
+          itState.lastActualSoaMs = Math.max(1, Math.round(elapsed));
+          itSoaPill.textContent = `${itState.lastActualSoaMs} ms (target ${itState.soaMs})`;
 
           scheduleItTimer(() => {
             if (activeTask !== 'inspectiontime' || itState.phase !== 'mask') return;
@@ -10518,10 +10519,11 @@
 
     const correct = side === itState.longerSide;
     const usedSoa = itState.soaMs;
+    const actualSoa = itState.lastActualSoaMs || usedSoa;
     playChimpTone(correct ? 'pick' : 'error', correct ? 7 : 3);
 
     itState.records.push({
-      soaMs: usedSoa,
+      soaMs: actualSoa,
       correct
     });
 
@@ -10531,15 +10533,15 @@
       if (itState.streakCorrect >= 2) {
         itState.streakCorrect = 0;
         if (itState.lastDir === 'up') {
-          itState.reversals.push(usedSoa);
+          itState.reversals.push(actualSoa);
         }
         itState.lastDir = 'down';
-        itState.soaMs = Math.max(12, usedSoa - step);
+        itState.soaMs = Math.max(4, usedSoa - step);
       }
     } else {
       itState.streakCorrect = 0;
       if (itState.lastDir === 'down') {
-        itState.reversals.push(usedSoa);
+        itState.reversals.push(actualSoa);
       }
       itState.lastDir = 'up';
       itState.soaMs = Math.min(240, usedSoa + step);
