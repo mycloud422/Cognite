@@ -10623,7 +10623,7 @@
     abState.t2Choice = null;
 
     abTrialPill.textContent = `Trial ${abState.trialIndex + 1} / ${abState.totalTrials}`;
-    abPhasePill.textContent = 'Watch Stream';
+    abPhasePill.textContent = '102 ms/item';
     abResponsePanel.style.visibility = 'hidden';
     abRsvpChar.textContent = '+';
     abRsvpChar.style.color = 'rgba(255,255,255,0.65)';
@@ -10652,7 +10652,7 @@
       abState.phase = 'ask_t1';
       abRsvpChar.textContent = '?';
       abRsvpChar.style.color = '#ffd154';
-      abPhasePill.textContent = 'Report T1';
+      abPhasePill.textContent = `Lag ${trial.lag} (${trial.lag * 102} ms)`;
       abPromptKicker.textContent = '1. WHAT WAS THE GOLD LETTER (T1)?';
       abResponsePanel.style.visibility = 'visible';
       renderAbChoiceButtons(AB_T1_POOL, (val) => {
@@ -10661,7 +10661,6 @@
         abState.phase = 'ask_t2';
         playChimpTone('pick', 6);
         abRsvpChar.style.color = '#38bdf8';
-        abPhasePill.textContent = 'Report T2';
         abPromptKicker.textContent = '2. WHAT WAS THE CYAN DIGIT (T2)?';
         renderAbChoiceButtons(AB_T2_POOL, (t2Val) => {
           if (activeTask !== 'attentionalblink' || abState.phase !== 'ask_t2') return;
@@ -10762,7 +10761,14 @@
 
   function renderHkPads(keys, litKey = null) {
     hkPadsRow.innerHTML = '';
-    keys.forEach((k) => {
+    const half = keys.length / 2;
+    keys.forEach((k, idx) => {
+      if (idx === half) {
+        const divider = document.createElement('span');
+        divider.className = 'hk-hand-gap';
+        divider.setAttribute('aria-hidden', 'true');
+        hkPadsRow.appendChild(divider);
+      }
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `hk-pad-btn${litKey === k ? ' lit' : ''}`;
@@ -10815,7 +10821,7 @@
       scheduleHkTimer(() => {
         if (activeTask !== 'hick' || hkState.phase !== 'prep') return;
         startFixation();
-      }, 1500);
+      }, 2200);
     } else {
       startFixation();
     }

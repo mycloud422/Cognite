@@ -1016,7 +1016,7 @@ body {
 
 .vs-chart-card {
   width: 100%;
-  max-width: 520px;
+  max-width: 620px;
   background: rgba(0, 0, 0, 0.22);
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: var(--ui-radius);
@@ -3430,7 +3430,7 @@ body[data-theme="emerald"] .sm-cell {
    ========================================================= */
 .brag-rating-card {
   width: 100%;
-  max-width: 560px;
+  max-width: 620px;
   margin: 0 auto 14px;
   padding: 12px 16px;
   border-radius: var(--ui-radius);
@@ -3439,8 +3439,14 @@ body[data-theme="emerald"] .sm-cell {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
+  gap: 12px;
+  flex-wrap: nowrap;
+}
+
+@media (max-width: 580px) {
+  .brag-rating-card {
+    flex-wrap: wrap;
+  }
 }
 
 .brag-rating-card.hidden {
@@ -3779,6 +3785,14 @@ body[data-theme="emerald"] .sm-cell {
   background: #ef4444;
   border-color: #fecaca;
   color: #ffffff;
+}
+
+.hk-hand-gap {
+  width: 22px;
+  height: 60px;
+  border-left: 2px dashed rgba(255, 255, 255, 0.22);
+  margin-left: 12px;
+  flex-shrink: 0;
 }
 
 .hk-pad-dot {
