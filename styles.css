@@ -3813,3 +3813,86 @@ body[data-theme="emerald"] .sm-cell {
     font-size: 1rem;
   }
 }
+
+
+/* =========================================================
+   BALLOON ANALOGUE RISK TASK (BART)
+   ========================================================= */
+.bart-stage {
+  width: 280px;
+  height: 240px;
+  border-radius: var(--ui-radius);
+  background: rgba(0, 0, 0, 0.26);
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  overflow: hidden;
+  margin: 6px 0 8px;
+}
+
+.bart-balloon {
+  width: 68px;
+  height: 76px;
+  border-radius: 50% 50% 48% 48% / 55% 55% 45% 45%;
+  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.45), #38bdf8 68%, #0284c7 100%);
+  box-shadow: 0 8px 24px rgba(56, 189, 248, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, box-shadow 0.2s ease, opacity 0.15s ease;
+}
+
+.bart-balloon.popped {
+  transform: scale(1.45) !important;
+  opacity: 0;
+}
+
+.bart-pumps-label {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffffff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.bart-status-text {
+  position: absolute;
+  bottom: 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.bart-status-text.pop {
+  color: #f87171;
+}
+
+.bart-status-text.cash {
+  color: #34d399;
+}
+
+
+/* =========================================================
+   SHEPARD-METZLER 3D MENTAL ROTATION
+   ========================================================= */
+.sm3-canvas-wrap {
+  width: 100%;
+  max-width: 580px;
+  border-radius: var(--ui-radius);
+  border: 2px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+  margin: 4px 0 14px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+
+.sm3-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 580 / 270;
+}

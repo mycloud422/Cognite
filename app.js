@@ -19,6 +19,7 @@
 
   const TASKS_CATALOG = [
     { id: 'attentionalblink', name: 'Attentional Blink (RSVP)', tag: 'WM Consolidation' },
+    { id: 'bart', name: 'Balloon Analogue Risk (BART)', tag: 'Risk & Salience Calibration' },
     { id: 'bimanual', name: 'Bimanual Dual-Cursor Tracking', tag: 'Interhemispheric Motor Inhibition' },
     { id: 'chimp', name: 'Chimp Test', tag: 'Ordered Spatial Memory' },
     { id: 'nback', name: 'Continuous N-Back', tag: 'Dynamic Working Memory' },
@@ -35,6 +36,7 @@
     { id: 'prl', name: 'Probabilistic Reversal Learning', tag: 'Value-Based Flexibility' },
     { id: 'reaction', name: 'Reaction Time', tag: 'Visuomotor Processing Speed' },
     { id: 'sequence', name: 'Sequence Memory', tag: 'Sequential Spatial Memory' },
+    { id: 'shepardmetzler', name: 'Shepard-Metzler 3D Rotation', tag: '3D Visuospatial Transformation' },
     { id: 'stopsignal', name: 'Stop-Signal Task', tag: 'Motor Inhibitory Control' },
     { id: 'stroop', name: 'Stroop Test', tag: 'Cognitive Interference Control' },
     { id: 'taskswitching', name: 'Task-Switching', tag: 'Cognitive Flexibility' },
@@ -215,6 +217,8 @@
   const inspectionTimeCounts = buildGaussianCounts(16, 15, 8, 58, 22, 1340);
   const abConsolidationCounts = buildGaussianCounts(15, 30, 5, 72, 14, 1210);
   const hkSlopeCounts = buildGaussianCounts(16, 20, 15, 115, 35, 1290);
+  const bartBankedCounts = buildGaussianCounts(15, 180, 60, 580, 160, 1240);
+  const sm3SlopeCounts = buildGaussianCounts(16, 0, 1.0, 4.2, 1.6, 1250);
 
   function computeLowerIsBetterPercentile(countsArray, value, binStart, binStep) {
     const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
@@ -473,6 +477,12 @@
     const atBinCount = reactionTimeCounts[binIndex] || 0;
     const percentile = ((slowerCount + 0.5 * atBinCount) / totalSamples) * 100;
     return Math.min(99.9, Math.max(0.1, percentile));
+  }
+
+  function formatPercentileHtml(pct, isCeiling = false) {
+    const base = `${pct.toFixed(1)}%`;
+    if (!isCeiling || pct >= 99.0) return base;
+    return `${base} <span style="font-size:0.52em;font-weight:800;color:var(--accent-highlight);vertical-align:middle;letter-spacing:0.03em;">(MAX SCORE)</span>`;
   }
 
   function renderBragRatingCard(cardId, opts) {
@@ -1000,6 +1010,29 @@
     trials: [],
     activeKeySet: [],
     targetKey: '',
+    stimulusTs: 0,
+    records: [],
+    timers: []
+  };
+
+  const bartState = {
+    phase: 'start', // 'start' | 'pump' | 'transition' | 'results'
+    balloonIndex: 0,
+    totalBalloons: 15,
+    maxCapacity: 32,
+    pumps: 0,
+    popAt: 16,
+    tempPts: 0,
+    bankedPts: 0,
+    records: [],
+    timers: []
+  };
+
+  const sm3State = {
+    phase: 'start', // 'start' | 'play' | 'results'
+    trialIndex: 0,
+    totalTrials: 20,
+    trials: [],
     stimulusTs: 0,
     records: [],
     timers: []
@@ -1702,6 +1735,47 @@
   const hkRunAgainBtn = document.getElementById('hk-run-again-btn');
   const hkInfoSection = document.getElementById('hk-info-section');
   const hkStatsChart = document.getElementById('hk-stats-chart');
+
+  // BART Elements
+  const bartScreenStart = document.getElementById('bart-screen-start');
+  const bartStartBtn = document.getElementById('bart-start-btn');
+  const bartScreenPlay = document.getElementById('bart-screen-play');
+  const bartTrialPill = document.getElementById('bart-trial-pill');
+  const bartTempPill = document.getElementById('bart-temp-pill');
+  const bartBankPill = document.getElementById('bart-bank-pill');
+  const bartBalloon = document.getElementById('bart-balloon');
+  const bartPumpsLabel = document.getElementById('bart-pumps-label');
+  const bartStatusText = document.getElementById('bart-status-text');
+  const bartPumpBtn = document.getElementById('bart-pump-btn');
+  const bartCashBtn = document.getElementById('bart-cash-btn');
+  const bartScreenResults = document.getElementById('bart-screen-results');
+  const bartResBanked = document.getElementById('bart-res-banked');
+  const bartResPercentile = document.getElementById('bart-res-percentile');
+  const bartResAdj = document.getElementById('bart-res-adj');
+  const bartResCashed = document.getElementById('bart-res-cashed');
+  const bartResPopped = document.getElementById('bart-res-popped');
+  const bartRunAgainBtn = document.getElementById('bart-run-again-btn');
+  const bartInfoSection = document.getElementById('bart-info-section');
+  const bartStatsChart = document.getElementById('bart-stats-chart');
+
+  // Shepard-Metzler 3D Elements
+  const sm3ScreenStart = document.getElementById('sm3-screen-start');
+  const sm3StartBtn = document.getElementById('sm3-start-btn');
+  const sm3ScreenPlay = document.getElementById('sm3-screen-play');
+  const sm3TrialPill = document.getElementById('sm3-trial-pill');
+  const sm3AnglePill = document.getElementById('sm3-angle-pill');
+  const sm3Canvas = document.getElementById('sm3-canvas');
+  const sm3SameBtn = document.getElementById('sm3-same-btn');
+  const sm3MirrorBtn = document.getElementById('sm3-mirror-btn');
+  const sm3ScreenResults = document.getElementById('sm3-screen-results');
+  const sm3ResSlope = document.getElementById('sm3-res-slope');
+  const sm3ResPercentile = document.getElementById('sm3-res-percentile');
+  const sm3ResAcc = document.getElementById('sm3-res-acc');
+  const sm3ResRt = document.getElementById('sm3-res-rt');
+  const sm3ResRt0 = document.getElementById('sm3-res-rt0');
+  const sm3RunAgainBtn = document.getElementById('sm3-run-again-btn');
+  const sm3InfoSection = document.getElementById('sm3-info-section');
+  const sm3StatsChart = document.getElementById('sm3-stats-chart');
 
   // All Scores Table Elements
   const scoresScreen = document.getElementById('scores-screen');
@@ -2517,6 +2591,38 @@
     return id;
   }
 
+  function clearBartTimers() {
+    while (bartState.timers.length > 0) {
+      clearTimeout(bartState.timers.pop());
+    }
+  }
+
+  function scheduleBartTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = bartState.timers.indexOf(id);
+      if (idx !== -1) bartState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    bartState.timers.push(id);
+    return id;
+  }
+
+  function clearSm3Timers() {
+    while (sm3State.timers.length > 0) {
+      clearTimeout(sm3State.timers.pop());
+    }
+  }
+
+  function scheduleSm3Timer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = sm3State.timers.indexOf(id);
+      if (idx !== -1) sm3State.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    sm3State.timers.push(id);
+    return id;
+  }
+
   /* =========================================================
      MODE SWITCHING (SEARCHABLE DROPDOWN + LAST 3 PLAYED)
      ========================================================= */
@@ -2687,6 +2793,12 @@
     hkScreenStart.classList.add('hidden');
     hkScreenPlay.classList.add('hidden');
     hkScreenResults.classList.add('hidden');
+    bartScreenStart.classList.add('hidden');
+    bartScreenPlay.classList.add('hidden');
+    bartScreenResults.classList.add('hidden');
+    sm3ScreenStart.classList.add('hidden');
+    sm3ScreenPlay.classList.add('hidden');
+    sm3ScreenResults.classList.add('hidden');
     scoresScreen.classList.add('hidden');
     stageEl.classList.remove('rt-wait', 'rt-go', 'rt-interactive');
   }
@@ -2726,6 +2838,8 @@
     clearItTimers();
     clearAbTimers();
     clearHkTimers();
+    clearBartTimers();
+    clearSm3Timers();
     activeTask = mode;
     recordRecentTask(mode);
     renderTaskDropdownLists('');
@@ -2765,6 +2879,8 @@
     itInfoSection.classList.toggle('hidden', mode !== 'inspectiontime');
     abInfoSection.classList.toggle('hidden', mode !== 'attentionalblink');
     hkInfoSection.classList.toggle('hidden', mode !== 'hick');
+    bartInfoSection.classList.toggle('hidden', mode !== 'bart');
+    sm3InfoSection.classList.toggle('hidden', mode !== 'shepardmetzler');
 
     if (mode !== 'chimp') {
       hudRetryBtn.classList.add('hidden');
@@ -2824,6 +2940,10 @@
       resetAbToStart();
     } else if (mode === 'hick') {
       resetHkToStart();
+    } else if (mode === 'bart') {
+      resetBartToStart();
+    } else if (mode === 'shepardmetzler') {
+      resetSm3ToStart();
     } else {
       resetBmtToStart();
     }
@@ -3186,6 +3306,14 @@
       view: 'inside',
       domain: 'Value & Decision',
       description: 'Tracks expected reward value, updates stimulus-outcome contingencies during probabilistic reversals, and inhibits perseverative responding.'
+    },
+    {
+      id: 'insula',
+      name: 'Anterior Insula',
+      shortLabel: 'Anterior Insula',
+      view: 'inside',
+      domain: 'Salience & Risk',
+      description: 'Encodes interoceptive uncertainty, escalating loss anticipation, and salience signals during risky decision-making.'
     }
   ];
 
@@ -3325,6 +3453,17 @@
         { regionId: 'basal_ganglia', weight: 0.55, hemisphere: 'bilateral', source: 'Bogacz et al. (2010)', rationale: 'Striatal action-gating thresholds scale with the number of competing alternatives (w = 0.55).' }
       ]
     },
+    bart: {
+      comparisonGroup: 'Adult BART risk-calibration norms (Lejuez et al., 2002; Paulus et al., 2003)',
+      metricLabel: 'Total banked points across 15 balloons (optimal EV = 16 pumps)',
+      skills: ['value_updating', 'response_inhibition'],
+      regions: [
+        { regionId: 'insula', weight: 1.00, hemisphere: 'bilateral', source: 'Paulus et al. (2003) NeuroImage; Kuhnen & Knutson (2005)', rationale: 'Anterior insula tracks escalating pop uncertainty and loss anticipation across successive pumps (w = 1.00).' },
+        { regionId: 'vmpfc', weight: 0.75, hemisphere: 'bilateral', source: 'Fecteau et al. (2007)', rationale: 'vmPFC / OFC weighs cumulative expected reward against catastrophic burst risk (w = 0.75).' },
+        { regionId: 'acc_presma', weight: 0.55, hemisphere: 'bilateral', source: 'Brown & Braver (2007)', rationale: 'Dorsal ACC signals escalating risk conflict as balloon volume approaches threshold (w = 0.55).' },
+        { regionId: 'basal_ganglia', weight: 0.45, hemisphere: 'bilateral', source: 'Rao et al. (2008) NeuroImage', rationale: 'Ventral striatum encodes incremental reward anticipation on each safe pump (w = 0.45).' }
+      ]
+    },
     ospan: {
       comparisonGroup: 'Adult Automated O-Span norms (Redick et al., 2012, N = 6,217)',
       metricLabel: 'Letter recall with adequate arithmetic accuracy',
@@ -3364,6 +3503,17 @@
       regions: [
         { regionId: 'spl', weight: 0.80, hemisphere: 'bilateral', source: 'Toepper et al. (2010)', rationale: 'SPL/IPS tracks sequential Corsi-style spatial transitions across the 3×3 grid (w = 0.80).' },
         { regionId: 'dlpfc', weight: 0.50, hemisphere: 'bilateral', source: 'Bor et al. (2003) Neuron', rationale: 'Chunks sequential spatial steps into structured working-memory representations (w = 0.50).' }
+      ]
+    },
+    shepardmetzler: {
+      comparisonGroup: 'Adult Shepard & Metzler (1971) 3D Mental Rotation norms (M = 4.2 ms/deg, SD = 1.6)',
+      metricLabel: '3D 10-cube angular disparity RT slope across 0°–160° (ms/deg)',
+      skills: ['mental_rotation', 'static_visuospatial'],
+      regions: [
+        { regionId: 'spl', weight: 1.00, hemisphere: 'bilateral', source: 'Cohen et al. (1996) Brain; Zacks (2008)', rationale: 'Superior parietal lobule & IPS execute continuous volumetric 3D mental rotation (w = 1.00).' },
+        { regionId: 'fef_premotor', weight: 0.60, hemisphere: 'bilateral', source: 'Kosslyn et al. (2001)', rationale: 'Premotor cortex simulates motor-assisted 3D object rotation imagery (w = 0.60).' },
+        { regionId: 'occipital', weight: 0.50, hemisphere: 'bilateral', source: 'Podzebenko et al. (2002)', rationale: 'Extrastriate visual cortex resolves 3D isometric occlusion and arm-segment depth (w = 0.50).' },
+        { regionId: 'dlpfc', weight: 0.35, hemisphere: 'bilateral', source: 'Zacks (2008)', rationale: 'DLPFC maintains orthogonal 3D arm-bend configurations during comparison (w = 0.35).' }
       ]
     },
     stopsignal: {
@@ -3743,6 +3893,12 @@
         label: 'Basal Ganglia',
         lx: 220, ly: 156,
         d: 'M 164 146 C 182 134, 232 134, 266 144 C 274 158, 260 176, 224 178 C 188 178, 160 164, 164 146 Z'
+      },
+      {
+        id: 'insula',
+        label: 'Ant. Insula',
+        lx: 152, ly: 170,
+        d: 'M 136 150 C 148 144, 162 150, 166 164 C 166 178, 152 186, 138 182 C 128 174, 128 158, 136 150 Z'
       },
       {
         id: 'hippocampus_mtl',
@@ -4741,6 +4897,16 @@
   function renderHkStatsChart(highlightSlope = null) {
     const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.floor((highlightSlope - 20) / 15)));
     renderDistributionChart(hkStatsChart, hkSlopeCounts, 1290, bin, 'hkAreaGrad', 'Hick-Hyman Slope Distribution Chart', 15, 1.1, 15, 20, (v) => `${v}`);
+  }
+
+  function renderBartStatsChart(highlightPts = null) {
+    const bin = highlightPts === null ? null : Math.max(0, Math.min(14, Math.floor((highlightPts - 180) / 60)));
+    renderDistributionChart(bartStatsChart, bartBankedCounts, 1240, bin, 'bartAreaGrad', 'BART Banked Points Distribution Chart', 14, 1.1, 60, 180);
+  }
+
+  function renderSm3StatsChart(highlightSlope = null) {
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.floor(highlightSlope)));
+    renderDistributionChart(sm3StatsChart, sm3SlopeCounts, 1250, bin, 'sm3AreaGrad', 'Shepard-Metzler 3D Rotation Slope Distribution Chart', 15, 1.1, 1.0, 0, (v) => `${v}`);
   }
 
   function startNewChimpRun() {
@@ -6081,7 +6247,7 @@
       const effectMs = Math.round(invalidStats.meanRt - validStats.meanRt);
       const pct = computeLowerIsBetterPercentile(posnerEffectCounts, effectMs, -20, 15);
       pcResEffect.textContent = `${effectMs >= 0 ? '+' : ''}${effectMs} ms`;
-      pcResPercentile.textContent = `${pct.toFixed(1)}%`;
+      pcResPercentile.innerHTML = formatPercentileHtml(pct, effectMs < -5);
       recordTaskScore('posner', `${effectMs >= 0 ? '+' : ''}${effectMs} ms`, pct, effectMs, true);
       renderPosnerStatsChart(effectMs);
       const pcAccPct = pcState.records.length > 0
@@ -7464,7 +7630,7 @@
       const switchCost = Math.round(switchMeanRt - repeatMeanRt);
       const pct = computeLowerIsBetterPercentile(taskSwitchCostCounts, switchCost, 0, 50);
       tsResSwitchCost.textContent = `${switchCost >= 0 ? '+' : ''}${switchCost} ms`;
-      tsResPercentile.textContent = `${pct.toFixed(1)}%`;
+      tsResPercentile.innerHTML = formatPercentileHtml(pct, switchCost < 50);
       recordTaskScore('taskswitching', `${switchCost >= 0 ? '+' : ''}${switchCost} ms`, pct, switchCost, true);
       renderTaskSwitchingStatsChart(switchCost);
       const tsRating = renderBragRatingCard('ts-brag-card', {
@@ -8057,7 +8223,7 @@
     const pct = computeLowerIsBetterPercentile(towerOfLondonExcessCounts, totalExcessMoves, 0, 3);
 
     tolResExcess.textContent = String(totalExcessMoves);
-    tolResPercentile.textContent = `${pct.toFixed(1)}%`;
+    tolResPercentile.innerHTML = formatPercentileHtml(pct, totalExcessMoves < 3);
     tolResOptimal.textContent = `${optimalCount} / ${totalProblems}`;
     tolResTotalMoves.textContent = `${totalMovesTaken} / ${optimalMinSum} min`;
     tolResOptRate.textContent = `${optRatePct.toFixed(1)}%`;
@@ -8953,7 +9119,7 @@
     ospanValidityBadge.classList.toggle('hidden', mathAccPct >= 85);
     ospanResPartial.textContent = `${partialScore} / ${maxPossible}`;
     ospanResAbsolute.textContent = String(absoluteScore);
-    ospanResPercentile.textContent = `${pct.toFixed(1)}%`;
+    ospanResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === ospanPartialPctCounts.length - 1);
     ospanResMathAcc.textContent = `${mathAccPct.toFixed(1)}%`;
     ospanResMathRt.textContent = meanMathRt !== null ? `${Math.round(meanMathRt).toLocaleString()} ms` : 'N/A';
     ospanResTimeout.textContent = `${ospanState.timeoutMs.toLocaleString()} ms`;
@@ -9214,7 +9380,8 @@
       : computeLowerIsBetterPercentile(ufovThresholdCounts, thresholdMs, 20, 20);
 
     ufovResThreshold.textContent = `${thresholdMs} ms`;
-    ufovResPercentile.textContent = `${pct.toFixed(1)}%`;
+    const isUfovMax = isClutter ? thresholdMs < 55 : thresholdMs < 40;
+    ufovResPercentile.innerHTML = formatPercentileHtml(pct, isUfovMax);
     ufovResAccuracy.textContent = `${dualAcc.toFixed(1)}%`;
     ufovResCenterAcc.textContent = `${centerAcc.toFixed(1)}%`;
     ufovResMinSoa.textContent = `${minSoa} ms`;
@@ -9737,7 +9904,7 @@
     const pct = computePercentileFromCounts(melodyTapScoreCounts, binIndex);
 
     mtResScore.textContent = `${Math.round(compositeScore)} / 100`;
-    mtResPercentile.textContent = `${pct.toFixed(1)}%`;
+    mtResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === melodyTapScoreCounts.length - 1);
     mtResPitchAcc.textContent = `${pitchAccPct.toFixed(1)}%`;
     mtResPitchDetail.textContent = `${totalCorrect} / ${totalNotes}`;
     mtResPerfect.textContent = `${perfectCount} / ${mtState.records.length}`;
@@ -9932,7 +10099,7 @@
     const pct = computePercentileFromCounts(objectLocationAccCounts, binIndex);
 
     olResScore.textContent = `${accPct.toFixed(1)}%`;
-    olResPercentile.textContent = `${pct.toFixed(1)}%`;
+    olResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === objectLocationAccCounts.length - 1);
     olResPlaced.textContent = `${totalCorrect} / ${totalObjects}`;
     olResPerfect.textContent = `${perfectGrids} / ${olState.records.length}`;
     olResPeak.textContent = `${peakLoad} objects`;
@@ -10186,7 +10353,7 @@
     const pct = computePercentileFromCounts(bimanualLockCounts, binIndex);
 
     bmtResLock.textContent = `${dualLockPct.toFixed(1)}%`;
-    bmtResPercentile.textContent = `${pct.toFixed(1)}%`;
+    bmtResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === bimanualLockCounts.length - 1);
     bmtResErr.textContent = `${Math.round(meanDualErr)} px`;
     bmtResLeftPct.textContent = `${leftPct.toFixed(1)}%`;
     bmtResLeftErr.textContent = `${Math.round(meanLeftErr)} px`;
@@ -10358,7 +10525,7 @@
     const pct = computePercentileFromCounts(prlOptCounts, binIndex);
 
     prlResOpt.textContent = `${flexScore} / 100`;
-    prlResPercentile.textContent = `${pct.toFixed(1)}%`;
+    prlResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === prlOptCounts.length - 1);
     prlResPoints.textContent = `${optPct.toFixed(1)}%`;
     prlResPersev.textContent = String(persevErrors);
     prlResReversals.textContent = `${reversalsCleared} / ${prlState.reversalTrials.length}`;
@@ -10575,7 +10742,7 @@
     const pct = computeLowerIsBetterPercentile(inspectionTimeCounts, thresholdMs, 15, 8);
 
     itResThreshold.textContent = `${thresholdMs} ms`;
-    itResPercentile.textContent = `${pct.toFixed(1)}%`;
+    itResPercentile.innerHTML = formatPercentileHtml(pct, thresholdMs < 23);
     itResAccuracy.textContent = `${accPct.toFixed(1)}%`;
     itResMinSoa.textContent = `${minSoa} ms`;
     itResReversals.textContent = String(itState.reversals.length);
@@ -10992,6 +11159,434 @@
     hkState.records = [];
     hideAllScreens();
     hkScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     BALLOON ANALOGUE RISK TASK (BART) IMPLEMENTATION
+     ========================================================= */
+  function updateBartBalloonVisual() {
+    const p = bartState.pumps;
+    const scale = 1 + (p / bartState.maxCapacity) * 1.15;
+    bartBalloon.style.transform = `scale(${scale.toFixed(3)})`;
+    bartPumpsLabel.textContent = String(p);
+
+    if (p < 10) {
+      bartBalloon.style.background = 'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45), #38bdf8 68%, #0284c7 100%)';
+      bartBalloon.style.boxShadow = '0 8px 24px rgba(56, 189, 248, 0.35)';
+    } else if (p < 18) {
+      bartBalloon.style.background = 'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45), #ffd154 68%, #d97706 100%)';
+      bartBalloon.style.boxShadow = '0 8px 26px rgba(255, 209, 84, 0.42)';
+    } else {
+      bartBalloon.style.background = 'radial-gradient(circle at 32% 28%, rgba(255,255,255,0.45), #fb7185 68%, #dc2626 100%)';
+      bartBalloon.style.boxShadow = '0 8px 28px rgba(248, 113, 113, 0.5)';
+    }
+  }
+
+  function startNextBartBalloon() {
+    clearBartTimers();
+    if (bartState.balloonIndex >= bartState.totalBalloons) {
+      finishBartRun();
+      return;
+    }
+
+    bartState.phase = 'pump';
+    bartState.pumps = 0;
+    bartState.tempPts = 0;
+    bartState.popAt = 1 + Math.floor(Math.random() * bartState.maxCapacity); // 1..32
+
+    bartBalloon.classList.remove('popped');
+    updateBartBalloonVisual();
+
+    bartTrialPill.textContent = `Balloon ${bartState.balloonIndex + 1} / ${bartState.totalBalloons}`;
+    bartTempPill.textContent = '0 pts';
+    bartBankPill.textContent = `${bartState.bankedPts} pts`;
+    bartStatusText.textContent = 'Pump or Cash Out';
+    bartStatusText.className = 'bart-status-text';
+    bartPumpBtn.disabled = false;
+    bartCashBtn.disabled = true;
+
+    hideAllScreens();
+    bartScreenPlay.classList.remove('hidden');
+  }
+
+  function handleBartPump() {
+    if (activeTask !== 'bart' || bartState.phase !== 'pump') return;
+    bartState.pumps += 1;
+
+    if (bartState.pumps >= bartState.popAt || bartState.pumps > bartState.maxCapacity) {
+      bartState.phase = 'transition';
+      bartPumpBtn.disabled = true;
+      bartCashBtn.disabled = true;
+      bartBalloon.classList.add('popped');
+      bartTempPill.textContent = '0 pts';
+      bartStatusText.textContent = 'POPPED! Lost temp bank';
+      bartStatusText.className = 'bart-status-text pop';
+      playChimpTone('error');
+
+      bartState.records.push({
+        pumps: bartState.pumps,
+        popped: true,
+        pts: 0
+      });
+
+      scheduleBartTimer(() => {
+        if (activeTask !== 'bart') return;
+        bartState.balloonIndex += 1;
+        startNextBartBalloon();
+      }, 720);
+      return;
+    }
+
+    bartState.tempPts += 5;
+    bartTempPill.textContent = `${bartState.tempPts} pts`;
+    bartCashBtn.disabled = false;
+    updateBartBalloonVisual();
+    playChimpTone('pick', Math.min(20, 4 + Math.floor(bartState.pumps / 2)));
+  }
+
+  function handleBartCashOut() {
+    if (activeTask !== 'bart' || bartState.phase !== 'pump' || bartState.pumps <= 0) return;
+    bartState.phase = 'transition';
+    bartPumpBtn.disabled = true;
+    bartCashBtn.disabled = true;
+
+    bartState.bankedPts += bartState.tempPts;
+    bartBankPill.textContent = `${bartState.bankedPts} pts`;
+    bartStatusText.textContent = `Cashed +${bartState.tempPts} pts!`;
+    bartStatusText.className = 'bart-status-text cash';
+    playChimpTone('win');
+
+    bartState.records.push({
+      pumps: bartState.pumps,
+      popped: false,
+      pts: bartState.tempPts
+    });
+
+    scheduleBartTimer(() => {
+      if (activeTask !== 'bart') return;
+      bartState.balloonIndex += 1;
+      startNextBartBalloon();
+    }, 520);
+  }
+
+  function finishBartRun() {
+    clearBartTimers();
+    bartState.phase = 'results';
+
+    const cashedRecs = bartState.records.filter((r) => !r.popped);
+    const poppedCount = bartState.records.length - cashedRecs.length;
+    const adjPumps = cashedRecs.length > 0
+      ? cashedRecs.reduce((a, r) => a + r.pumps, 0) / cashedRecs.length
+      : 0;
+
+    const binIndex = Math.max(0, Math.min(bartBankedCounts.length - 1, Math.floor((bartState.bankedPts - 180) / 60)));
+    const pct = computePercentileFromCounts(bartBankedCounts, binIndex);
+
+    bartResBanked.textContent = `${bartState.bankedPts} pts`;
+    bartResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === bartBankedCounts.length - 1);
+    bartResAdj.textContent = adjPumps.toFixed(1);
+    bartResCashed.textContent = `${cashedRecs.length} / ${bartState.records.length}`;
+    bartResPopped.textContent = `${poppedCount} / ${bartState.records.length}`;
+
+    const profileCard = document.getElementById('bart-profile-card');
+    if (profileCard) {
+      const styleClass = adjPumps < 10 ? 'warn' : adjPumps <= 19 ? 'good' : 'bad';
+      const styleTag = adjPumps < 10 ? 'Conservative (Risk-Averse)' : adjPumps <= 19 ? 'Calibrated (Near Optimal EV)' : 'High Risk-Taking';
+      profileCard.innerHTML = `
+        <div class="brag-rating-left">
+          <span class="brag-rating-kicker">Risk Style</span>
+          <span class="brag-rating-score">${adjPumps.toFixed(1)} <small>Adj Pumps</small></span>
+        </div>
+        <div class="brag-rating-badges">
+          <span class="brag-badge ${styleClass}">${styleTag}</span>
+        </div>
+      `;
+      profileCard.classList.remove('hidden');
+    }
+
+    recordTaskScore('bart', `${bartState.bankedPts} pts (${adjPumps.toFixed(1)} adj)`, pct, bartState.bankedPts, false);
+    renderBartStatsChart(bartState.bankedPts);
+
+    hideAllScreens();
+    bartScreenResults.classList.remove('hidden');
+    bartRunAgainBtn.focus();
+  }
+
+  function startNewBartRun() {
+    clearBartTimers();
+    bartState.balloonIndex = 0;
+    bartState.bankedPts = 0;
+    bartState.records = [];
+    startNextBartBalloon();
+  }
+
+  function resetBartToStart() {
+    clearBartTimers();
+    bartState.phase = 'start';
+    bartState.balloonIndex = 0;
+    bartState.bankedPts = 0;
+    bartState.records = [];
+    hideAllScreens();
+    bartScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     SHEPARD-METZLER 3D MENTAL ROTATION IMPLEMENTATION
+     ========================================================= */
+  const SM3_TEMPLATES = [
+    [[0,0,0],[1,0,0],[2,0,0],[2,1,0],[2,2,0],[2,2,1],[2,2,2],[3,2,2],[3,3,2],[3,3,1]],
+    [[0,0,0],[0,1,0],[0,2,0],[1,2,0],[2,2,0],[2,2,1],[2,2,2],[2,1,2],[3,1,2],[3,0,2]],
+    [[0,0,0],[0,0,1],[0,0,2],[1,0,2],[2,0,2],[2,1,2],[2,2,2],[2,2,1],[3,2,1],[3,3,1]],
+    [[0,0,0],[1,0,0],[1,1,0],[1,2,0],[1,2,1],[1,2,2],[2,2,2],[3,2,2],[3,1,2],[3,1,3]],
+    [[0,0,0],[0,1,0],[1,1,0],[1,1,1],[1,1,2],[2,1,2],[3,1,2],[3,2,2],[3,2,1],[4,2,1]],
+    [[0,0,0],[0,0,1],[1,0,1],[2,0,1],[2,1,1],[2,2,1],[2,2,0],[3,2,0],[3,3,0],[3,3,-1]]
+  ];
+
+  function centerVoxels(voxels) {
+    let sx = 0, sy = 0, sz = 0;
+    voxels.forEach(([x, y, z]) => { sx += x; sy += y; sz += z; });
+    const n = voxels.length;
+    return voxels.map(([x, y, z]) => [x - sx / n, y - sy / n, z - sz / n]);
+  }
+
+  function rotateVec3(v, rx, ry, rz) {
+    let [x, y, z] = v;
+    let cy = Math.cos(rx), sy = Math.sin(rx);
+    let y1 = y * cy - z * sy;
+    let z1 = y * sy + z * cy;
+    y = y1; z = z1;
+    let cx = Math.cos(ry), sx = Math.sin(ry);
+    let x2 = x * cx + z * sx;
+    let z2 = -x * sx + z * cx;
+    x = x2; z = z2;
+    let cz = Math.cos(rz), sz = Math.sin(rz);
+    let x3 = x * cz - y * sz;
+    let y3 = x * sz + y * cz;
+    return [x3, y3, z];
+  }
+
+  function drawPolycubeOnCanvas(ctx, voxels, cx, cy, scale, rx, ry, rz) {
+    const half = 0.48;
+    const cubeVerts = [
+      [-half, -half,  half], [ half, -half,  half], [ half,  half,  half], [-half,  half,  half],
+      [-half, -half, -half], [ half, -half, -half], [ half,  half, -half], [-half,  half, -half]
+    ];
+    const facesDef = [
+      { idx: [0, 1, 2, 3], shade: '#e2e8f0' },
+      { idx: [5, 4, 7, 6], shade: '#94a3b8' },
+      { idx: [1, 5, 6, 2], shade: '#cbd5e1' },
+      { idx: [4, 0, 3, 7], shade: '#64748b' },
+      { idx: [3, 2, 6, 7], shade: '#f8fafc' },
+      { idx: [4, 5, 1, 0], shade: '#475569' }
+    ];
+
+    const centered = centerVoxels(voxels);
+    const allFaces = [];
+
+    centered.forEach(([vx, vy, vz]) => {
+      const worldVerts = cubeVerts.map(([lx, ly, lz]) =>
+        rotateVec3([vx + lx, vy + ly, vz + lz], rx, ry, rz)
+      );
+      facesDef.forEach((f) => {
+        const pts = f.idx.map((i) => worldVerts[i]);
+        const ux = pts[1][0] - pts[0][0], uy = pts[1][1] - pts[0][1];
+        const vx2 = pts[2][0] - pts[0][0], vy2 = pts[2][1] - pts[0][1];
+        const crossZ = ux * vy2 - uy * vx2;
+        if (crossZ <= 0) return;
+        const avgZ = (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4;
+        allFaces.push({ pts, avgZ, shade: f.shade });
+      });
+    });
+
+    allFaces.sort((a, b) => a.avgZ - b.avgZ);
+
+    allFaces.forEach(({ pts, shade }) => {
+      ctx.beginPath();
+      pts.forEach(([px, py], i) => {
+        const sx = cx + px * scale;
+        const sy = cy - py * scale;
+        if (i === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      });
+      ctx.closePath();
+      ctx.fillStyle = shade;
+      ctx.fill();
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1.4;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    });
+  }
+
+  function buildSm3Trials() {
+    const angles = [0, 40, 80, 120, 160];
+    const list = [];
+    angles.forEach((deg) => {
+      for (let i = 0; i < 4; i++) {
+        list.push({
+          angleDeg: deg,
+          isMirror: i >= 2,
+          templateIdx: Math.floor(Math.random() * SM3_TEMPLATES.length),
+          baseRx: 0.36 + Math.random() * 0.25,
+          baseRy: -0.58 + Math.random() * 0.25
+        });
+      }
+    });
+    for (let i = list.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+  }
+
+  function runNextSm3Trial() {
+    clearSm3Timers();
+    if (sm3State.trialIndex >= sm3State.totalTrials) {
+      finishSm3Run();
+      return;
+    }
+
+    const trial = sm3State.trials[sm3State.trialIndex];
+    sm3State.phase = 'play';
+    sm3TrialPill.textContent = `Trial ${sm3State.trialIndex + 1} / ${sm3State.totalTrials}`;
+    sm3AnglePill.textContent = `${trial.angleDeg}°`;
+
+    hideAllScreens();
+    sm3ScreenPlay.classList.remove('hidden');
+
+    if (sm3Canvas) {
+      const ctx = sm3Canvas.getContext('2d');
+      ctx.clearRect(0, 0, sm3Canvas.width, sm3Canvas.height);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 6]);
+      ctx.beginPath();
+      ctx.moveTo(sm3Canvas.width / 2, 18);
+      ctx.lineTo(sm3Canvas.width / 2, sm3Canvas.height - 18);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const baseVoxels = SM3_TEMPLATES[trial.templateIdx];
+      const rightVoxels = trial.isMirror
+        ? baseVoxels.map(([x, y, z]) => [-x, y, z])
+        : baseVoxels;
+
+      const rad = (trial.angleDeg * Math.PI) / 180;
+      drawPolycubeOnCanvas(ctx, baseVoxels, 145, 135, 28, trial.baseRx, trial.baseRy, 0);
+      drawPolycubeOnCanvas(ctx, rightVoxels, 435, 135, 28, trial.baseRx, trial.baseRy + rad, rad * 0.35);
+    }
+
+    sm3State.stimulusTs = performance.now();
+  }
+
+  function handleSm3Choice(choseMirror) {
+    if (activeTask !== 'shepardmetzler' || sm3State.phase !== 'play') return;
+    sm3State.phase = 'transition';
+
+    const rtMs = Math.max(0, performance.now() - sm3State.stimulusTs);
+    const trial = sm3State.trials[sm3State.trialIndex];
+    const correct = choseMirror === trial.isMirror;
+    playChimpTone(correct ? 'pick' : 'error', correct ? 7 : 3);
+
+    sm3State.records.push({
+      angleDeg: trial.angleDeg,
+      rtMs,
+      correct
+    });
+
+    sm3State.trialIndex += 1;
+    scheduleSm3Timer(() => {
+      if (activeTask !== 'shepardmetzler') return;
+      runNextSm3Trial();
+    }, 180);
+  }
+
+  function finishSm3Run() {
+    clearSm3Timers();
+    sm3State.phase = 'results';
+
+    const total = Math.max(1, sm3State.records.length);
+    const correctRecs = sm3State.records.filter((r) => r.correct && r.rtMs >= 200);
+    const accPct = (sm3State.records.filter((r) => r.correct).length / total) * 100;
+    const meanRt = correctRecs.length > 0
+      ? correctRecs.reduce((a, r) => a + r.rtMs, 0) / correctRecs.length
+      : null;
+
+    const angles = [0, 40, 80, 120, 160];
+    const anglePts = angles.map((deg) => {
+      const sub = correctRecs.filter((r) => r.angleDeg === deg);
+      return {
+        angle: deg,
+        meanRt: sub.length > 0 ? sub.reduce((a, r) => a + r.rtMs, 0) / sub.length : null
+      };
+    }).filter((p) => p.meanRt !== null);
+
+    const rt0 = anglePts.find((p) => p.angle === 0)?.meanRt ?? meanRt;
+
+    sm3ResAcc.textContent = `${accPct.toFixed(1)}%`;
+    sm3ResRt.textContent = meanRt !== null ? `${Math.round(meanRt).toLocaleString()} ms` : 'N/A';
+    sm3ResRt0.textContent = rt0 !== null ? `${Math.round(rt0).toLocaleString()} ms` : 'N/A';
+
+    if (anglePts.length >= 2) {
+      const mx = anglePts.reduce((a, p) => a + p.angle, 0) / anglePts.length;
+      const my = anglePts.reduce((a, p) => a + p.meanRt, 0) / anglePts.length;
+      let num = 0, den = 0;
+      anglePts.forEach((p) => {
+        num += (p.angle - mx) * (p.meanRt - my);
+        den += (p.angle - mx) ** 2;
+      });
+      const slope = den > 0 ? num / den : 0;
+      const pct = computeLowerIsBetterPercentile(sm3SlopeCounts, slope, 0, 1.0);
+
+      sm3ResSlope.textContent = `${slope.toFixed(2)} ms/deg`;
+      sm3ResPercentile.innerHTML = formatPercentileHtml(pct, slope < 1.0);
+
+      recordTaskScore('shepardmetzler', `${slope.toFixed(2)} ms/deg (${accPct.toFixed(0)}%)`, pct, slope, true);
+      renderSm3StatsChart(slope);
+      const sm3Rating = renderBragRatingCard('sm3-brag-card', {
+        pct,
+        accPct,
+        baselineVal: rt0,
+        fastVal: 950,
+        slowVal: 2200,
+        speedLabel: rt0 !== null ? `0° Base (${Math.round(rt0)} ms)` : 'Baseline'
+      });
+      saveTaskRunRating('shepardmetzler', sm3Rating);
+      renderConditionSlopeChart('sm3-cond-chart', 'sm3-cond-chart-card', {
+        points: anglePts.map((p) => ({ label: `${p.angle}°`, value: p.meanRt })),
+        unit: 'ms',
+        normBaseline: 1250,
+        slowThreshold: 2200
+      });
+    } else {
+      sm3ResSlope.textContent = 'Not enough data';
+      sm3ResPercentile.textContent = '—';
+      renderSm3StatsChart(null);
+      renderBragRatingCard('sm3-brag-card', null);
+      renderConditionSlopeChart('sm3-cond-chart', 'sm3-cond-chart-card', null);
+    }
+
+    hideAllScreens();
+    sm3ScreenResults.classList.remove('hidden');
+    sm3RunAgainBtn.focus();
+  }
+
+  function startNewSm3Run() {
+    clearSm3Timers();
+    sm3State.trialIndex = 0;
+    sm3State.trials = buildSm3Trials();
+    sm3State.records = [];
+    runNextSm3Trial();
+  }
+
+  function resetSm3ToStart() {
+    clearSm3Timers();
+    sm3State.phase = 'start';
+    sm3State.trialIndex = 0;
+    sm3State.records = [];
+    hideAllScreens();
+    sm3ScreenStart.classList.remove('hidden');
   }
 
   /* =========================================================
@@ -11551,6 +12146,40 @@
       return;
     }
 
+    if (activeTask === 'bart') {
+      if (e.repeat) return;
+      if (bartState.phase === 'pump') {
+        if (e.key === ' ') {
+          e.preventDefault();
+          handleBartPump();
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          handleBartCashOut();
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (bartState.phase === 'start' || bartState.phase === 'results')) {
+        e.preventDefault();
+        startNewBartRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'shepardmetzler') {
+      if (e.repeat) return;
+      if (sm3State.phase === 'play') {
+        if (e.key === 'ArrowLeft' || e.key === 's' || e.key === 'S') {
+          e.preventDefault();
+          handleSm3Choice(false);
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          e.preventDefault();
+          handleSm3Choice(true);
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (sm3State.phase === 'start' || sm3State.phase === 'results')) {
+        e.preventDefault();
+        startNewSm3Run();
+      }
+      return;
+    }
+
     if (chimpState.phase === 'intermission') {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -11940,6 +12569,8 @@
     else if (activeTask === 'inspectiontime') resetItToStart();
     else if (activeTask === 'attentionalblink') resetAbToStart();
     else if (activeTask === 'hick') resetHkToStart();
+    else if (activeTask === 'bart') resetBartToStart();
+    else if (activeTask === 'shepardmetzler') resetSm3ToStart();
     else resetBmtToStart();
   }
 
@@ -12403,6 +13034,16 @@
 
   hkStartBtn.addEventListener('click', startNewHkRun);
   hkRunAgainBtn.addEventListener('click', startNewHkRun);
+
+  bartStartBtn.addEventListener('click', startNewBartRun);
+  bartRunAgainBtn.addEventListener('click', startNewBartRun);
+  bartPumpBtn.addEventListener('click', handleBartPump);
+  bartCashBtn.addEventListener('click', handleBartCashOut);
+
+  sm3StartBtn.addEventListener('click', startNewSm3Run);
+  sm3RunAgainBtn.addEventListener('click', startNewSm3Run);
+  sm3SameBtn.addEventListener('click', () => handleSm3Choice(false));
+  sm3MirrorBtn.addEventListener('click', () => handleSm3Choice(true));
   if (bmtCanvas) {
     let leftTouchId = null;
     let rightTouchId = null;
@@ -12700,6 +13341,8 @@
   renderItStatsChart();
   renderAbStatsChart();
   renderHkStatsChart();
+  renderBartStatsChart();
+  renderSm3StatsChart();
   updateChimpBoardDimensions();
   updateVisualBoardDimensions();
   updateSequenceBoardDimensions();

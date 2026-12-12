@@ -168,6 +168,77 @@
     </section>
 
     <!-- =========================================================
+         BALLOON ANALOGUE RISK TASK (BART) SCREENS (INSULA / vmPFC)
+         ========================================================= -->
+    <section class="center-screen hidden" id="bart-screen-start" style="max-width: 660px;" aria-label="BART Start Screen">
+      <div class="hero-icon-number" style="font-size: 2.3rem;" aria-hidden="true">🎈</div>
+      <h1 class="hero-title">Balloon Analogue Risk Task (BART)</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        Pump each balloon for <strong>+5 pts per pump</strong> (max 32 pumps). Every balloon can pop at an unknown threshold—if it pops, you lose that balloon's points! Press <strong>Space</strong> to Pump and <strong>Enter</strong> to Cash Out (15 balloons).
+      </p>
+      <button type="button" class="btn-cta" id="bart-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="bart-screen-play" style="max-width: 640px;" aria-label="BART Active Balloon">
+      <div class="tmt-topbar" style="max-width: 500px; margin-bottom: 8px;">
+        <span class="tmt-pill" id="bart-trial-pill">Balloon 1 / 15</span>
+        <span class="tmt-pill">Temp Bank: <strong id="bart-temp-pill" style="color:var(--accent-highlight);">0 pts</strong></span>
+        <span class="tmt-pill">Banked: <strong id="bart-bank-pill" style="color:#34d399;">0 pts</strong></span>
+      </div>
+
+      <div class="bart-stage" id="bart-stage">
+        <div class="bart-balloon" id="bart-balloon">
+          <span class="bart-pumps-label" id="bart-pumps-label">0</span>
+        </div>
+        <div class="bart-status-text" id="bart-status-text">Pump or Cash Out</div>
+      </div>
+
+      <div class="cta-row" style="margin-top: 10px;">
+        <button type="button" class="btn-cta" id="bart-pump-btn">Pump (+5 pts · Space)</button>
+        <button type="button" class="btn-secondary" id="bart-cash-btn">Cash Out (Enter)</button>
+      </div>
+    </section>
+
+    <section class="center-screen hidden" id="bart-screen-results" style="max-width: 660px;" aria-label="BART Results">
+      <div class="stat-kicker">Balloon Analogue Risk Task · Anterior Insula &amp; vmPFC</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">Total Banked</div>
+          <div class="meta-val" id="bart-res-banked">615 pts</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="bart-res-percentile">58.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Adjusted Pumps</div>
+          <div class="meta-val" id="bart-res-adj">15.2</div>
+        </div>
+      </div>
+
+      <div class="brag-rating-card hidden" id="bart-profile-card"></div>
+
+      <div class="fk-results-grid" style="max-width: 540px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Risk Calibration (Anterior Insula)</div>
+          <div class="fk-stat-line"><span>Balloons Cashed</span><strong id="bart-res-cashed">11 / 15</strong></div>
+          <div class="fk-stat-line"><span>Balloons Popped</span><strong id="bart-res-popped">4 / 15</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Reward Sensitivity (vmPFC / Striatum)</div>
+          <div class="fk-stat-line"><span>Optimal EV Point</span><strong>16.0 pumps</strong></div>
+          <div class="fk-stat-line"><span>Adult Norm Mean</span><strong>M = 580 pts (SD 160)</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="bart-run-again-btn">Run Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
          HICK-HYMAN CHOICE RT SCREENS (DECISION SELECTION)
          ========================================================= -->
     <section class="center-screen hidden" id="hk-screen-start" style="max-width: 680px;" aria-label="Hick-Hyman Choice RT Start Screen">
@@ -1454,6 +1525,84 @@
     </section>
 
     <!-- =========================================================
+         SHEPARD-METZLER 3D MENTAL ROTATION SCREENS (SPL / IPS)
+         ========================================================= -->
+    <section class="center-screen hidden" id="sm3-screen-start" style="max-width: 680px;" aria-label="Shepard-Metzler 3D Rotation Start Screen">
+      <div class="hero-icon-number" style="font-size: 1.7rem; gap: 10px;" aria-hidden="true">
+        <span style="color:var(--btn-gold);">3D</span>
+        <span style="opacity:0.45;">↻</span>
+        <span style="color:#38bdf8;">CUBE</span>
+      </div>
+      <h1 class="hero-title">Shepard-Metzler 3D Rotation</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        Compare two 3D 10-cube arm structures across angular disparities (<strong>0°–160°</strong>). Decide if the right object is the <strong>SAME</strong> shape rotated in 3D space (<strong>← / S</strong>) or a <strong>MIRRORED</strong> enantiomorph (<strong>→ / D</strong>) (20 trials).
+      </p>
+      <button type="button" class="btn-cta" id="sm3-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="sm3-screen-play" style="max-width: 720px;" aria-label="Shepard-Metzler 3D Rotation Trial">
+      <div class="tmt-topbar" style="max-width: 480px; margin-bottom: 8px;">
+        <span class="tmt-pill" id="sm3-trial-pill">Trial 1 / 20</span>
+        <span class="tmt-pill">Disparity: <strong id="sm3-angle-pill" style="color:var(--accent-highlight);">80°</strong></span>
+      </div>
+
+      <div class="sm3-canvas-wrap">
+        <canvas id="sm3-canvas" class="sm3-canvas" width="580" height="270"></canvas>
+      </div>
+
+      <div class="fk-touch-row" style="max-width: 380px;">
+        <button type="button" class="fk-touch-btn" id="sm3-same-btn" style="min-height: 58px; font-size: 1.05rem; padding: 10px 14px;">
+          <span>Same (Rotated)</span>
+          <span class="fk-touch-sub">Key ← / S</span>
+        </button>
+        <button type="button" class="fk-touch-btn" id="sm3-mirror-btn" style="min-height: 58px; font-size: 1.05rem; padding: 10px 14px;">
+          <span>Mirror (Flipped)</span>
+          <span class="fk-touch-sub">Key → / D</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="center-screen hidden" id="sm3-screen-results" style="max-width: 680px;" aria-label="Shepard-Metzler 3D Results">
+      <div class="stat-kicker">Shepard &amp; Metzler (1971) · 3D Visuospatial Transformation</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">3D Rotation Slope</div>
+          <div class="meta-val" id="sm3-res-slope">4.1 ms/deg</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="sm3-res-percentile">54.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Accuracy</div>
+          <div class="meta-val" id="sm3-res-acc">90.0%</div>
+        </div>
+      </div>
+
+      <div class="brag-rating-card hidden" id="sm3-brag-card"></div>
+      <div class="vs-chart-card hidden" id="sm3-cond-chart-card" style="margin-bottom: 14px;"><div id="sm3-cond-chart"></div></div>
+
+      <div class="fk-results-grid" style="max-width: 540px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">3D Parietal Transformation (SPL)</div>
+          <div class="fk-stat-line"><span>Mean Correct RT</span><strong id="sm3-res-rt">1,840 ms</strong></div>
+          <div class="fk-stat-line"><span>0° Baseline RT</span><strong id="sm3-res-rt0">1,290 ms</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Adult Norm Benchmark</div>
+          <div class="fk-stat-line"><span>Adult Slope Mean</span><strong>M = 4.2 ms/deg (SD 1.6)</strong></div>
+          <div class="fk-stat-line"><span>Angular Range</span><strong>0° – 160° (10-Cube Arms)</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="sm3-run-again-btn">Run Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
          INSPECTION TIME (IT) SCREENS
          ========================================================= -->
     <section class="center-screen hidden" id="it-screen-start" style="max-width: 660px;" aria-label="Inspection Time Start Screen">
@@ -2653,6 +2802,38 @@
         <p><strong>Hick-Hyman's Law</strong> (Hick, 1952; Hyman, 1953) demonstrates that choice reaction time scales linearly with information entropy: <code>RT = a + b · log₂(n)</code>, where <code>b</code> is your <strong>decision-selection cost (ms/bit)</strong>.</p>
         <p>Comparing 2, 4, and 8 alternatives (1, 2, and 3 bits) isolates <strong>response-selection</strong> in <strong>DLPFC</strong>, <strong>pre-SMA/ACC</strong>, and <strong>basal ganglia</strong> from simple motor execution.</p>
         <p>Adult Hick slopes average around <strong>M = 115 ms/bit</strong> (<strong>SD = 35 ms/bit</strong>).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (BART) -->
+  <section class="info-section hidden" id="bart-info-section" aria-label="BART Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (Total Banked Points)</h2>
+        <div class="stats-chart-wrap" id="bart-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>Based on Lejuez et al. (2002), the <strong>Balloon Analogue Risk Task (BART)</strong> measures real-time risk calibration under escalating uncertainty—balancing incremental gains against catastrophic loss.</p>
+        <p>Neuroimaging studies link rising pump uncertainty to <strong>anterior insula</strong> risk-anticipation signaling, weighed against reward valuation in <strong>vmPFC / OFC</strong> and <strong>ventral striatum</strong>.</p>
+        <p>With a 32-pump uniform burst distribution, the expected-value optimum is 16 pumps per balloon, and adult total scores average around <strong>M = 580 pts</strong> (<strong>SD = 160 pts</strong>).</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (Shepard-Metzler 3D) -->
+  <section class="info-section hidden" id="sm3-info-section" aria-label="Shepard-Metzler 3D Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (3D Rotation Slope ms / deg)</h2>
+        <div class="stats-chart-wrap" id="sm3-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>Based on Shepard &amp; Metzler's (1971) landmark <em>Science</em> study, this task renders true <strong>3D 10-cube bent-arm polycubes</strong> rotated in 3D space across 0°–160°.</p>
+        <p>Mentally rotating volumetric 3D structures recruits the <strong>superior parietal lobule &amp; intraparietal sulcus (SPL / IPS)</strong>, supported by <strong>premotor</strong> rotational imagery and <strong>visual cortex</strong> depth processing.</p>
+        <p>Reaction time increases linearly with angular disparity, with adult 3D slopes averaging around <strong>M = 4.2 ms/deg</strong> (<strong>SD = 1.6 ms/deg</strong>).</p>
       </div>
     </div>
   </section>
