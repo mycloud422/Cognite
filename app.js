@@ -18,13 +18,14 @@
   };
 
   const TASKS_CATALOG = [
+    { id: 'attentionalblink', name: 'Attentional Blink (RSVP)', tag: 'WM Consolidation' },
     { id: 'bimanual', name: 'Bimanual Dual-Cursor Tracking', tag: 'Interhemispheric Motor Inhibition' },
     { id: 'chimp', name: 'Chimp Test', tag: 'Ordered Spatial Memory' },
     { id: 'nback', name: 'Continuous N-Back', tag: 'Dynamic Working Memory' },
     { id: 'flanker', name: 'Flanker Task', tag: 'Perceptual Interference Control' },
     { id: 'gonogo', name: 'Go / No-Go', tag: 'Prepotent Response Control' },
-    { id: 'iat', name: 'Implicit Association Test', tag: 'Automatic Semantic Processing' },
-    { id: 'inspectiontime', name: 'Inspection Time', tag: 'Perceptual Processing Speed' },
+    { id: 'hick', name: 'Hick-Hyman Choice RT', tag: 'Decision Selection' },
+    { id: 'inspectiontime', name: 'Inspection Time', tag: 'Sensory Encoding Speed' },
     { id: 'melodytap', name: 'Left-Hand Melody & Rhythm', tag: 'Auditory-Motor Timing' },
     { id: 'mentalrotation', name: 'Mental Rotation', tag: 'Visuospatial Processing' },
     { id: 'number', name: 'Number Memory', tag: 'Phonological Short-Term Memory' },
@@ -195,7 +196,6 @@
   const nBackDPrimeCounts = buildGaussianCounts(15, 0, 0.3, 2.45, 0.78, 1290);
   const taskSwitchCostCounts = buildGaussianCounts(15, 0, 50, 285, 165, 1210);
   const stroopInterferenceCounts = buildGaussianCounts(15, 0, 25, 185, 82, 1240);
-  const iatDScoreCounts = buildGaussianCounts(14, -1.0, 0.2, 0.55, 0.38, 1260);
   // Tower of London Total Excess Moves across 12 problems (Culbertson & Zillmer, 2001 adult M = 14.5, SD = 7.5; step = 3 moves, bins 0..42)
   const towerOfLondonExcessCounts = buildGaussianCounts(15, 0, 3, 14.5, 7.5, 1230);
   // Trail Making Test (B - A) extra time in seconds (Tombaugh, 2004 adult M = 31.5s, SD = 12.5s; step = 5s, bins 5..75s)
@@ -213,6 +213,8 @@
   const bimanualLockCounts = buildGaussianCounts(15, 20, 5, 62, 15, 1180);
   const prlOptCounts = buildGaussianCounts(15, 25, 5, 68, 15, 1260);
   const inspectionTimeCounts = buildGaussianCounts(16, 15, 8, 58, 22, 1340);
+  const abConsolidationCounts = buildGaussianCounts(15, 30, 5, 72, 14, 1210);
+  const hkSlopeCounts = buildGaussianCounts(16, 20, 15, 115, 35, 1290);
 
   function computeLowerIsBetterPercentile(countsArray, value, binStart, binStep) {
     const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
@@ -826,22 +828,6 @@
     timers: []
   };
 
-  const iatState = {
-    phase: 'start',
-    runCounter: 0,
-    flowersStartLeft: true,
-    compatibleFirst: true,
-    blocks: [],
-    blockIndex: 0,
-    trialIndex: 0,
-    hadErrorOnCurrentTrial: false,
-    trialStartTimestamp: 0,
-    records: [],
-    expectation: 'flowers',
-    likeFlowers: 6,
-    likeInsects: 3
-  };
-
   const tolState = {
     phase: 'start', // 'start' | 'play' | 'results'
     problems: [],
@@ -994,6 +980,29 @@
     timers: []
   };
 
+  const abState = {
+    phase: 'start', // 'start' | 'stream' | 'ask_t1' | 'ask_t2' | 'results'
+    trialIndex: 0,
+    totalTrials: 16,
+    trials: [],
+    t1Choice: null,
+    t2Choice: null,
+    records: [],
+    timers: []
+  };
+
+  const hkState = {
+    phase: 'start', // 'start' | 'prep' | 'fixation' | 'stimulus' | 'results'
+    trialIndex: 0,
+    totalTrials: 24,
+    trials: [],
+    activeKeySet: [],
+    targetKey: '',
+    stimulusTs: 0,
+    records: [],
+    timers: []
+  };
+
   /* =========================================================
      DOM REFERENCES
      ========================================================= */
@@ -1023,7 +1032,6 @@
   const nbHudStats = document.getElementById('nb-hud-stats');
   const tsHudStats = document.getElementById('ts-hud-stats');
   const stHudStats = document.getElementById('st-hud-stats');
-  const iatHudStats = document.getElementById('iat-hud-stats');
   const stageEl = document.getElementById('stage');
 
   // Chimp Test Elements
@@ -1408,40 +1416,6 @@
   const stInfoSection = document.getElementById('st-info-section');
   const stStatsChart = document.getElementById('st-stats-chart');
 
-  // IAT Elements
-  const iatHudBlock = document.getElementById('iat-hud-block');
-  const iatHudTrial = document.getElementById('iat-hud-trial');
-  const iatScreenStart = document.getElementById('iat-screen-start');
-  const iatScreenIntro = document.getElementById('iat-screen-intro');
-  const iatScreenPlay = document.getElementById('iat-screen-play');
-  const iatScreenPost = document.getElementById('iat-screen-post');
-  const iatScreenResults = document.getElementById('iat-screen-results');
-  const iatStartBtn = document.getElementById('iat-start-btn');
-  const iatIntroKicker = document.getElementById('iat-intro-kicker');
-  const iatIntroTitle = document.getElementById('iat-intro-title');
-  const iatIntroCards = document.getElementById('iat-intro-cards');
-  const iatBeginBlockBtn = document.getElementById('iat-begin-block-btn');
-  const iatTrialCounter = document.getElementById('iat-trial-counter');
-  const iatPlayCards = document.getElementById('iat-play-cards');
-  const iatStimWord = document.getElementById('iat-stim-word');
-  const iatErrorX = document.getElementById('iat-error-x');
-  const iatLeftBtn = document.getElementById('iat-left-btn');
-  const iatRightBtn = document.getElementById('iat-right-btn');
-  const iatLikeFlowers = document.getElementById('iat-like-flowers');
-  const iatLikeFlowersVal = document.getElementById('iat-like-flowers-val');
-  const iatLikeInsects = document.getElementById('iat-like-insects');
-  const iatLikeInsectsVal = document.getElementById('iat-like-insects-val');
-  const iatSubmitPostBtn = document.getElementById('iat-submit-post-btn');
-  const iatSpeedFlagBadge = document.getElementById('iat-speed-flag-badge');
-  const iatResUserD = document.getElementById('iat-res-user-d');
-  const iatResPercentile = document.getElementById('iat-res-percentile');
-  const iatResExpect = document.getElementById('iat-res-expect');
-  const iatResExplicit = document.getElementById('iat-res-explicit');
-  const iatResValidTrials = document.getElementById('iat-res-valid-trials');
-  const iatRunAgainBtn = document.getElementById('iat-run-again-btn');
-  const iatInfoSection = document.getElementById('iat-info-section');
-  const iatStatsChart = document.getElementById('iat-stats-chart');
-
   // Tower of London Elements
   const tolScreenStart = document.getElementById('tol-screen-start');
   const tolScreenPlay = document.getElementById('tol-screen-play');
@@ -1686,6 +1660,46 @@
   const itRunAgainBtn = document.getElementById('it-run-again-btn');
   const itInfoSection = document.getElementById('it-info-section');
   const itStatsChart = document.getElementById('it-stats-chart');
+
+  // Attentional Blink (RSVP) Elements
+  const abScreenStart = document.getElementById('ab-screen-start');
+  const abStartBtn = document.getElementById('ab-start-btn');
+  const abScreenPlay = document.getElementById('ab-screen-play');
+  const abTrialPill = document.getElementById('ab-trial-pill');
+  const abPhasePill = document.getElementById('ab-phase-pill');
+  const abRsvpChar = document.getElementById('ab-rsvp-char');
+  const abResponsePanel = document.getElementById('ab-response-panel');
+  const abPromptKicker = document.getElementById('ab-prompt-kicker');
+  const abChoiceGrid = document.getElementById('ab-choice-grid');
+  const abScreenResults = document.getElementById('ab-screen-results');
+  const abResT2 = document.getElementById('ab-res-t2');
+  const abResPercentile = document.getElementById('ab-res-percentile');
+  const abResT1 = document.getElementById('ab-res-t1');
+  const abResBlink = document.getElementById('ab-res-blink');
+  const abResMag = document.getElementById('ab-res-mag');
+  const abResRecovery = document.getElementById('ab-res-recovery');
+  const abRunAgainBtn = document.getElementById('ab-run-again-btn');
+  const abInfoSection = document.getElementById('ab-info-section');
+  const abStatsChart = document.getElementById('ab-stats-chart');
+
+  // Hick-Hyman Choice RT Elements
+  const hkScreenStart = document.getElementById('hk-screen-start');
+  const hkStartBtn = document.getElementById('hk-start-btn');
+  const hkScreenPlay = document.getElementById('hk-screen-play');
+  const hkTrialPill = document.getElementById('hk-trial-pill');
+  const hkBitsPill = document.getElementById('hk-bits-pill');
+  const hkBannerKicker = document.getElementById('hk-banner-kicker');
+  const hkPadsRow = document.getElementById('hk-pads-row');
+  const hkScreenResults = document.getElementById('hk-screen-results');
+  const hkResSlope = document.getElementById('hk-res-slope');
+  const hkResPercentile = document.getElementById('hk-res-percentile');
+  const hkResRate = document.getElementById('hk-res-rate');
+  const hkResRt1 = document.getElementById('hk-res-rt1');
+  const hkResRt2 = document.getElementById('hk-res-rt2');
+  const hkResRt3 = document.getElementById('hk-res-rt3');
+  const hkRunAgainBtn = document.getElementById('hk-run-again-btn');
+  const hkInfoSection = document.getElementById('hk-info-section');
+  const hkStatsChart = document.getElementById('hk-stats-chart');
 
   // All Scores Table Elements
   const scoresScreen = document.getElementById('scores-screen');
@@ -2465,6 +2479,38 @@
     return id;
   }
 
+  function clearAbTimers() {
+    while (abState.timers.length > 0) {
+      clearTimeout(abState.timers.pop());
+    }
+  }
+
+  function scheduleAbTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = abState.timers.indexOf(id);
+      if (idx !== -1) abState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    abState.timers.push(id);
+    return id;
+  }
+
+  function clearHkTimers() {
+    while (hkState.timers.length > 0) {
+      clearTimeout(hkState.timers.pop());
+    }
+  }
+
+  function scheduleHkTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = hkState.timers.indexOf(id);
+      if (idx !== -1) hkState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    hkState.timers.push(id);
+    return id;
+  }
+
   /* =========================================================
      MODE SWITCHING (SEARCHABLE DROPDOWN + LAST 3 PLAYED)
      ========================================================= */
@@ -2599,11 +2645,6 @@
     stScreenStart.classList.add('hidden');
     stScreenPlay.classList.add('hidden');
     stScreenResults.classList.add('hidden');
-    iatScreenStart.classList.add('hidden');
-    iatScreenIntro.classList.add('hidden');
-    iatScreenPlay.classList.add('hidden');
-    iatScreenPost.classList.add('hidden');
-    iatScreenResults.classList.add('hidden');
     tolScreenStart.classList.add('hidden');
     tolScreenPlay.classList.add('hidden');
     tolScreenResults.classList.add('hidden');
@@ -2634,6 +2675,12 @@
     itScreenStart.classList.add('hidden');
     itScreenPlay.classList.add('hidden');
     itScreenResults.classList.add('hidden');
+    abScreenStart.classList.add('hidden');
+    abScreenPlay.classList.add('hidden');
+    abScreenResults.classList.add('hidden');
+    hkScreenStart.classList.add('hidden');
+    hkScreenPlay.classList.add('hidden');
+    hkScreenResults.classList.add('hidden');
     scoresScreen.classList.add('hidden');
     stageEl.classList.remove('rt-wait', 'rt-go', 'rt-interactive');
   }
@@ -2671,6 +2718,8 @@
     clearBmtTimers();
     clearPrlTimers();
     clearItTimers();
+    clearAbTimers();
+    clearHkTimers();
     activeTask = mode;
     recordRecentTask(mode);
     renderTaskDropdownLists('');
@@ -2678,7 +2727,7 @@
     [
       chimpHudStats, vmHudStats, nmHudStats, smHudStats, vbmHudStats,
       rtHudStats, fkHudStats, pcHudStats, sstHudStats, gngHudStats,
-      vsHudStats, mrHudStats, nbHudStats, tsHudStats, stHudStats, iatHudStats
+      vsHudStats, mrHudStats, nbHudStats, tsHudStats, stHudStats
     ].forEach((el) => {
       if (el) el.classList.add('hidden');
     });
@@ -2698,7 +2747,6 @@
     nbInfoSection.classList.toggle('hidden', mode !== 'nback');
     tsInfoSection.classList.toggle('hidden', mode !== 'taskswitching');
     stInfoSection.classList.toggle('hidden', mode !== 'stroop');
-    iatInfoSection.classList.toggle('hidden', mode !== 'iat');
     tolInfoSection.classList.toggle('hidden', mode !== 'toweroflondon');
     tmtInfoSection.classList.toggle('hidden', mode !== 'trailmaking');
     ospanInfoSection.classList.toggle('hidden', mode !== 'ospan');
@@ -2709,6 +2757,8 @@
     bmtInfoSection.classList.toggle('hidden', mode !== 'bimanual');
     prlInfoSection.classList.toggle('hidden', mode !== 'prl');
     itInfoSection.classList.toggle('hidden', mode !== 'inspectiontime');
+    abInfoSection.classList.toggle('hidden', mode !== 'attentionalblink');
+    hkInfoSection.classList.toggle('hidden', mode !== 'hick');
 
     if (mode !== 'chimp') {
       hudRetryBtn.classList.add('hidden');
@@ -2764,8 +2814,12 @@
       resetPrlToStart();
     } else if (mode === 'inspectiontime') {
       resetItToStart();
+    } else if (mode === 'attentionalblink') {
+      resetAbToStart();
+    } else if (mode === 'hick') {
+      resetHkToStart();
     } else {
-      resetIatToStart();
+      resetBmtToStart();
     }
   }
 
@@ -3171,17 +3225,6 @@
         { regionId: 'basal_ganglia', weight: 0.40, hemisphere: 'bilateral', source: 'Aron & Poldrack (2006)', rationale: 'Frontostriatal indirect/hyperdirect pathways gate motor execution (w = 0.40).' }
       ]
     },
-    iat: {
-      comparisonGroup: 'Project Implicit Flowers/Insects cohort (Nosek et al., 2007)',
-      metricLabel: 'D-score (0 for all regions in percentile calculation)',
-      excludeFromColorScale: true,
-      skills: ['implicit_semantic_assoc', 'cognitive_shifting'],
-      regions: [
-        { regionId: 'temporal_lang', weight: 0, hemisphere: 'left', source: 'Greenwald et al. (1998); Phelps et al. (2000)', rationale: 'Retrieves automatic semantic and evaluative associations (weight 0 in percentile scale).' },
-        { regionId: 'acc_presma', weight: 0, hemisphere: 'bilateral', source: 'Chee et al. (2000) NeuroReport', rationale: 'Engaged during incompatible pairing blocks where habitual associations conflict (weight 0 in percentile scale).' },
-        { regionId: 'vlpfc', weight: 0, hemisphere: 'left', source: 'Cunningham et al. (2004)', rationale: 'Supports controlled semantic categorization under reversed rules (weight 0 in percentile scale).' }
-      ]
-    },
     melodytap: {
       comparisonGroup: 'Adult auditory-motor synchronization norms (Zatorre et al., 2002; Repp & Su, 2013)',
       metricLabel: 'Pitch sequence accuracy + left-hand inter-tap beat timing',
@@ -3252,6 +3295,28 @@
         { regionId: 'occipital', weight: 0.95, hemisphere: 'bilateral', source: 'Deary & Stough (1996); Waiter et al. (2008)', rationale: 'Early visual cortex (V1–V4) rapidly encodes leg-length disparity before backward masking halts iconic memory (w = 0.95).' },
         { regionId: 'spl', weight: 0.55, hemisphere: 'bilateral', source: 'Deary et al. (2004) NeuroImage', rationale: 'Superior parietal lobule performs rapid relative-length spatial comparison across brief exposures (w = 0.55).' },
         { regionId: 'fef_premotor', weight: 0.35, hemisphere: 'bilateral', source: 'Waiter et al. (2008)', rationale: 'Frontal eye fields maintain central attentional readiness during brief micro-flashes (w = 0.35).' }
+      ]
+    },
+    attentionalblink: {
+      comparisonGroup: 'Adult RSVP Attentional Blink norms (Raymond et al., 1992; Marois et al., 2000)',
+      metricLabel: 'T2 | T1 working-memory consolidation accuracy across Lag 2–7',
+      skills: ['wm_updating', 'sustained_vigilance'],
+      regions: [
+        { regionId: 'spl', weight: 0.85, hemisphere: 'bilateral', source: 'Marois et al. (2000) Neuron', rationale: 'Superior parietal lobule & IPS limit capacity-bound T1→T2 consolidation during rapid streams (w = 0.85).' },
+        { regionId: 'dlpfc', weight: 0.70, hemisphere: 'bilateral', source: 'Marcantoni et al. (2003)', rationale: 'Dorsolateral prefrontal cortex stabilizes T1 in working memory while gating T2 access (w = 0.70).' },
+        { regionId: 'ipl_tpj', weight: 0.65, hemisphere: 'right', source: 'Shapiro et al. (2002)', rationale: 'Right TPJ mediates rapid temporal target re-engagement after blink recovery (w = 0.65).' },
+        { regionId: 'occipital', weight: 0.45, hemisphere: 'bilateral', source: 'Vogel et al. (1998)', rationale: 'Visual cortex resolves rapid 10 Hz RSVP letter streams prior to consolidation bottleneck (w = 0.45).' }
+      ]
+    },
+    hick: {
+      comparisonGroup: 'Adult Hick-Hyman Choice RT norms (Hick, 1952; Jensen, 2006, M = 115 ms/bit)',
+      metricLabel: 'Information-entropy RT slope across 1, 2, and 3 bits (ms/bit)',
+      skills: ['motor_speed', 'response_inhibition'],
+      regions: [
+        { regionId: 'dlpfc', weight: 0.80, hemisphere: 'bilateral', source: 'Dux et al. (2006) Neuron', rationale: 'Prefrontal response-selection bottleneck scales latency with stimulus-response alternatives (w = 0.80).' },
+        { regionId: 'acc_presma', weight: 0.75, hemisphere: 'bilateral', source: 'Nachev et al. (2008)', rationale: 'pre-SMA resolves competing S–R mappings as choice entropy increases from 2 to 8 keys (w = 0.75).' },
+        { regionId: 'motor_somato', weight: 0.60, hemisphere: 'bilateral', source: 'Jensen (2006)', rationale: 'Bilateral sensorimotor cortex executes rapid 8-finger home-row responses (w = 0.60).' },
+        { regionId: 'basal_ganglia', weight: 0.55, hemisphere: 'bilateral', source: 'Bogacz et al. (2010)', rationale: 'Striatal action-gating thresholds scale with the number of competing alternatives (w = 0.55).' }
       ]
     },
     ospan: {
@@ -3808,7 +3873,6 @@
       const selectedTask = TASKS_CATALOG.find((t) => t.id === brainMapState.selectedGameId) || TASKS_CATALOG[0];
       const mapping = GAME_BRAIN_MAPPINGS[selectedTask.id];
       const row = getTaskScoreRowData(selectedTask.id);
-      const isIat = selectedTask.id === 'iat';
 
       const skillsHtml = mapping && Array.isArray(mapping.skills)
         ? mapping.skills.map((sid) => {
@@ -3873,12 +3937,10 @@
               ${mapping && mapping.metricLabel ? `<div style="font-size:0.74rem;color:rgba(255,255,255,0.72);margin-top:2px;">Voting metric: <strong style="color:var(--text-pure);">${mapping.metricLabel}</strong></div>` : ''}
             </div>
             <div style="text-align:right;flex-shrink:0;">
-              <div style="font-size:0.7rem;text-transform:uppercase;color:rgba(255,255,255,0.55);font-weight:700;">${isIat ? 'IAT Result' : 'Percentile'}</div>
-              <div style="font-size:1.05rem;font-weight:800;color:var(--accent-highlight);">${isIat ? (row.completed ? row.best : 'Not played') : row.percentile}</div>
+              <div style="font-size:0.7rem;text-transform:uppercase;color:rgba(255,255,255,0.55);font-weight:700;">Percentile</div>
+              <div style="font-size:1.05rem;font-weight:800;color:var(--accent-highlight);">${row.percentile}</div>
             </div>
           </div>
-
-          ${isIat ? `<div style="margin-top:8px;font-size:0.76rem;color:#38bdf8;background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.28);padding:6px 8px;border-radius:7px;">IAT measures implicit association direction/strength and is excluded from higher-is-better regional color averages.</div>` : ''}
 
           <div style="margin-top:10px;">
             <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:rgba(255,255,255,0.58);">Specific Skills Drawn On</div>
@@ -4029,18 +4091,15 @@
 
       const linkedGamesHtml = stats.linkedEntries.length > 0
         ? stats.linkedEntries.map(({ task, link, mapping, row, comparablePercentile }) => {
-            const isIat = task.id === 'iat';
             const wVal = typeof link.weight === 'number' ? link.weight.toFixed(2) : '1.00';
-            const pctDisplay = isIat
-              ? (row.completed ? `${row.best} (Weight 0)` : 'Not played · Weight 0')
-              : (comparablePercentile !== null ? `${comparablePercentile.toFixed(1)}%` : 'Not played yet');
+            const pctDisplay = comparablePercentile !== null ? `${comparablePercentile.toFixed(1)}%` : 'Not played yet';
             return `
               <div style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.08);">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                   <div>
                     <strong style="font-size:0.86rem;color:var(--text-pure);">${formatTaskNum(task.number)} ${task.name}</strong>
                     <div style="font-size:0.72rem;color:rgba(255,255,255,0.56);">
-                      Weight: <strong style="color:var(--accent-highlight);">w = ${wVal}</strong> · ${isIat ? 'IAT Result' : 'Percentile'}: <strong style="color:${comparablePercentile !== null ? 'var(--accent-highlight)' : 'rgba(255,255,255,0.5)'};">${pctDisplay}</strong>
+                      Weight: <strong style="color:var(--accent-highlight);">w = ${wVal}</strong> · Percentile: <strong style="color:${comparablePercentile !== null ? 'var(--accent-highlight)' : 'rgba(255,255,255,0.5)'};">${pctDisplay}</strong>
                     </div>
                   </div>
                   <button type="button" class="scores-play-mini" data-bm-jump-task="${task.id}">Play</button>
@@ -4618,11 +4677,6 @@
     renderDistributionChart(stStatsChart, stroopInterferenceCounts, 1240, bin, 'stAreaGrad', 'Stroop Interference Distribution Chart', 14, 1.1, 25, 0);
   }
 
-  function renderIatStatsChart(highlightDScore = null) {
-    const bin = highlightDScore === null ? null : Math.max(0, Math.min(13, Math.floor((highlightDScore + 1.0) / 0.2)));
-    renderDistributionChart(iatStatsChart, iatDScoreCounts, 1260, bin, 'iatAreaGrad', 'IAT Group D-Score Distribution Chart', 13, 1.1, 0.2, -1.0, (v) => (v >= 0 ? `+${v.toFixed(1)}` : v.toFixed(1)));
-  }
-
   function renderTowerOfLondonStatsChart(highlightExcessMoves = null) {
     const bin = highlightExcessMoves === null ? null : Math.max(0, Math.min(14, Math.floor(highlightExcessMoves / 3)));
     renderDistributionChart(tolStatsChart, towerOfLondonExcessCounts, 1230, bin, 'tolAreaGrad', 'Tower of London Total Excess Moves Distribution Chart', 14, 1.1, 3, 0);
@@ -4671,6 +4725,16 @@
   function renderItStatsChart(highlightMs = null) {
     const bin = highlightMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMs - 15) / 8)));
     renderDistributionChart(itStatsChart, inspectionTimeCounts, 1340, bin, 'itAreaGrad', 'Inspection Time Threshold Distribution Chart', 15, 1.1, 8, 15, (v) => `${v}ms`);
+  }
+
+  function renderAbStatsChart(highlightPct = null) {
+    const bin = highlightPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightPct - 30) / 5)));
+    renderDistributionChart(abStatsChart, abConsolidationCounts, 1210, bin, 'abAreaGrad', 'Attentional Blink Consolidation Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
+  }
+
+  function renderHkStatsChart(highlightSlope = null) {
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.floor((highlightSlope - 20) / 15)));
+    renderDistributionChart(hkStatsChart, hkSlopeCounts, 1290, bin, 'hkAreaGrad', 'Hick-Hyman Slope Distribution Chart', 15, 1.1, 15, 20, (v) => `${v}`);
   }
 
   function startNewChimpRun() {
@@ -7674,362 +7738,6 @@
   }
 
   /* =========================================================
-     IMPLICIT ASSOCIATION TEST (IAT) 7-BLOCK IMPLEMENTATION
-     ========================================================= */
-  const IAT_CATEGORIES = {
-    flowers: { label: 'Flowers', items: ['Rose', 'Tulip', 'Daisy', 'Lily', 'Orchid'] },
-    insects: { label: 'Insects', items: ['Wasp', 'Roach', 'Beetle', 'Mosquito', 'Spider'] },
-    good: { label: 'Good', items: ['wonderful', 'pleasant', 'excellent', 'joy', 'love'] },
-    bad: { label: 'Bad', items: ['terrible', 'awful', 'horrible', 'nasty', 'hate'] }
-  };
-
-  function buildIatStimulusSequence(blockDef) {
-    const count = blockDef.trialCount;
-
-    if (!blockDef.isCombined) {
-      const half = count / 2;
-      const pool = [
-        ...Array.from({ length: half }, (_, i) => ({
-          word: IAT_CATEGORIES[blockDef.leftCat].items[i % 5],
-          category: blockDef.leftCat,
-          kind: blockDef.kind,
-          correctSide: 'left'
-        })),
-        ...Array.from({ length: half }, (_, i) => ({
-          word: IAT_CATEGORIES[blockDef.rightCat].items[i % 5],
-          category: blockDef.rightCat,
-          kind: blockDef.kind,
-          correctSide: 'right'
-        }))
-      ];
-
-      while (true) {
-        for (let i = pool.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const tmp = pool[i];
-          pool[i] = pool[j];
-          pool[j] = tmp;
-        }
-        let valid = true;
-        let runLen = 1;
-        for (let i = 1; i < pool.length; i++) {
-          if (pool[i].correctSide === pool[i - 1].correctSide) {
-            runLen += 1;
-            if (runLen > 4) { valid = false; break; }
-          } else {
-            runLen = 1;
-          }
-        }
-        if (valid) return pool.map((t) => ({ ...t }));
-      }
-    } else {
-      const half = count / 2;
-      const quarter = half / 2;
-      const targets = [
-        ...Array.from({ length: quarter }, (_, i) => ({
-          word: IAT_CATEGORIES[blockDef.leftTarget].items[i % 5],
-          category: blockDef.leftTarget,
-          kind: 'target',
-          correctSide: 'left'
-        })),
-        ...Array.from({ length: quarter }, (_, i) => ({
-          word: IAT_CATEGORIES[blockDef.rightTarget].items[i % 5],
-          category: blockDef.rightTarget,
-          kind: 'target',
-          correctSide: 'right'
-        }))
-      ];
-      const attributes = [
-        ...Array.from({ length: quarter }, (_, i) => ({
-          word: IAT_CATEGORIES[blockDef.leftAttr].items[i % 5],
-          category: blockDef.leftAttr,
-          kind: 'attribute',
-          correctSide: 'left'
-        })),
-        ...Array.from({ length: quarter }, (_, i) => ({
-          word: IAT_CATEGORIES[blockDef.rightAttr].items[i % 5],
-          category: blockDef.rightAttr,
-          kind: 'attribute',
-          correctSide: 'right'
-        }))
-      ];
-
-      while (true) {
-        for (let i = targets.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const tmp = targets[i];
-          targets[i] = targets[j];
-          targets[j] = tmp;
-        }
-        for (let i = attributes.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          const tmp = attributes[i];
-          attributes[i] = attributes[j];
-          attributes[j] = tmp;
-        }
-        const combined = [];
-        for (let i = 0; i < half; i++) {
-          combined.push({ ...targets[i] });
-          combined.push({ ...attributes[i] });
-        }
-        let valid = true;
-        let runLen = 1;
-        for (let i = 1; i < combined.length; i++) {
-          if (combined[i].correctSide === combined[i - 1].correctSide) {
-            runLen += 1;
-            if (runLen > 4) { valid = false; break; }
-          } else {
-            runLen = 1;
-          }
-        }
-        if (valid) return combined;
-      }
-    }
-  }
-
-  function buildSevenBlockIatPlan(flowersStartLeft, compatibleFirst) {
-    const firstCombLeftTarget = compatibleFirst ? 'flowers' : 'insects';
-    const firstCombRightTarget = compatibleFirst ? 'insects' : 'flowers';
-    const secondCombLeftTarget = compatibleFirst ? 'insects' : 'flowers';
-    const secondCombRightTarget = compatibleFirst ? 'flowers' : 'insects';
-
-    const pairing1Type = compatibleFirst ? 'compatible' : 'incompatible';
-    const pairing2Type = compatibleFirst ? 'incompatible' : 'compatible';
-
-    const defs = [
-      { blockNum: 1, trialCount: 20, isCombined: false, kind: 'target', title: 'Block 1: Target Practice', leftCat: firstCombLeftTarget, rightCat: firstCombRightTarget, pairing: 'single' },
-      { blockNum: 2, trialCount: 20, isCombined: false, kind: 'attribute', title: 'Block 2: Attribute Practice', leftCat: 'good', rightCat: 'bad', pairing: 'single' },
-      { blockNum: 3, trialCount: 20, isCombined: true, title: 'Block 3: Combined Practice', leftTarget: firstCombLeftTarget, rightTarget: firstCombRightTarget, leftAttr: 'good', rightAttr: 'bad', pairing: pairing1Type },
-      { blockNum: 4, trialCount: 40, isCombined: true, title: 'Block 4: Combined Test', leftTarget: firstCombLeftTarget, rightTarget: firstCombRightTarget, leftAttr: 'good', rightAttr: 'bad', pairing: pairing1Type },
-      { blockNum: 5, trialCount: 30, isCombined: false, kind: 'target', title: 'Block 5: Reversed Target Practice', leftCat: secondCombLeftTarget, rightCat: secondCombRightTarget, pairing: 'single' },
-      { blockNum: 6, trialCount: 20, isCombined: true, title: 'Block 6: Reversed Combined Practice', leftTarget: secondCombLeftTarget, rightTarget: secondCombRightTarget, leftAttr: 'good', rightAttr: 'bad', pairing: pairing2Type },
-      { blockNum: 7, trialCount: 40, isCombined: true, title: 'Block 7: Reversed Combined Test', leftTarget: secondCombLeftTarget, rightTarget: secondCombRightTarget, leftAttr: 'good', rightAttr: 'bad', pairing: pairing2Type }
-    ];
-
-    return defs.map((d) => ({
-      ...d,
-      trials: buildIatStimulusSequence(d)
-    }));
-  }
-
-  function renderIatHeaderCards(containerEl, blockDef) {
-    if (!containerEl || !blockDef) return;
-    if (!blockDef.isCombined) {
-      const leftLabel = IAT_CATEGORIES[blockDef.leftCat].label;
-      const rightLabel = IAT_CATEGORIES[blockDef.rightCat].label;
-      const cls = blockDef.kind === 'target' ? 'iat-cat-target' : 'iat-cat-attr';
-      containerEl.innerHTML = `
-        <div class="iat-side-card">
-          <div class="iat-side-key">Press E / Left</div>
-          <div class="${cls}">${leftLabel}</div>
-        </div>
-        <div class="iat-side-card">
-          <div class="iat-side-key">Press I / Right</div>
-          <div class="${cls}">${rightLabel}</div>
-        </div>
-      `;
-    } else {
-      containerEl.innerHTML = `
-        <div class="iat-side-card">
-          <div class="iat-side-key">Press E / Left</div>
-          <div class="iat-cat-target">${IAT_CATEGORIES[blockDef.leftTarget].label}</div>
-          <div class="iat-cat-or">or</div>
-          <div class="iat-cat-attr">${IAT_CATEGORIES[blockDef.leftAttr].label}</div>
-        </div>
-        <div class="iat-side-card">
-          <div class="iat-side-key">Press I / Right</div>
-          <div class="iat-cat-target">${IAT_CATEGORIES[blockDef.rightTarget].label}</div>
-          <div class="iat-cat-or">or</div>
-          <div class="iat-cat-attr">${IAT_CATEGORIES[blockDef.rightAttr].label}</div>
-        </div>
-      `;
-    }
-  }
-
-  function updateIatHud() {
-    const bDef = iatState.blocks[iatState.blockIndex];
-    const totalInBlock = bDef ? bDef.trialCount : 20;
-    if (iatHudBlock) iatHudBlock.textContent = `${Math.min(7, iatState.blockIndex + 1)} / 7`;
-    const shownTrial = iatState.phase === 'play' ? iatState.trialIndex + 1 : 0;
-    if (iatHudTrial) iatHudTrial.textContent = `${shownTrial} / ${totalInBlock}`;
-  }
-
-  function showIatScreen(name) {
-    hideAllScreens();
-    if (name === 'start') iatScreenStart.classList.remove('hidden');
-    if (name === 'intro') iatScreenIntro.classList.remove('hidden');
-    if (name === 'play') iatScreenPlay.classList.remove('hidden');
-    if (name === 'post') iatScreenPost.classList.remove('hidden');
-    if (name === 'results') iatScreenResults.classList.remove('hidden');
-    updateIatHud();
-  }
-
-  function showIatBlockIntro(bIdx) {
-    iatState.blockIndex = bIdx;
-    iatState.trialIndex = 0;
-    iatState.phase = 'intro';
-    const blockDef = iatState.blocks[bIdx];
-
-    iatIntroKicker.textContent = `BLOCK ${blockDef.blockNum} OF 7 · ${blockDef.trialCount} TRIALS`;
-    iatIntroTitle.textContent = blockDef.title;
-    renderIatHeaderCards(iatIntroCards, blockDef);
-    showIatScreen('intro');
-    iatBeginBlockBtn.focus();
-  }
-
-  function startIatBlockTrials() {
-    const blockDef = iatState.blocks[iatState.blockIndex];
-    iatState.phase = 'play';
-    iatState.trialIndex = 0;
-    renderIatHeaderCards(iatPlayCards, blockDef);
-    presentIatTrial();
-  }
-
-  function presentIatTrial() {
-    const blockDef = iatState.blocks[iatState.blockIndex];
-    if (iatState.trialIndex >= blockDef.trials.length) {
-      if (iatState.blockIndex < 6) {
-        showIatBlockIntro(iatState.blockIndex + 1);
-      } else {
-        iatState.phase = 'post';
-        showIatScreen('post');
-      }
-      return;
-    }
-
-    const trial = blockDef.trials[iatState.trialIndex];
-    iatState.hadErrorOnCurrentTrial = false;
-    iatTrialCounter.textContent = `BLOCK ${blockDef.blockNum} OF 7 · TRIAL ${iatState.trialIndex + 1} OF ${blockDef.trialCount}`;
-    iatStimWord.textContent = trial.word;
-    iatStimWord.className = `iat-stim-word ${trial.kind}`;
-    iatErrorX.classList.add('hidden');
-    showIatScreen('play');
-    iatState.trialStartTimestamp = performance.now();
-  }
-
-  function handleIatResponse(side) {
-    if (activeTask !== 'iat' || iatState.phase !== 'play') return;
-    const blockDef = iatState.blocks[iatState.blockIndex];
-    const trial = blockDef.trials[iatState.trialIndex];
-
-    if (side !== trial.correctSide) {
-      iatState.hadErrorOnCurrentTrial = true;
-      iatErrorX.classList.remove('hidden');
-      playChimpTone('error');
-      return;
-    }
-
-    const totalLatencyMs = Math.max(0, performance.now() - iatState.trialStartTimestamp);
-    playChimpTone('pick', 7);
-
-    iatState.records.push({
-      block: blockDef.blockNum,
-      pairingOrder: iatState.compatibleFirst ? 'compatible_first' : 'incompatible_first',
-      pairingCondition: blockDef.pairing,
-      stimulus: trial.word,
-      category: trial.category,
-      hadError: iatState.hadErrorOnCurrentTrial,
-      reactionTime: totalLatencyMs
-    });
-
-    iatState.trialIndex += 1;
-    presentIatTrial();
-  }
-
-  function computeGreenwaldDScore(records) {
-    const combined = records.filter((r) => [3, 4, 6, 7].includes(r.block));
-    const valid = combined.filter((r) => r.reactionTime <= 10000);
-
-    const fastCount = valid.filter((r) => r.reactionTime < 300).length;
-    const fastFlag = valid.length > 0 && (fastCount / valid.length) > 0.10;
-
-    function computeStageD(bCompat, bIncompat) {
-      const cTrials = valid.filter((r) => r.block === bCompat);
-      const iTrials = valid.filter((r) => r.block === bIncompat);
-      if (cTrials.length === 0 || iTrials.length === 0) return null;
-
-      const pooled = [...cTrials, ...iTrials].map((r) => r.reactionTime);
-      const meanAll = pooled.reduce((a, b) => a + b, 0) / pooled.length;
-      const variance = pooled.reduce((acc, v) => acc + Math.pow(v - meanAll, 2), 0) / Math.max(1, pooled.length - 1);
-      const sdInclusive = Math.sqrt(variance);
-      if (sdInclusive <= 0) return 0;
-
-      const meanCompat = cTrials.reduce((a, r) => a + r.reactionTime, 0) / cTrials.length;
-      const meanIncompat = iTrials.reduce((a, r) => a + r.reactionTime, 0) / iTrials.length;
-      return (meanIncompat - meanCompat) / sdInclusive;
-    }
-
-    const compatPracticeBlock = iatState.compatibleFirst ? 3 : 6;
-    const incompatPracticeBlock = iatState.compatibleFirst ? 6 : 3;
-    const compatTestBlock = iatState.compatibleFirst ? 4 : 7;
-    const incompatTestBlock = iatState.compatibleFirst ? 7 : 4;
-
-    const dPractice = computeStageD(compatPracticeBlock, incompatPracticeBlock);
-    const dTest = computeStageD(compatTestBlock, incompatTestBlock);
-
-    const parts = [dPractice, dTest].filter((v) => v !== null);
-    const dScore = parts.length > 0 ? parts.reduce((a, b) => a + b, 0) / parts.length : 0;
-
-    return {
-      dScore,
-      fastFlag,
-      validCount: valid.length,
-      totalCombined: combined.length
-    };
-  }
-
-  function finishIatRun() {
-    iatState.phase = 'results';
-    const stats = computeGreenwaldDScore(iatState.records);
-    const dFormatted = `${stats.dScore >= 0 ? '+' : ''}${stats.dScore.toFixed(2)}`;
-
-    const totalSamples = iatDScoreCounts.reduce((acc, c) => acc + c, 0);
-    const binIndex = Math.max(0, Math.min(iatDScoreCounts.length - 1, Math.floor((stats.dScore + 1.0) / 0.2)));
-    let belowCount = 0;
-    for (let i = 0; i < binIndex; i++) belowCount += iatDScoreCounts[i];
-    const atBin = iatDScoreCounts[binIndex] || 0;
-    const percentile = Math.min(99.9, Math.max(0.1, ((belowCount + 0.5 * atBin) / totalSamples) * 100));
-
-    iatSpeedFlagBadge.classList.toggle('hidden', !stats.fastFlag);
-    iatResUserD.textContent = dFormatted;
-    iatResPercentile.textContent = `${percentile.toFixed(1)}%`;
-
-    const expectLabels = {
-      flowers: 'Flowers + Good',
-      neutral: 'No difference',
-      insects: 'Insects + Good'
-    };
-    iatResExpect.textContent = expectLabels[iatState.expectation] || 'Flowers + Good';
-    const diffLike = iatState.likeFlowers - iatState.likeInsects;
-    iatResExplicit.textContent = `${diffLike >= 0 ? '+' : ''}${diffLike} (${iatState.likeFlowers} vs ${iatState.likeInsects})`;
-    iatResValidTrials.textContent = `${stats.validCount} / ${stats.totalCombined}`;
-
-    recordTaskScore('iat', `D = ${dFormatted}`, percentile, Math.abs(stats.dScore), false);
-    renderIatStatsChart(stats.dScore);
-    showIatScreen('results');
-    iatRunAgainBtn.focus();
-  }
-
-  function startNewIatRun() {
-    iatState.flowersStartLeft = (iatState.runCounter % 2) === 0;
-    iatState.compatibleFirst = (Math.floor(iatState.runCounter / 2) % 2) === 0;
-    iatState.runCounter += 1;
-
-    iatState.blocks = buildSevenBlockIatPlan(iatState.flowersStartLeft, iatState.compatibleFirst);
-    iatState.records = [];
-    showIatBlockIntro(0);
-  }
-
-  function resetIatToStart() {
-    iatState.phase = 'start';
-    iatState.blocks = [];
-    iatState.blockIndex = 0;
-    iatState.trialIndex = 0;
-    iatState.records = [];
-    showIatScreen('start');
-  }
-
-  /* =========================================================
      TOWER OF LONDON IMPLEMENTATION (SHALLICE 1982)
      ========================================================= */
   const TOL_CAPACITIES = [3, 2, 1];
@@ -10854,6 +10562,384 @@
   }
 
   /* =========================================================
+     ATTENTIONAL BLINK (RSVP) IMPLEMENTATION
+     ========================================================= */
+  const AB_DISTRACTORS = ['B', 'C', 'D', 'F', 'G', 'H', 'J', 'L', 'M', 'N', 'P', 'Q', 'V', 'W', 'X', 'Y', 'Z'];
+  const AB_T1_POOL = ['A', 'E', 'K', 'R'];
+  const AB_T2_POOL = ['2', '4', '6', '8'];
+
+  function buildAbTrials() {
+    const lags = [2, 2, 2, 2, 3, 3, 3, 3, 5, 5, 5, 5, 7, 7, 7, 7];
+    for (let i = lags.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [lags[i], lags[j]] = [lags[j], lags[i]];
+    }
+    return lags.map((lag) => {
+      const streamLen = 15;
+      const t1Pos = 3 + Math.floor(Math.random() * 3); // 3..5
+      const t2Pos = t1Pos + lag;
+      const t1Char = AB_T1_POOL[Math.floor(Math.random() * AB_T1_POOL.length)];
+      const t2Char = AB_T2_POOL[Math.floor(Math.random() * AB_T2_POOL.length)];
+      const items = [];
+      for (let i = 0; i < streamLen; i++) {
+        if (i === t1Pos) {
+          items.push({ ch: t1Char, color: '#ffd154' });
+        } else if (i === t2Pos) {
+          items.push({ ch: t2Char, color: '#38bdf8' });
+        } else {
+          let d = AB_DISTRACTORS[Math.floor(Math.random() * AB_DISTRACTORS.length)];
+          if (items.length > 0 && d === items[items.length - 1].ch) {
+            d = AB_DISTRACTORS[(AB_DISTRACTORS.indexOf(d) + 1) % AB_DISTRACTORS.length];
+          }
+          items.push({ ch: d, color: '#ffffff' });
+        }
+      }
+      return { lag, t1Char, t2Char, items };
+    });
+  }
+
+  function renderAbChoiceButtons(pool, onPick) {
+    abChoiceGrid.innerHTML = '';
+    pool.forEach((val) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ab-choice-btn';
+      btn.textContent = val;
+      btn.addEventListener('click', () => onPick(val));
+      abChoiceGrid.appendChild(btn);
+    });
+  }
+
+  function runNextAbTrial() {
+    clearAbTimers();
+    if (abState.trialIndex >= abState.totalTrials) {
+      finishAbRun();
+      return;
+    }
+
+    const trial = abState.trials[abState.trialIndex];
+    abState.phase = 'stream';
+    abState.t1Choice = null;
+    abState.t2Choice = null;
+
+    abTrialPill.textContent = `Trial ${abState.trialIndex + 1} / ${abState.totalTrials}`;
+    abPhasePill.textContent = 'Watch Stream';
+    abResponsePanel.style.visibility = 'hidden';
+    abRsvpChar.textContent = '+';
+    abRsvpChar.style.color = 'rgba(255,255,255,0.65)';
+
+    hideAllScreens();
+    abScreenPlay.classList.remove('hidden');
+
+    let cursorMs = 550;
+    trial.items.forEach((item) => {
+      scheduleAbTimer(() => {
+        if (activeTask !== 'attentionalblink' || abState.phase !== 'stream') return;
+        abRsvpChar.textContent = item.ch;
+        abRsvpChar.style.color = item.color;
+      }, cursorMs);
+
+      scheduleAbTimer(() => {
+        if (activeTask !== 'attentionalblink' || abState.phase !== 'stream') return;
+        abRsvpChar.textContent = '';
+      }, cursorMs + 85);
+
+      cursorMs += 102;
+    });
+
+    scheduleAbTimer(() => {
+      if (activeTask !== 'attentionalblink' || abState.phase !== 'stream') return;
+      abState.phase = 'ask_t1';
+      abRsvpChar.textContent = '?';
+      abRsvpChar.style.color = '#ffd154';
+      abPhasePill.textContent = 'Report T1';
+      abPromptKicker.textContent = '1. WHAT WAS THE GOLD LETTER (T1)?';
+      abResponsePanel.style.visibility = 'visible';
+      renderAbChoiceButtons(AB_T1_POOL, (val) => {
+        if (activeTask !== 'attentionalblink' || abState.phase !== 'ask_t1') return;
+        abState.t1Choice = val;
+        abState.phase = 'ask_t2';
+        playChimpTone('pick', 6);
+        abRsvpChar.style.color = '#38bdf8';
+        abPhasePill.textContent = 'Report T2';
+        abPromptKicker.textContent = '2. WHAT WAS THE CYAN DIGIT (T2)?';
+        renderAbChoiceButtons(AB_T2_POOL, (t2Val) => {
+          if (activeTask !== 'attentionalblink' || abState.phase !== 'ask_t2') return;
+          abState.t2Choice = t2Val;
+          const t1Ok = abState.t1Choice === trial.t1Char;
+          const t2Ok = abState.t2Choice === trial.t2Char;
+          playChimpTone(t2Ok ? 'pick' : 'error', t2Ok ? 8 : 3);
+          abState.records.push({
+            lag: trial.lag,
+            t1Ok,
+            t2Ok
+          });
+          abState.trialIndex += 1;
+          runNextAbTrial();
+        });
+      });
+    }, cursorMs + 160);
+  }
+
+  function finishAbRun() {
+    clearAbTimers();
+    abState.phase = 'results';
+
+    const total = Math.max(1, abState.records.length);
+    const t1Recs = abState.records.filter((r) => r.t1Ok);
+    const t1Pct = (t1Recs.length / total) * 100;
+
+    const condBase = t1Recs.length > 0 ? t1Recs : abState.records;
+    const t2GivenT1Pct = (condBase.filter((r) => r.t2Ok).length / Math.max(1, condBase.length)) * 100;
+
+    const blinkRecs = condBase.filter((r) => r.lag <= 3);
+    const recovRecs = condBase.filter((r) => r.lag >= 5);
+    const blinkPct = blinkRecs.length > 0 ? (blinkRecs.filter((r) => r.t2Ok).length / blinkRecs.length) * 100 : t2GivenT1Pct;
+    const recovPct = recovRecs.length > 0 ? (recovRecs.filter((r) => r.t2Ok).length / recovRecs.length) * 100 : t2GivenT1Pct;
+    const blinkMag = Math.max(0, recovPct - blinkPct);
+
+    const binIndex = Math.max(0, Math.min(abConsolidationCounts.length - 1, Math.floor((t2GivenT1Pct - 30) / 5)));
+    const pct = computePercentileFromCounts(abConsolidationCounts, binIndex);
+
+    abResT2.textContent = `${t2GivenT1Pct.toFixed(1)}%`;
+    abResPercentile.textContent = `${pct.toFixed(1)}%`;
+    abResT1.textContent = `${t1Pct.toFixed(1)}%`;
+    abResBlink.textContent = `${blinkPct.toFixed(1)}%`;
+    abResMag.textContent = `${blinkMag.toFixed(1)}%`;
+    abResRecovery.textContent = `${recovPct.toFixed(1)}%`;
+
+    recordTaskScore('attentionalblink', `${t2GivenT1Pct.toFixed(1)}% T2|T1`, pct, t2GivenT1Pct, false);
+    renderAbStatsChart(t2GivenT1Pct);
+
+    hideAllScreens();
+    abScreenResults.classList.remove('hidden');
+    abRunAgainBtn.focus();
+  }
+
+  function startNewAbRun() {
+    clearAbTimers();
+    abState.trialIndex = 0;
+    abState.trials = buildAbTrials();
+    abState.records = [];
+    runNextAbTrial();
+  }
+
+  function resetAbToStart() {
+    clearAbTimers();
+    abState.phase = 'start';
+    abState.trialIndex = 0;
+    abState.records = [];
+    hideAllScreens();
+    abScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     HICK-HYMAN CHOICE RT IMPLEMENTATION
+     ========================================================= */
+  const HK_SETS = {
+    2: ['F', 'J'],
+    4: ['D', 'F', 'J', 'K'],
+    8: ['A', 'S', 'D', 'F', 'J', 'K', 'L', ';']
+  };
+
+  function buildHkTrials() {
+    const blocks = [2, 4, 8];
+    const list = [];
+    blocks.forEach((n) => {
+      const keys = HK_SETS[n];
+      for (let i = 0; i < 8; i++) {
+        list.push({
+          nChoices: n,
+          bits: Math.log2(n),
+          keys,
+          targetKey: keys[Math.floor(Math.random() * keys.length)],
+          isBlockStart: i === 0
+        });
+      }
+    });
+    return list;
+  }
+
+  function renderHkPads(keys, litKey = null) {
+    hkPadsRow.innerHTML = '';
+    keys.forEach((k) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `hk-pad-btn${litKey === k ? ' lit' : ''}`;
+      btn.dataset.hkKey = k;
+      btn.innerHTML = `<span class="hk-pad-dot"></span><span>${k}</span>`;
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        handleHkInput(k);
+      });
+      hkPadsRow.appendChild(btn);
+    });
+  }
+
+  function runNextHkTrial() {
+    clearHkTimers();
+    if (hkState.trialIndex >= hkState.totalTrials) {
+      finishHkRun();
+      return;
+    }
+
+    const trial = hkState.trials[hkState.trialIndex];
+    hkState.activeKeySet = trial.keys;
+    hkState.targetKey = trial.targetKey;
+    hkTrialPill.textContent = `Trial ${hkState.trialIndex + 1} / ${hkState.totalTrials}`;
+    hkBitsPill.textContent = `${trial.nChoices} Choices (${trial.bits} bit${trial.bits > 1 ? 's' : ''})`;
+
+    hideAllScreens();
+    hkScreenPlay.classList.remove('hidden');
+
+    const startFixation = () => {
+      hkState.phase = 'fixation';
+      hkBannerKicker.textContent = 'WAIT FOR GOLD PAD...';
+      renderHkPads(trial.keys, null);
+
+      const jitter = 420 + Math.floor(Math.random() * 380);
+      scheduleHkTimer(() => {
+        if (activeTask !== 'hick' || hkState.phase !== 'fixation') return;
+        hkState.phase = 'stimulus';
+        hkState.stimulusTs = performance.now();
+        hkBannerKicker.textContent = `PRESS ${trial.targetKey} OR TAP LIT PAD`;
+        renderHkPads(trial.keys, trial.targetKey);
+      }, jitter);
+    };
+
+    if (trial.isBlockStart) {
+      hkState.phase = 'prep';
+      hkBannerKicker.textContent = `BLOCK: ${trial.nChoices} CHOICES (${trial.keys.join(' · ')})`;
+      renderHkPads(trial.keys, null);
+      scheduleHkTimer(() => {
+        if (activeTask !== 'hick' || hkState.phase !== 'prep') return;
+        startFixation();
+      }, 1500);
+    } else {
+      startFixation();
+    }
+  }
+
+  function handleHkInput(keyUpper) {
+    if (activeTask !== 'hick' || hkState.phase !== 'stimulus') return;
+    if (!hkState.activeKeySet.includes(keyUpper)) return;
+
+    const rtMs = Math.max(0, performance.now() - hkState.stimulusTs);
+    const trial = hkState.trials[hkState.trialIndex];
+    const correct = keyUpper === trial.targetKey;
+    hkState.phase = 'transition';
+
+    playChimpTone(correct ? 'pick' : 'error', correct ? 7 : 3);
+    if (!correct) {
+      const wrongBtn = hkPadsRow.querySelector(`[data-hk-key="${keyUpper}"]`);
+      if (wrongBtn) wrongBtn.classList.add('wrong');
+    }
+
+    hkState.records.push({
+      bits: trial.bits,
+      rtMs,
+      correct
+    });
+
+    hkState.trialIndex += 1;
+    scheduleHkTimer(() => {
+      if (activeTask !== 'hick') return;
+      runNextHkTrial();
+    }, correct ? 140 : 320);
+  }
+
+  function finishHkRun() {
+    clearHkTimers();
+    hkState.phase = 'results';
+
+    const meanForBits = (b) => {
+      const ok = hkState.records.filter((r) => r.bits === b && r.correct && r.rtMs >= 120);
+      return ok.length > 0 ? ok.reduce((a, r) => a + r.rtMs, 0) / ok.length : null;
+    };
+
+    const rt1 = meanForBits(1);
+    const rt2 = meanForBits(2);
+    const rt3 = meanForBits(3);
+    const accPct = (hkState.records.filter((r) => r.correct).length / Math.max(1, hkState.records.length)) * 100;
+
+    hkResRt1.textContent = rt1 !== null ? `${Math.round(rt1)} ms` : 'N/A';
+    hkResRt2.textContent = rt2 !== null ? `${Math.round(rt2)} ms` : 'N/A';
+    hkResRt3.textContent = rt3 !== null ? `${Math.round(rt3)} ms` : 'N/A';
+
+    const pts = [
+      { x: 1, y: rt1 },
+      { x: 2, y: rt2 },
+      { x: 3, y: rt3 }
+    ].filter((p) => p.y !== null);
+
+    if (pts.length >= 2) {
+      const meanX = pts.reduce((a, p) => a + p.x, 0) / pts.length;
+      const meanY = pts.reduce((a, p) => a + p.y, 0) / pts.length;
+      let num = 0;
+      let den = 0;
+      pts.forEach((p) => {
+        num += (p.x - meanX) * (p.y - meanY);
+        den += (p.x - meanX) ** 2;
+      });
+      const slope = den > 0 ? num / den : 0;
+      const clampedSlopeForRate = Math.max(25, slope);
+      const rateBitsPerSec = 1000 / clampedSlopeForRate;
+      const pct = computeLowerIsBetterPercentile(hkSlopeCounts, slope, 20, 15);
+
+      hkResSlope.textContent = `${Math.round(slope)} ms/bit`;
+      hkResPercentile.textContent = `${pct.toFixed(1)}%`;
+      hkResRate.textContent = `${rateBitsPerSec.toFixed(1)} bits/s`;
+
+      recordTaskScore('hick', `${Math.round(slope)} ms/bit`, pct, slope, true);
+      renderHkStatsChart(slope);
+      const hkRating = renderBragRatingCard('hk-brag-card', {
+        pct,
+        accPct,
+        baselineVal: rt1 !== null ? rt1 : meanY,
+        fastVal: 290,
+        slowVal: 560,
+        speedLabel: rt1 !== null ? `1-Bit (${Math.round(rt1)} ms)` : 'Baseline'
+      });
+      saveTaskRunRating('hick', hkRating);
+      renderConditionSlopeChart('hk-cond-chart', 'hk-cond-chart-card', {
+        points: pts.map((p) => ({ label: `${p.x} bit${p.x > 1 ? 's' : ''} (${2 ** p.x})`, value: p.y })),
+        unit: 'ms',
+        normBaseline: 340,
+        slowThreshold: 560
+      });
+    } else {
+      hkResSlope.textContent = 'Not enough data';
+      hkResPercentile.textContent = '—';
+      hkResRate.textContent = '—';
+      renderHkStatsChart(null);
+      renderBragRatingCard('hk-brag-card', null);
+      renderConditionSlopeChart('hk-cond-chart', 'hk-cond-chart-card', null);
+    }
+
+    hideAllScreens();
+    hkScreenResults.classList.remove('hidden');
+    hkRunAgainBtn.focus();
+  }
+
+  function startNewHkRun() {
+    clearHkTimers();
+    hkState.trialIndex = 0;
+    hkState.trials = buildHkTrials();
+    hkState.records = [];
+    runNextHkTrial();
+  }
+
+  function resetHkToStart() {
+    clearHkTimers();
+    hkState.phase = 'start';
+    hkState.trialIndex = 0;
+    hkState.records = [];
+    hideAllScreens();
+    hkScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
      KEYBOARD NAVIGATION (CHIMP TEST)
      ========================================================= */
   function moveKeyboardFocus(dRow, dCol) {
@@ -11197,27 +11283,6 @@
       return;
     }
 
-    if (activeTask === 'iat') {
-      if (e.repeat) return;
-      const keyLower = e.key.toLowerCase();
-      if (iatState.phase === 'play') {
-        if (keyLower === 'e' || e.key === 'ArrowLeft') {
-          e.preventDefault();
-          handleIatResponse('left');
-        } else if (keyLower === 'i' || e.key === 'ArrowRight') {
-          e.preventDefault();
-          handleIatResponse('right');
-        }
-      } else if (iatState.phase === 'intro' && (e.key === 'Enter' || e.key === ' ')) {
-        e.preventDefault();
-        startIatBlockTrials();
-      } else if ((e.key === 'Enter' || e.key === ' ') && (iatState.phase === 'start' || iatState.phase === 'results')) {
-        e.preventDefault();
-        startNewIatRun();
-      }
-      return;
-    }
-
     if (activeTask === 'toweroflondon') {
       if (e.repeat) return;
       if (tolState.phase === 'play') {
@@ -11405,6 +11470,28 @@
       } else if ((e.key === 'Enter' || e.key === ' ') && (itState.phase === 'start' || itState.phase === 'results')) {
         e.preventDefault();
         startNewItRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'attentionalblink') {
+      if (e.repeat) return;
+      if ((e.key === 'Enter' || e.key === ' ') && (abState.phase === 'start' || abState.phase === 'results')) {
+        e.preventDefault();
+        startNewAbRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'hick') {
+      if (e.repeat) return;
+      const kUp = e.key.toUpperCase();
+      if (hkState.phase === 'stimulus' && hkState.activeKeySet.includes(kUp)) {
+        e.preventDefault();
+        handleHkInput(kUp);
+      } else if ((e.key === 'Enter' || e.key === ' ') && (hkState.phase === 'start' || hkState.phase === 'results')) {
+        e.preventDefault();
+        startNewHkRun();
       }
       return;
     }
@@ -11796,7 +11883,9 @@
     else if (activeTask === 'bimanual') resetBmtToStart();
     else if (activeTask === 'prl') resetPrlToStart();
     else if (activeTask === 'inspectiontime') resetItToStart();
-    else resetIatToStart();
+    else if (activeTask === 'attentionalblink') resetAbToStart();
+    else if (activeTask === 'hick') resetHkToStart();
+    else resetBmtToStart();
   }
 
   function updateSoundUI() {
@@ -12147,38 +12236,6 @@
     });
   });
 
-  // IAT Listeners
-  document.querySelectorAll('#iat-expect-group .choice-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      iatState.expectation = btn.dataset.iatExpect;
-      document.querySelectorAll('#iat-expect-group .choice-pill').forEach((b) => {
-        b.classList.toggle('active', b === btn);
-      });
-    });
-  });
-  iatStartBtn.addEventListener('click', startNewIatRun);
-  iatBeginBlockBtn.addEventListener('click', startIatBlockTrials);
-  iatLeftBtn.addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
-    handleIatResponse('left');
-  });
-  iatRightBtn.addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
-    e.preventDefault();
-    handleIatResponse('right');
-  });
-  iatLikeFlowers.addEventListener('input', () => {
-    iatState.likeFlowers = Number(iatLikeFlowers.value);
-    iatLikeFlowersVal.textContent = `${iatState.likeFlowers} / 7`;
-  });
-  iatLikeInsects.addEventListener('input', () => {
-    iatState.likeInsects = Number(iatLikeInsects.value);
-    iatLikeInsectsVal.textContent = `${iatState.likeInsects} / 7`;
-  });
-  iatSubmitPostBtn.addEventListener('click', finishIatRun);
-  iatRunAgainBtn.addEventListener('click', resetIatToStart);
-
   // Tower of London Listeners
   tolStartBtn.addEventListener('click', startNewTowerOfLondonRun);
   tolResetTrialBtn.addEventListener('click', resetCurrentTolBoard);
@@ -12285,6 +12342,12 @@
   itRunAgainBtn.addEventListener('click', startNewItRun);
   itLeftBtn.addEventListener('click', () => handleItChoice('left'));
   itRightBtn.addEventListener('click', () => handleItChoice('right'));
+
+  abStartBtn.addEventListener('click', startNewAbRun);
+  abRunAgainBtn.addEventListener('click', startNewAbRun);
+
+  hkStartBtn.addEventListener('click', startNewHkRun);
+  hkRunAgainBtn.addEventListener('click', startNewHkRun);
   if (bmtCanvas) {
     let leftTouchId = null;
     let rightTouchId = null;
@@ -12570,7 +12633,6 @@
   renderNBackStatsChart();
   renderTaskSwitchingStatsChart();
   renderStroopStatsChart();
-  renderIatStatsChart();
   renderTowerOfLondonStatsChart();
   renderTrailMakingStatsChart();
   renderOspanStatsChart();
@@ -12581,6 +12643,8 @@
   renderBmtStatsChart();
   renderPrlStatsChart();
   renderItStatsChart();
+  renderAbStatsChart();
+  renderHkStatsChart();
   updateChimpBoardDimensions();
   updateVisualBoardDimensions();
   updateSequenceBoardDimensions();
@@ -12599,5 +12663,4 @@
   updateNBackHud();
   updateTaskSwitchingHud();
   updateStroopHud();
-  updateIatHud();
 })();

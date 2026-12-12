@@ -363,13 +363,15 @@ body {
 }
 
 .task-trigger-num {
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   font-weight: 800;
   line-height: 1;
   color: var(--btn-gold);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
   letter-spacing: -0.02em;
+  display: inline-block;
+  transform: scaleY(1.12);
 }
 
 .task-trigger-body {
@@ -503,7 +505,7 @@ body {
   border: none;
   color: var(--text-white);
   font-family: inherit;
-  font-size: 0.85rem;
+  font-size: 0.79rem;
   font-weight: 600;
   padding: 8px 10px;
   border-radius: var(--ui-radius);
@@ -512,21 +514,23 @@ body {
   flex-direction: row;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  gap: 8px;
   text-align: left;
   transition: background-color 0.1s ease;
 }
 
 .task-option-num {
-  width: 38px;
+  width: 34px;
   flex-shrink: 0;
-  font-size: 1.18rem;
+  font-size: 1.16rem;
   font-weight: 800;
   line-height: 1;
   opacity: 0.48;
   font-variant-numeric: tabular-nums;
   text-align: left;
   letter-spacing: -0.02em;
+  display: inline-block;
+  transform: scaleY(1.14);
 }
 
 .task-option.active .task-option-num {
@@ -539,7 +543,14 @@ body {
   align-items: flex-start;
   justify-content: center;
   gap: 2px;
+  flex: 1;
   min-width: 0;
+  line-height: 1.25;
+}
+
+.task-option-body > span {
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 .task-option:hover,
@@ -554,7 +565,7 @@ body {
 }
 
 .task-option-tag {
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   color: rgba(255, 255, 255, 0.54);
   font-weight: 500;
   line-height: 1.25;
@@ -1274,84 +1285,6 @@ body {
   font-weight: 700;
   color: var(--text-pure);
   margin-bottom: 6px;
-}
-
-/* Implicit Association Test (IAT) Elements */
-.iat-header-cards {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  max-width: 520px;
-  margin-bottom: 16px;
-}
-
-.iat-side-card {
-  flex: 1;
-  background: rgba(0, 0, 0, 0.24);
-  border: 2px solid rgba(255, 255, 255, 0.22);
-  border-radius: var(--ui-radius);
-  padding: 10px 12px;
-  text-align: center;
-}
-
-.iat-side-key {
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
-  margin-bottom: 4px;
-}
-
-.iat-cat-target {
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #ffd154;
-}
-
-.iat-cat-attr {
-  font-size: 1.05rem;
-  font-weight: 800;
-  color: #38bdf8;
-}
-
-.iat-cat-or {
-  font-size: 0.76rem;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.55);
-  margin: 1px 0;
-}
-
-.iat-stim-box {
-  min-height: 140px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  margin: 10px 0 22px;
-}
-
-.iat-stim-word {
-  font-size: clamp(2.4rem, 6.5vw, 3.8rem);
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.iat-stim-word.target {
-  color: #ffd154;
-}
-
-.iat-stim-word.attribute {
-  color: #38bdf8;
-}
-
-.iat-error-x {
-  font-size: 2.4rem;
-  font-weight: 900;
-  color: #ef4444;
-  line-height: 1;
 }
 
 /* Tower of London (ToL) Asymmetric Peg Arenas */
@@ -3750,4 +3683,119 @@ body[data-theme="emerald"] .sm-cell {
 .it-stimulus-svg.hidden,
 .it-mask-svg.hidden {
   display: none;
+}
+
+
+/* =========================================================
+   ATTENTIONAL BLINK (RSVP) & HICK-HYMAN CHOICE RT
+   ========================================================= */
+.ab-rsvp-box {
+  width: 210px;
+  height: 175px;
+  border-radius: var(--ui-radius);
+  background: rgba(0, 0, 0, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 0 12px;
+  flex-shrink: 0;
+}
+
+.ab-rsvp-char {
+  font-size: 4.2rem;
+  font-weight: 800;
+  line-height: 1;
+  color: #ffffff;
+  user-select: none;
+}
+
+.ab-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.ab-choice-btn {
+  min-height: 52px;
+  border-radius: var(--ui-radius);
+  border: 2px solid rgba(255, 255, 255, 0.26);
+  background: rgba(0, 0, 0, 0.26);
+  color: var(--text-pure);
+  font-family: inherit;
+  font-size: 1.25rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition: border-color 0.1s ease, background-color 0.1s ease, transform 0.08s ease;
+}
+
+.ab-choice-btn:hover {
+  border-color: var(--btn-gold);
+  background: rgba(255, 255, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.hk-pads-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 660px;
+  flex-wrap: wrap;
+  margin: 6px 0 14px;
+}
+
+.hk-pad-btn {
+  width: 68px;
+  height: 92px;
+  border-radius: var(--ui-radius);
+  border: 2px solid rgba(255, 255, 255, 0.24);
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--text-pure);
+  font-family: inherit;
+  font-size: 1.2rem;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background-color 0.07s ease, border-color 0.07s ease, transform 0.06s ease, box-shadow 0.08s ease;
+}
+
+.hk-pad-btn.lit {
+  background: var(--btn-gold);
+  border-color: #ffffff;
+  color: var(--btn-gold-text);
+  box-shadow: 0 0 24px rgba(255, 209, 84, 0.65);
+  transform: scale(1.05);
+}
+
+.hk-pad-btn.wrong {
+  background: #ef4444;
+  border-color: #fecaca;
+  color: #ffffff;
+}
+
+.hk-pad-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.24);
+}
+
+.hk-pad-btn.lit .hk-pad-dot {
+  background: #111827;
+}
+
+@media (max-width: 600px) {
+  .hk-pad-btn {
+    width: 54px;
+    height: 76px;
+    font-size: 1rem;
+  }
 }

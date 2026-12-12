@@ -99,6 +99,146 @@
     </div>
 
     <!-- =========================================================
+         ATTENTIONAL BLINK (RSVP) SCREENS (WM CONSOLIDATION)
+         ========================================================= -->
+    <section class="center-screen hidden" id="ab-screen-start" style="max-width: 660px;" aria-label="Attentional Blink Start Screen">
+      <div class="hero-icon-number" style="font-size: 1.9rem; gap: 12px;" aria-hidden="true">
+        <span style="color:var(--btn-gold);">K</span>
+        <span style="opacity:0.45;">·</span>
+        <span style="color:#38bdf8;">5</span>
+      </div>
+      <h1 class="hero-title">Attentional Blink (RSVP)</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        Watch a rapid stream of white letters (~10/sec). Spot the <strong>GOLD letter (T1)</strong> and the <strong>CYAN digit (T2)</strong> that follows it across short and long lags—then report both (16 trials).
+      </p>
+      <button type="button" class="btn-cta" id="ab-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="ab-screen-play" style="max-width: 640px;" aria-label="Attentional Blink Trial">
+      <div class="tmt-topbar" style="max-width: 440px; margin-bottom: 8px;">
+        <span class="tmt-pill" id="ab-trial-pill">Trial 1 / 16</span>
+        <span class="tmt-pill" id="ab-phase-pill" style="color:var(--accent-highlight);">Watch Stream</span>
+      </div>
+
+      <div class="ab-rsvp-box" id="ab-rsvp-box" aria-live="off">
+        <div class="ab-rsvp-char" id="ab-rsvp-char">+</div>
+      </div>
+
+      <div id="ab-response-panel" style="width:100%; max-width:460px; min-height:96px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; visibility:hidden;">
+        <div class="stat-kicker" id="ab-prompt-kicker">1. WHAT WAS THE GOLD LETTER (T1)?</div>
+        <div class="ab-choice-grid" id="ab-choice-grid"></div>
+      </div>
+    </section>
+
+    <section class="center-screen hidden" id="ab-screen-results" style="max-width: 660px;" aria-label="Attentional Blink Results">
+      <div class="stat-kicker">Attentional Blink · WM Consolidation Summary</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">T2 | T1 Consolidation</div>
+          <div class="meta-val" id="ab-res-t2">75.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="ab-res-percentile">56.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">T1 Accuracy</div>
+          <div class="meta-val" id="ab-res-t1">93.8%</div>
+        </div>
+      </div>
+
+      <div class="fk-results-grid" style="max-width: 540px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Blink Window (Lag 2–3 · ~200–300 ms)</div>
+          <div class="fk-stat-line"><span>T2 | T1 Accuracy</span><strong id="ab-res-blink">62.5%</strong></div>
+          <div class="fk-stat-line"><span>Blink Magnitude</span><strong id="ab-res-mag">25.0%</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Recovery Window (Lag 5–7 · ~500–700 ms)</div>
+          <div class="fk-stat-line"><span>T2 | T1 Accuracy</span><strong id="ab-res-recovery">87.5%</strong></div>
+          <div class="fk-stat-line"><span>Adult Norm Mean</span><strong>M = 72% (SD 14%)</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="ab-run-again-btn">Run Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         HICK-HYMAN CHOICE RT SCREENS (DECISION SELECTION)
+         ========================================================= -->
+    <section class="center-screen hidden" id="hk-screen-start" style="max-width: 680px;" aria-label="Hick-Hyman Choice RT Start Screen">
+      <div class="hero-icon-number" style="font-size: 1.5rem; gap: 10px;" aria-hidden="true">
+        <span style="color:var(--btn-gold);">2</span>
+        <span style="opacity:0.45;">→</span>
+        <span style="color:#38bdf8;">4</span>
+        <span style="opacity:0.45;">→</span>
+        <span style="color:#34d399;">8 Choices</span>
+      </div>
+      <h1 class="hero-title">Hick-Hyman Choice RT</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        Test <strong>Decision Selection</strong> speed across <strong>2, 4, and 8 choices</strong> (1, 2, and 3 bits of information). Press the matching home-row key (<strong>A S D F · J K L ;</strong>) or tap the lit pad as fast as possible (24 trials).
+      </p>
+      <button type="button" class="btn-cta" id="hk-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="hk-screen-play" style="max-width: 720px;" aria-label="Hick-Hyman Choice RT Trial">
+      <div class="tmt-topbar" style="max-width: 540px; margin-bottom: 10px;">
+        <span class="tmt-pill" id="hk-trial-pill">Trial 1 / 24</span>
+        <span class="tmt-pill" id="hk-bits-pill" style="color:var(--accent-highlight);">2 Choices (1 bit)</span>
+      </div>
+
+      <div class="stat-kicker" id="hk-banner-kicker" style="min-height: 24px; margin-bottom: 10px;">GET READY · F / J KEYS</div>
+
+      <div class="hk-pads-row" id="hk-pads-row"></div>
+    </section>
+
+    <section class="center-screen hidden" id="hk-screen-results" style="max-width: 680px;" aria-label="Hick-Hyman Choice RT Results">
+      <div class="stat-kicker">Hick-Hyman Law · Decision Selection Summary</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">Hick Slope</div>
+          <div class="meta-val" id="hk-res-slope">112 ms/bit</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="hk-res-percentile">55.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Throughput</div>
+          <div class="meta-val" id="hk-res-rate">8.9 bits/s</div>
+        </div>
+      </div>
+
+      <div class="brag-rating-card hidden" id="hk-brag-card"></div>
+      <div class="vs-chart-card hidden" id="hk-cond-chart-card" style="margin-bottom: 14px;"><div id="hk-cond-chart"></div></div>
+
+      <div class="fk-results-grid" style="grid-template-columns: repeat(3, 1fr); max-width: 620px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">2 Choices (1 bit)</div>
+          <div class="fk-stat-line"><span>Mean RT</span><strong id="hk-res-rt1">345 ms</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">4 Choices (2 bits)</div>
+          <div class="fk-stat-line"><span>Mean RT</span><strong id="hk-res-rt2">458 ms</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">8 Choices (3 bits)</div>
+          <div class="fk-stat-line"><span>Mean RT</span><strong id="hk-res-rt3">569 ms</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="hk-run-again-btn">Run Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
          BIMANUAL DUAL-CURSOR TRACKING SCREENS (CORPUS CALLOSUM)
          ========================================================= -->
     <section class="center-screen" id="bmt-screen-start" style="max-width: 680px;" aria-label="Bimanual Dual-Cursor Tracking Start Screen">
@@ -1314,141 +1454,6 @@
     </section>
 
     <!-- =========================================================
-         IMPLICIT ASSOCIATION TEST (IAT) SCREENS
-         ========================================================= -->
-    <section class="center-screen hidden" id="iat-screen-start" aria-label="Implicit Association Test Start Screen">
-      <div class="hero-icon-number" style="font-size: 2rem; gap: 10px;" aria-hidden="true">
-        <span style="color:#ffd154;">Flowers</span>
-        <span>·</span>
-        <span style="color:#38bdf8;">Good / Bad</span>
-        <span>·</span>
-        <span style="color:#ffd154;">Insects</span>
-      </div>
-      <h1 class="hero-title">Implicit Association Test</h1>
-      <p class="hero-sub" style="margin-bottom: 18px;">
-        Sort words rapidly into categories using <strong>E</strong> (Left) and <strong>I</strong> (Right).<br />
-        <strong>Flowers</strong> (Rose, Tulip, Daisy, Lily, Orchid) vs. <strong>Insects</strong> (Wasp, Roach, Beetle, Mosquito, Spider)<br />
-        paired with <strong>Good</strong> vs. <strong>Bad</strong> across 7 blocks (190 trials).
-      </p>
-
-      <div class="st-survey-card">
-        <div class="st-survey-row">
-          <span class="st-survey-label">Before starting: Which category do you expect your automatic associations to lean towards?</span>
-          <div class="pill-group" id="iat-expect-group" style="grid-template-columns: repeat(3, 1fr);">
-            <button type="button" class="choice-pill active" data-iat-expect="flowers">Flowers + Good</button>
-            <button type="button" class="choice-pill" data-iat-expect="neutral">No difference</button>
-            <button type="button" class="choice-pill" data-iat-expect="insects">Insects + Good</button>
-          </div>
-        </div>
-      </div>
-
-      <button type="button" class="btn-cta" id="iat-start-btn">Start Block 1</button>
-    </section>
-
-    <section class="center-screen hidden" id="iat-screen-intro" aria-label="IAT Block Instructions">
-      <div class="stat-kicker" id="iat-intro-kicker">BLOCK 1 OF 7 · 20 TRIALS</div>
-      <h2 class="hero-title" style="font-size: clamp(1.9rem, 4.2vw, 2.6rem); margin-bottom: 14px;" id="iat-intro-title">Practice: Targets Only</h2>
-
-      <div class="iat-header-cards" id="iat-intro-cards"></div>
-
-      <p class="hero-sub" id="iat-intro-desc" style="margin-bottom: 22px;">
-        Press <strong>E</strong> (or tap Left) for items on the left, and <strong>I</strong> (or tap Right) for items on the right. Go as fast as you can while making few mistakes.
-      </p>
-      <button type="button" class="btn-cta" id="iat-begin-block-btn">Begin Block</button>
-    </section>
-
-    <section class="center-screen hidden" id="iat-screen-play" aria-label="IAT Active Trial">
-      <div class="stat-kicker" id="iat-trial-counter" style="margin-bottom: 10px;">BLOCK 1 OF 7 · TRIAL 1 OF 20</div>
-
-      <div class="iat-header-cards" id="iat-play-cards"></div>
-
-      <div class="iat-stim-box" aria-live="off">
-        <div class="iat-stim-word target" id="iat-stim-word">Rose</div>
-        <div class="iat-error-x hidden" id="iat-error-x" aria-label="Incorrect response">✕</div>
-      </div>
-
-      <div class="fk-touch-row">
-        <button type="button" class="fk-touch-btn" id="iat-left-btn" aria-label="Left category response">
-          <span>Left</span>
-          <span class="fk-touch-sub">Key E</span>
-        </button>
-        <button type="button" class="fk-touch-btn" id="iat-right-btn" aria-label="Right category response">
-          <span>Right</span>
-          <span class="fk-touch-sub">Key I</span>
-        </button>
-      </div>
-    </section>
-
-    <section class="center-screen hidden" id="iat-screen-post" aria-label="IAT Post-Test Liking Survey">
-      <div class="stat-kicker">All 7 Blocks Complete</div>
-      <h2 class="hero-title" style="font-size: clamp(2rem, 4.5vw, 2.7rem); margin-bottom: 12px;">Explicit Ratings</h2>
-      <p class="hero-sub" style="margin-bottom: 18px;">
-        Rate how much you like each category from <strong>1</strong> (Strongly Dislike) to <strong>7</strong> (Strongly Like) so we can compare stated and measured associations.
-      </p>
-
-      <div class="st-survey-card">
-        <div class="st-survey-row">
-          <div class="setting-label-row">
-            <label for="iat-like-flowers">1. How much do you like Flowers? (1–7)</label>
-            <span class="setting-val-tag" id="iat-like-flowers-val">6 / 7</span>
-          </div>
-          <input type="range" id="iat-like-flowers" class="range-slider" min="1" max="7" value="6" />
-        </div>
-
-        <div class="st-survey-row">
-          <div class="setting-label-row">
-            <label for="iat-like-insects">2. How much do you like Insects? (1–7)</label>
-            <span class="setting-val-tag" id="iat-like-insects-val">3 / 7</span>
-          </div>
-          <input type="range" id="iat-like-insects" class="range-slider" min="1" max="7" value="3" />
-        </div>
-      </div>
-
-      <button type="button" class="btn-cta" id="iat-submit-post-btn">View Group Comparison &amp; D-Score</button>
-    </section>
-
-    <section class="center-screen hidden" id="iat-screen-results" aria-label="IAT Results">
-      <div class="record-pill hidden" id="iat-speed-flag-badge">SPEED FLAG: &gt;10% OF TRIALS UNDER 300 MS</div>
-      <div class="stat-kicker">Implicit Association Test · Group &amp; Session Summary</div>
-      <h2 class="hero-title" style="font-size: clamp(1.9rem, 4.2vw, 2.6rem); margin-bottom: 16px;">Study Benchmark Comparison</h2>
-
-      <div class="results-meta" style="margin-bottom: 18px;">
-        <div class="meta-block">
-          <div class="meta-label">Group Mean D-Score</div>
-          <div class="meta-val" id="iat-res-group-d">+0.55</div>
-        </div>
-        <div class="meta-block">
-          <div class="meta-label">Session D-Score</div>
-          <div class="meta-val" id="iat-res-user-d">+0.48</div>
-        </div>
-        <div class="meta-block">
-          <div class="meta-label">Percentile</div>
-          <div class="meta-val" id="iat-res-percentile">56.0%</div>
-        </div>
-      </div>
-
-      <div class="fk-results-grid" style="max-width: 580px;">
-        <div class="fk-stat-card">
-          <div class="fk-stat-card-title">Group Average Latency Benchmarks</div>
-          <div class="fk-stat-line"><span>Flowers + Good (Group Mean)</span><strong>645 ms</strong></div>
-          <div class="fk-stat-line"><span>Insects + Good (Group Mean)</span><strong>812 ms</strong></div>
-          <div class="fk-stat-line"><span>Group Mean Accuracy</span><strong>94.2%</strong></div>
-        </div>
-
-        <div class="fk-stat-card">
-          <div class="fk-stat-card-title">Stated vs. Measured Alignment</div>
-          <div class="fk-stat-line"><span>Pre-Test Expectation</span><strong id="iat-res-expect">Flowers + Good</strong></div>
-          <div class="fk-stat-line"><span>Explicit Liking Gap</span><strong id="iat-res-explicit">+3 (6 vs 3)</strong></div>
-          <div class="fk-stat-line"><span>Valid Trials (&le;10,000 ms)</span><strong id="iat-res-valid-trials">120 / 120</strong></div>
-        </div>
-      </div>
-
-      <div class="cta-row">
-        <button type="button" class="btn-cta" id="iat-run-again-btn">Run Again</button>
-      </div>
-    </section>
-
-    <!-- =========================================================
          INSPECTION TIME (IT) SCREENS
          ========================================================= -->
     <section class="center-screen hidden" id="it-screen-start" style="max-width: 660px;" aria-label="Inspection Time Start Screen">
@@ -2459,21 +2464,6 @@
     </div>
   </section>
 
-  <!-- Static Bottom Statistics & About Section (Implicit Association Test) -->
-  <section class="info-section hidden" id="iat-info-section" aria-label="IAT Rules and Design">
-    <div class="info-grid">
-      <div class="info-card">
-        <h2 class="info-card-title">Statistics (Group IAT D-Score Distribution)</h2>
-        <div class="stats-chart-wrap" id="iat-stats-chart"></div>
-      </div>
-      <div class="info-card">
-        <h2 class="info-card-title">About the test</h2>
-        <p>The 7-block Implicit Association Test (Greenwald, Nosek &amp; Banaji) measures the strength of automatic associations between target concepts (<strong>Flowers</strong> vs. <strong>Insects</strong>) and evaluative attributes (<strong>Good</strong> vs. <strong>Bad</strong>).</p>
-        <p>Based on Nosek et al. (2005; 2007) Project Implicit Flowers/Insects norms, group D-scores average <strong>M = +0.55</strong> (SD = 0.38). Trials over 10,000 ms are dropped, and runs with &gt;10% of responses under 300 ms are flagged.</p>
-      </div>
-    </div>
-  </section>
-
   <!-- Static Bottom Statistics & About Section (Tower of London) -->
   <section class="info-section hidden" id="tol-info-section" aria-label="Tower of London Statistics and Rules">
     <div class="info-grid">
@@ -2630,6 +2620,38 @@
         <p>Developed by Vickers et al. (1972) and widely researched by Deary &amp; Stough (1996), <strong>Inspection Time (IT)</strong> measures pure visual perceptual intake speed—completely free of motor reaction-time confounds.</p>
         <p>A Pi-shaped stimulus is flashed for a brief adaptive duration (12–240 ms) and immediately overwritten by a backward pattern mask, interrupting iconic memory in <strong>early visual cortex (V1–V4)</strong> and <strong>superior parietal cortex (SPL)</strong>.</p>
         <p>Adult inspection time thresholds average around <strong>M = 58 ms</strong> (<strong>SD = 22 ms</strong>), with lower thresholds indicating faster perceptual encoding.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (Attentional Blink) -->
+  <section class="info-section hidden" id="ab-info-section" aria-label="Attentional Blink Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (T2 | T1 Consolidation %)</h2>
+        <div class="stats-chart-wrap" id="ab-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>Based on Raymond, Shapiro &amp; Arnell's (1992) <strong>Attentional Blink (RSVP)</strong> paradigm, this task isolates <strong>working-memory consolidation</strong>—the ~200–500 ms bottleneck while T1 is encoded into short-term memory.</p>
+        <p>Consolidating targets across rapid visual interference recruits frontoparietal networks including <strong>SPL</strong>, <strong>DLPFC</strong>, and <strong>IPL / TPJ</strong>.</p>
+        <p>Healthy adult T2|T1 consolidation averages around <strong>M = 72.0%</strong> (<strong>SD = 14.0%</strong>) across Lag 2–7.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (Hick-Hyman Choice RT) -->
+  <section class="info-section hidden" id="hk-info-section" aria-label="Hick-Hyman Choice RT Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (Hick Slope ms / bit)</h2>
+        <div class="stats-chart-wrap" id="hk-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p><strong>Hick-Hyman's Law</strong> (Hick, 1952; Hyman, 1953) demonstrates that choice reaction time scales linearly with information entropy: <code>RT = a + b · log₂(n)</code>, where <code>b</code> is your <strong>decision-selection cost (ms/bit)</strong>.</p>
+        <p>Comparing 2, 4, and 8 alternatives (1, 2, and 3 bits) isolates <strong>response-selection</strong> in <strong>DLPFC</strong>, <strong>pre-SMA/ACC</strong>, and <strong>basal ganglia</strong> from simple motor execution.</p>
+        <p>Adult Hick slopes average around <strong>M = 115 ms/bit</strong> (<strong>SD = 35 ms/bit</strong>).</p>
       </div>
     </div>
   </section>
