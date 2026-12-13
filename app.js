@@ -3314,6 +3314,14 @@
       view: 'inside',
       domain: 'Salience & Risk',
       description: 'Encodes interoceptive uncertainty, escalating loss anticipation, and salience signals during risky decision-making.'
+    },
+    {
+      id: 'precuneus',
+      name: 'Precuneus (Medial Parietal)',
+      shortLabel: 'Precuneus',
+      view: 'inside',
+      domain: 'Imagery & Episodic',
+      description: 'Supports visuospatial mental imagery, 2D/3D spatial perspective transformations, and episodic memory retrieval.'
     }
   ];
 
@@ -3375,6 +3383,7 @@
       skills: ['mental_rotation_2d'],
       regions: [
         { regionId: 'spl', weight: 0.95, hemisphere: 'bilateral', source: 'Zacks (2008) J. Cogn. Neurosci. meta-analysis', rationale: 'SPL/IPS computes continuous analog spatial transformations across angular disparities (w = 0.95).' },
+        { regionId: 'precuneus', weight: 0.55, hemisphere: 'bilateral', source: 'Cavanna & Trimble (2006) Brain', rationale: 'Precuneus supports visuospatial mental imagery during 2D character rotation (w = 0.55).' },
         { regionId: 'fef_premotor', weight: 0.45, hemisphere: 'bilateral', source: 'Kosslyn et al. (2001)', rationale: 'Dorsal premotor cortex simulates motor-assisted mental rotation of characters (w = 0.45).' }
       ]
     },
@@ -3395,6 +3404,7 @@
       skills: ['object_location_binding', 'static_visuospatial'],
       regions: [
         { regionId: 'hippocampus_mtl', weight: 0.85, hemisphere: 'right', source: 'Burgess et al. (2002); Crane & Milner (2005) Neuropsychologia', rationale: 'Right hippocampus & parahippocampal gyrus bind distinct object identities to allocentric grid locations (w = 0.85).' },
+        { regionId: 'precuneus', weight: 0.70, hemisphere: 'bilateral', source: 'Cavanna & Trimble (2006) Brain; Burgess et al. (2002)', rationale: 'Precuneus retrieves egocentric/allocentric visuospatial episodic context for object locations (w = 0.70).' },
         { regionId: 'spl', weight: 0.65, hemisphere: 'right', source: 'Todd & Marois (2004) Nature', rationale: 'Right SPL/IPS maintains spatial coordinate slots across the 4×4 array (w = 0.65).' },
         { regionId: 'temporal_lang', weight: 0.40, hemisphere: 'right', source: 'Ungerleider & Haxby (1994)', rationale: 'Right ventral occipitotemporal cortex encodes distinct visual object identities (w = 0.40).' }
       ]
@@ -3511,6 +3521,7 @@
       skills: ['mental_rotation', 'static_visuospatial'],
       regions: [
         { regionId: 'spl', weight: 1.00, hemisphere: 'bilateral', source: 'Cohen et al. (1996) Brain; Zacks (2008)', rationale: 'Superior parietal lobule & IPS execute continuous volumetric 3D mental rotation (w = 1.00).' },
+        { regionId: 'precuneus', weight: 0.65, hemisphere: 'bilateral', source: 'Cavanna & Trimble (2006) Brain', rationale: 'Medial parietal precuneus builds and inspects 3D spatial object imagery (w = 0.65).' },
         { regionId: 'fef_premotor', weight: 0.60, hemisphere: 'bilateral', source: 'Kosslyn et al. (2001)', rationale: 'Premotor cortex simulates motor-assisted 3D object rotation imagery (w = 0.60).' },
         { regionId: 'occipital', weight: 0.50, hemisphere: 'bilateral', source: 'Podzebenko et al. (2002)', rationale: 'Extrastriate visual cortex resolves 3D isometric occlusion and arm-segment depth (w = 0.50).' },
         { regionId: 'dlpfc', weight: 0.35, hemisphere: 'bilateral', source: 'Zacks (2008)', rationale: 'DLPFC maintains orthogonal 3D arm-bend configurations during comparison (w = 0.35).' }
@@ -3588,6 +3599,7 @@
       regions: [
         { regionId: 'temporal_lang', weight: 0.65, hemisphere: 'left', source: 'Binder et al. (2009)', rationale: 'Left temporal cortex processes lexical and semantic word representations (w = 0.65).' },
         { regionId: 'hippocampus_mtl', weight: 0.55, hemisphere: 'left', source: 'Squire et al. (2004); Diana et al. (2007)', rationale: 'Left medial temporal lobe distinguishes studied words from novel foils (w = 0.55).' },
+        { regionId: 'precuneus', weight: 0.50, hemisphere: 'bilateral', source: 'Wagner et al. (2005) Trends Cogn. Sci.', rationale: 'Posterior medial precuneus supports episodic old/new recognition memory retrieval (w = 0.50).' },
         { regionId: 'vlpfc', weight: 0.40, hemisphere: 'left', source: 'Wagner et al. (1998) Science', rationale: 'Left IFG supports deep semantic encoding and recognition familiarity evaluation (w = 0.40).' }
       ]
     },
@@ -3873,14 +3885,20 @@
       {
         id: 'vmpfc',
         label: 'vmPFC / OFC',
-        lx: 114, ly: 162,
-        d: 'M 78 148 C 82 135, 96 135, 104 142 L 138 148 C 148 156, 148 172, 136 177 C 110 181, 82 170, 78 148 Z'
+        lx: 103, ly: 160,
+        d: 'M 76 146 C 80 134, 94 134, 102 142 L 128 146 C 134 156, 134 172, 126 177 C 102 181, 80 170, 76 146 Z'
       },
       {
         id: 'acc_presma',
         label: 'ACC / pre-SMA',
         lx: 174, ly: 86,
         d: 'M 102 142 C 108 82, 164 54, 244 58 L 244 102 C 188 100, 146 118, 138 148 Z'
+      },
+      {
+        id: 'precuneus',
+        label: 'Precuneus',
+        lx: 312, ly: 96,
+        d: 'M 246 54 C 296 58, 346 76, 370 112 L 318 138 C 304 114, 278 100, 246 98 Z'
       },
       {
         id: 'corpus_callosum',
@@ -3891,14 +3909,14 @@
       {
         id: 'basal_ganglia',
         label: 'Basal Ganglia',
-        lx: 220, ly: 156,
-        d: 'M 164 146 C 182 134, 232 134, 266 144 C 274 158, 260 176, 224 178 C 188 178, 160 164, 164 146 Z'
+        lx: 230, ly: 156,
+        d: 'M 184 146 C 200 135, 240 135, 270 144 C 278 158, 266 176, 232 178 C 198 178, 180 164, 184 146 Z'
       },
       {
         id: 'insula',
         label: 'Ant. Insula',
-        lx: 152, ly: 170,
-        d: 'M 136 150 C 148 144, 162 150, 166 164 C 166 178, 152 186, 138 182 C 128 174, 128 158, 136 150 Z'
+        lx: 158, ly: 163,
+        d: 'M 138 146 C 148 140, 170 142, 178 150 C 182 162, 178 178, 164 182 C 146 184, 134 174, 138 146 Z'
       },
       {
         id: 'hippocampus_mtl',
@@ -3966,7 +3984,6 @@
       : `
         <path d="M 72 138 C 72 88, 114 54, 174 48 C 194 46, 214 46, 230 48 C 248 48, 264 50, 278 54 C 318 60, 354 78, 376 108 C 408 134, 420 176, 404 212 C 390 228, 368 232, 348 226 C 294 242, 210 244, 166 222 C 154 206, 162 186, 180 174 C 138 192, 82 184, 72 138 Z" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.28)" stroke-width="1.6" pointer-events="none" />
         <path d="M 244 238 L 284 236 L 266 286 L 236 286 Z" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.24)" stroke-width="1.3" pointer-events="none" />
-        ${medialLandmark('M 246 54 C 296 58, 346 76, 370 112 L 318 138 C 304 114, 278 100, 246 98 Z', 312, 96, 'Precuneus')}
         ${medialLandmark('M 370 112 C 404 138, 412 178, 396 210 C 378 226, 342 228, 312 216 L 318 138 Z', 364, 172, 'Medial Visual')}
         ${medialLandmark('M 262 136 C 282 136, 300 148, 298 164 C 296 178, 276 184, 258 176 C 246 168, 246 144, 262 136 Z', 284, 162, 'Thalamus')}
         ${medialLandmark('M 246 240 L 282 238 L 265 282 L 238 282 Z', 260, 265, 'Brainstem')}
@@ -11373,35 +11390,51 @@
   }
 
   function drawPolycubeOnCanvas(ctx, voxels, cx, cy, scale, rx, ry, rz) {
-    const half = 0.48;
+    const half = 0.455;
     const cubeVerts = [
       [-half, -half,  half], [ half, -half,  half], [ half,  half,  half], [-half,  half,  half],
       [-half, -half, -half], [ half, -half, -half], [ half,  half, -half], [-half,  half, -half]
     ];
-    const facesDef = [
-      { idx: [0, 1, 2, 3], shade: '#e2e8f0' },
-      { idx: [5, 4, 7, 6], shade: '#94a3b8' },
-      { idx: [1, 5, 6, 2], shade: '#cbd5e1' },
-      { idx: [4, 0, 3, 7], shade: '#64748b' },
-      { idx: [3, 2, 6, 7], shade: '#f8fafc' },
-      { idx: [4, 5, 1, 0], shade: '#475569' }
+    const facesIdx = [
+      [0, 1, 2, 3],
+      [5, 4, 7, 6],
+      [1, 5, 6, 2],
+      [4, 0, 3, 7],
+      [3, 2, 6, 7],
+      [4, 5, 1, 0]
     ];
+
+    // Normalized top-left-front directional light for consistent 3D depth at any angle
+    const lx = -0.42, ly = 0.74, lz = 0.52;
+    const lLen = Math.hypot(lx, ly, lz);
+    const L = [lx / lLen, ly / lLen, lz / lLen];
 
     const centered = centerVoxels(voxels);
     const allFaces = [];
 
     centered.forEach(([vx, vy, vz]) => {
-      const worldVerts = cubeVerts.map(([lx, ly, lz]) =>
-        rotateVec3([vx + lx, vy + ly, vz + lz], rx, ry, rz)
+      const worldVerts = cubeVerts.map(([cx0, cy0, cz0]) =>
+        rotateVec3([vx + cx0, vy + cy0, vz + cz0], rx, ry, rz)
       );
-      facesDef.forEach((f) => {
-        const pts = f.idx.map((i) => worldVerts[i]);
-        const ux = pts[1][0] - pts[0][0], uy = pts[1][1] - pts[0][1];
-        const vx2 = pts[2][0] - pts[0][0], vy2 = pts[2][1] - pts[0][1];
-        const crossZ = ux * vy2 - uy * vx2;
-        if (crossZ <= 0) return;
+      facesIdx.forEach((idx) => {
+        const pts = idx.map((i) => worldVerts[i]);
+        const ux = pts[1][0] - pts[0][0], uy = pts[1][1] - pts[0][1], uz = pts[1][2] - pts[0][2];
+        const wx = pts[2][0] - pts[0][0], wy = pts[2][1] - pts[0][1], wz = pts[2][2] - pts[0][2];
+        const nx = uy * wz - uz * wy;
+        const ny = uz * wx - ux * wz;
+        const nz = ux * wy - uy * wx;
+        if (nz <= 0) return; // back-face cull
+
+        const nLen = Math.hypot(nx, ny, nz) || 1;
+        const dot = (nx * L[0] + ny * L[1] + nz * L[2]) / nLen;
+        const t = Math.max(0, Math.min(1, (dot + 0.55) / 1.55));
+        const rCol = Math.round(78 + t * 170);
+        const gCol = Math.round(90 + t * 160);
+        const bCol = Math.round(112 + t * 140);
+        const shade = `rgb(${rCol}, ${gCol}, ${bCol})`;
+
         const avgZ = (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4;
-        allFaces.push({ pts, avgZ, shade: f.shade });
+        allFaces.push({ pts, avgZ, shade });
       });
     });
 
@@ -11409,9 +11442,10 @@
 
     allFaces.forEach(({ pts, shade }) => {
       ctx.beginPath();
-      pts.forEach(([px, py], i) => {
-        const sx = cx + px * scale;
-        const sy = cy - py * scale;
+      pts.forEach(([px, py, pz], i) => {
+        const persp = 15 / Math.max(4, 15 - pz);
+        const sx = cx + px * scale * persp;
+        const sy = cy - py * scale * persp;
         if (i === 0) ctx.moveTo(sx, sy);
         else ctx.lineTo(sx, sy);
       });
@@ -11419,7 +11453,7 @@
       ctx.fillStyle = shade;
       ctx.fill();
       ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.4;
+      ctx.lineWidth = 1.75;
       ctx.lineJoin = 'round';
       ctx.stroke();
     });
@@ -11480,8 +11514,8 @@
         : baseVoxels;
 
       const rad = (trial.angleDeg * Math.PI) / 180;
-      drawPolycubeOnCanvas(ctx, baseVoxels, 145, 135, 28, trial.baseRx, trial.baseRy, 0);
-      drawPolycubeOnCanvas(ctx, rightVoxels, 435, 135, 28, trial.baseRx, trial.baseRy + rad, rad * 0.35);
+      drawPolycubeOnCanvas(ctx, baseVoxels, 145, 135, 29, trial.baseRx, trial.baseRy, 0);
+      drawPolycubeOnCanvas(ctx, rightVoxels, 435, 135, 29, trial.baseRx + Math.sin(rad) * 0.14, trial.baseRy + rad, 0);
     }
 
     sm3State.stimulusTs = performance.now();
