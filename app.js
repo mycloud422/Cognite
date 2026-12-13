@@ -114,8 +114,8 @@
   }
 
   const defaultPrefs = {
-    startLevel: 12,
-    vmStartLevel: 16,
+    startLevel: 1,
+    vmStartLevel: 1,
     nmStartLevel: 1,
     smStartLevel: 1,
     fkMode: 'quick',
@@ -123,7 +123,7 @@
     pcMode: 'quick',
     sstMode: 'quick',
     tmtMode: 'classic',
-    nbLevel: 2,
+    nbLevel: 1,
     nbModality: 'single',
     maxStrikes: 3,
     studyTimeMs: 0,
@@ -595,15 +595,15 @@
       const parsed = JSON.parse(raw);
       const merged = { ...defaultPrefs, ...parsed };
       const maxCells = merged.cols * merged.rows;
-      merged.startLevel = Math.max(1, Math.min(maxCells, Number(merged.startLevel) || 12));
-      merged.vmStartLevel = Math.max(1, Math.min(50, Number(merged.vmStartLevel) || 16));
+      merged.startLevel = Math.max(1, Math.min(maxCells, Number(merged.startLevel) || 1));
+      merged.vmStartLevel = Math.max(1, Math.min(50, Number(merged.vmStartLevel) || 1));
       merged.nmStartLevel = Math.max(1, Math.min(40, Number(merged.nmStartLevel) || 1));
       merged.smStartLevel = Math.max(1, Math.min(50, Number(merged.smStartLevel) || 1));
       merged.fkMode = merged.fkMode === 'full' ? 'full' : 'quick';
       merged.fkPauseMs = Math.max(0, Math.min(2000, Number(merged.fkPauseMs) ?? 300));
       merged.pcMode = merged.pcMode === 'full' ? 'full' : 'quick';
       merged.sstMode = merged.sstMode === 'full' ? 'full' : 'quick';
-      merged.nbLevel = Math.max(1, Math.min(9, Number(merged.nbLevel) || 2));
+      merged.nbLevel = Math.max(1, Math.min(9, Number(merged.nbLevel) || 1));
       merged.nbModality = ['single', 'dual', 'quad'].includes(merged.nbModality) ? merged.nbModality : 'single';
       return merged;
     } catch (e) {
@@ -2709,6 +2709,10 @@
   }
 
   function hideAllScreens() {
+    if (hudScoresBtn) {
+      hudScoresBtn.classList.remove('is-active');
+      hudScoresBtn.setAttribute('aria-pressed', 'false');
+    }
     screenStart.classList.add('hidden');
     screenBoard.classList.add('hidden');
     screenIntermission.classList.add('hidden');
@@ -3102,7 +3106,15 @@
     rows.forEach(({ task, info }) => {
       const tr = document.createElement('tr');
       const deleteBtnHtml = info.completed
-        ? `<button type="button" class="scores-delete-mini" data-delete-task="${task.id}" title="Delete ${task.name} score entry">Delete</button>`
+        ? `<button type="button" class="scores-delete-mini" data-delete-task="${task.id}" aria-label="Delete ${task.name} score entry" title="Delete ${task.name} score entry" style="display:inline-flex;align-items:center;justify-content:center;padding:6px 8px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="3 6 5 6 21 6"></polyline>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+              <path d="M10 11v6"></path>
+              <path d="M14 11v6"></path>
+              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+            </svg>
+          </button>`
         : '';
       tr.innerHTML = `
         <td style="opacity:0.6;font-weight:700;">${formatTaskNum(task.number)}</td>
@@ -3114,14 +3126,10 @@
         <td style="font-weight:700;color:${info.runRating && info.runRating !== '—' ? 'var(--accent-highlight)' : 'rgba(255,255,255,0.38)'};" title="${info.runRatingTitle || ''}">${info.runRating || '—'}</td>
         <td>
           <div style="display:inline-flex;align-items:center;gap:6px;">
-            <button type="button" class="scores-play-mini" data-launch-task="${task.id}">Play</button>
             ${deleteBtnHtml}
           </div>
         </td>
       `;
-      tr.querySelector('.scores-play-mini').addEventListener('click', () => {
-        switchTask(task.id);
-      });
       const delBtn = tr.querySelector('.scores-delete-mini');
       if (delBtn) {
         delBtn.addEventListener('click', () => {
@@ -3156,6 +3164,10 @@
     clearOlTimers();
 
     hideAllScreens();
+    if (hudScoresBtn) {
+      hudScoresBtn.classList.add('is-active');
+      hudScoresBtn.setAttribute('aria-pressed', 'true');
+    }
     switchScoresSubTab('table');
     scoresScreen.classList.remove('hidden');
   }
@@ -3711,7 +3723,7 @@
 
   const brainMapState = {
     activeTab: 'table', // 'table' | 'brain'
-    mode: 'region', // 'region' | 'game'
+    mode: 'game', // 'game' (default) | 'region'
     view: 'outside', // 'outside' | 'inside'
     hemisphere: 'left', // 'left' | 'right'
     selectedGameId: 'attentionalblink',
@@ -4138,14 +4150,10 @@
         <path d="M 68 140 C 68 104, 86 76, 114 64 C 140 52, 166 48, 192 48 C 208 46, 224 46, 240 47 C 256 48, 270 50, 284 54 C 324 60, 354 78, 372 108 C 408 134, 416 184, 392 214 C 376 226, 356 228, 340 226 C 288 238, 200 238, 168 220 C 156 212, 156 196, 168 182 C 144 184, 126 182, 114 178 C 86 176, 68 162, 68 140 Z" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" pointer-events="none" />
       `;
 
-    const mirrorTransform = isRight ? 'translate(480, 0) scale(-1, 1)' : '';
-    const frontLabel = isRight ? 'Posterior (Back)' : 'Anterior (Front)';
-    const backLabel = isRight ? 'Anterior (Front)' : 'Posterior (Back)';
+    const mirrorTransform = isRight ? 'translate(484, 0) scale(-1, 1)' : '';
 
     bmSvgContainer.innerHTML = `
-      <svg class="bm-brain-svg" viewBox="0 0 480 295" role="img" aria-label="Interactive 2D Anatomical Brain Map">
-        <text x="16" y="20" fill="rgba(255,255,255,0.52)" font-size="10" font-weight="700" font-family="Inter, sans-serif">${frontLabel}</text>
-        <text x="464" y="20" fill="rgba(255,255,255,0.52)" font-size="10" font-weight="700" font-family="Inter, sans-serif" text-anchor="end">${backLabel}</text>
+      <svg class="bm-brain-svg" viewBox="56 36 372 256" role="img" aria-label="Interactive 2D Anatomical Brain Map">
         <g transform="${mirrorTransform}">
           ${brainSilhouetteSvg}
           ${regionsSvg}
@@ -4256,27 +4264,28 @@
             </div>
           </div>
 
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-top:12px;">
             <div>
-              <div style="font-size:1.05rem;font-weight:800;color:var(--text-pure);">${selectedTask.name}</div>
-              <div style="font-size:0.74rem;color:rgba(255,255,255,0.58);margin-top:2px;">
+              <div style="font-size:0.74rem;color:rgba(255,255,255,0.58);">
                 Comparison group: ${mapping ? mapping.comparisonGroup : 'Adult web cohort'}
               </div>
               ${mapping && mapping.metricLabel ? `<div style="font-size:0.74rem;color:rgba(255,255,255,0.72);margin-top:2px;">Voting metric: <strong style="color:var(--text-pure);">${mapping.metricLabel}</strong></div>` : ''}
             </div>
-            <div style="text-align:right;flex-shrink:0;">
-              <div style="font-size:0.7rem;text-transform:uppercase;color:rgba(255,255,255,0.55);font-weight:700;">Percentile</div>
-              <div style="font-size:1.05rem;font-weight:800;color:var(--accent-highlight);">${row.percentile}</div>
+            <div style="display:flex;align-items:flex-start;gap:14px;flex-shrink:0;text-align:right;">
+              <div>
+                <div style="font-size:0.7rem;text-transform:uppercase;color:rgba(255,255,255,0.55);font-weight:700;">Percentile</div>
+                <div style="font-size:1.05rem;font-weight:800;color:var(--accent-highlight);">${row.percentile}</div>
+              </div>
+              <div>
+                <div style="font-size:0.7rem;text-transform:uppercase;color:rgba(255,255,255,0.55);font-weight:700;">Run Rating</div>
+                <div style="font-size:1.05rem;font-weight:800;color:${row.runRating && row.runRating !== '—' ? 'var(--accent-highlight)' : 'rgba(255,255,255,0.5)'};" title="${row.runRatingTitle || ''}">${row.runRating || '—'}</div>
+              </div>
             </div>
           </div>
 
           <div style="margin-top:10px;">
             <div style="font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:rgba(255,255,255,0.58);">Specific Skills Drawn On</div>
             <div class="bm-chip-list">${skillsHtml}</div>
-          </div>
-
-          <div style="margin-top:10px;">
-            <button type="button" class="scores-play-mini" id="bm-launch-selected-game">Play ${selectedTask.name}</button>
           </div>
         </div>
 
@@ -4439,7 +4448,16 @@
           }).join('')
         : `<p style="font-size:0.82rem;color:rgba(255,255,255,0.55);">No ${brainMapState.hemisphere}-hemisphere tasks mapped to this region.</p>`;
 
+      const selectedTaskForBack = TASKS_CATALOG.find((t) => t.id === brainMapState.selectedGameId) || TASKS_CATALOG[0];
+      const backLabel = selectedTaskForBack ? selectedTaskForBack.name : 'Back to Game';
+
       bmDetailPanel.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:flex-start;margin-bottom:8px;">
+          <button type="button" id="bm-back-to-game" style="display:inline-flex;align-items:center;gap:4px;padding:5px 11px 5px 8px;border-radius:999px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);color:var(--accent-highlight);font-size:0.78rem;font-weight:700;cursor:pointer;">
+            <span style="font-size:1.05rem;line-height:1;">‹</span>
+            <span>${backLabel}</span>
+          </button>
+        </div>
         <div class="bm-subpanel">
           <div style="font-size:0.74rem;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:var(--accent-highlight);margin-bottom:4px;">${brainMapState.hemisphere === 'right' ? 'Right' : 'Left'} Hemisphere · ${region.view === 'inside' ? 'Inside View' : 'Outside View'}</div>
           <div style="font-size:1.05rem;font-weight:800;color:var(--text-pure);margin-bottom:4px;">${hemiMeta.name}</div>
@@ -4466,6 +4484,14 @@
       `;
     }
 
+    const backToGameBtn = document.getElementById('bm-back-to-game');
+    if (backToGameBtn) {
+      backToGameBtn.addEventListener('click', () => {
+        brainMapState.mode = 'game';
+        renderBrainMapWorkspace();
+      });
+    }
+
     bmDetailPanel.querySelectorAll('[data-dir-region]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetRegId = btn.dataset.dirRegion;
@@ -4485,15 +4511,10 @@
   }
 
   function renderBrainMapWorkspace() {
-    document.querySelectorAll('[data-bm-mode]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.bmMode === brainMapState.mode);
-    });
-    document.querySelectorAll('[data-bm-view]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.bmView === brainMapState.view);
-    });
-    document.querySelectorAll('[data-bm-hemi]').forEach((btn) => {
-      btn.classList.toggle('active', btn.dataset.bmHemi === brainMapState.hemisphere);
-    });
+    const flipBtn = document.getElementById('bm-flip-hemi-btn');
+    const viewBtn = document.getElementById('bm-toggle-view-btn');
+    if (flipBtn) flipBtn.classList.toggle('is-active', brainMapState.hemisphere === 'right');
+    if (viewBtn) viewBtn.classList.toggle('is-active', brainMapState.view === 'inside');
 
     renderBrainMapSvg();
     renderBrainMapDetailPanel();
@@ -5078,7 +5099,7 @@
   function startNewChimpRun() {
     clearChimpTimers();
     const maxCells = prefs.cols * prefs.rows;
-    const clampedStart = Math.max(1, Math.min(maxCells, Number(startLevelInput.value) || prefs.startLevel));
+    const clampedStart = Math.max(1, Math.min(maxCells, Number(startLevelInput ? startLevelInput.value : prefs.startLevel) || prefs.startLevel));
     prefs.startLevel = clampedStart;
     savePrefs(prefs);
     syncStartLevelUI(clampedStart);
@@ -5324,7 +5345,7 @@
 
   function startNewVisualRun() {
     clearVisualTimers();
-    const clampedStart = Math.max(1, Math.min(50, Number(vmStartLevelInput.value) || prefs.vmStartLevel));
+    const clampedStart = Math.max(1, Math.min(50, Number(vmStartLevelInput ? vmStartLevelInput.value : prefs.vmStartLevel) || prefs.vmStartLevel));
     prefs.vmStartLevel = clampedStart;
     savePrefs(prefs);
     syncVmStartLevelUI(clampedStart);
@@ -5504,7 +5525,7 @@
 
   function startNewNumberRun() {
     clearNumberTimers();
-    const clampedStart = Math.max(1, Math.min(40, Number(nmStartLevelInput.value) || prefs.nmStartLevel));
+    const clampedStart = Math.max(1, Math.min(40, Number(nmStartLevelInput ? nmStartLevelInput.value : prefs.nmStartLevel) || prefs.nmStartLevel));
     prefs.nmStartLevel = clampedStart;
     savePrefs(prefs);
     syncNmStartLevelUI(clampedStart);
@@ -5715,7 +5736,7 @@
 
   function startNewSequenceRun() {
     clearSequenceTimers();
-    const clampedStart = Math.max(1, Math.min(50, Number(smStartLevelInput.value) || prefs.smStartLevel));
+    const clampedStart = Math.max(1, Math.min(50, Number(smStartLevelInput ? smStartLevelInput.value : prefs.smStartLevel) || prefs.smStartLevel));
     prefs.smStartLevel = clampedStart;
     savePrefs(prefs);
     syncSmStartLevelUI(clampedStart);
@@ -7585,7 +7606,7 @@
 
   function startNewNBackRun() {
     clearNBackTimers();
-    const clampedN = Math.max(1, Math.min(9, Number(nbStartNInput.value) || prefs.nbLevel));
+    const clampedN = Math.max(1, Math.min(9, Number(nbStartNInput ? nbStartNInput.value : prefs.nbLevel) || prefs.nbLevel));
     prefs.nbLevel = clampedN;
     savePrefs(prefs);
     syncNbLevelUI(clampedN, prefs.nbModality);
@@ -12523,8 +12544,10 @@
   function syncStartLevelUI(val) {
     const maxCells = prefs.cols * prefs.rows;
     const clamped = Math.max(1, Math.min(maxCells, Number(val) || 1));
-    startLevelInput.max = String(maxCells);
-    startLevelInput.value = String(clamped);
+    if (startLevelInput) {
+      startLevelInput.max = String(maxCells);
+      startLevelInput.value = String(clamped);
+    }
     cfgStartLevel.max = String(maxCells);
     cfgStartLevel.value = String(clamped);
     cfgStartLevelVal.textContent = String(clamped);
@@ -12532,21 +12555,21 @@
 
   function syncVmStartLevelUI(val) {
     const clamped = Math.max(1, Math.min(50, val));
-    vmStartLevelInput.value = String(clamped);
+    if (vmStartLevelInput) vmStartLevelInput.value = String(clamped);
     cfgVmStartLevel.value = String(Math.min(30, clamped));
     cfgVmStartLevelVal.textContent = String(clamped);
   }
 
   function syncNmStartLevelUI(val) {
     const clamped = Math.max(1, Math.min(40, val));
-    nmStartLevelInput.value = String(clamped);
+    if (nmStartLevelInput) nmStartLevelInput.value = String(clamped);
     cfgNmStartLevel.value = String(Math.min(25, clamped));
     cfgNmStartLevelVal.textContent = String(clamped);
   }
 
   function syncSmStartLevelUI(val) {
     const clamped = Math.max(1, Math.min(50, val));
-    smStartLevelInput.value = String(clamped);
+    if (smStartLevelInput) smStartLevelInput.value = String(clamped);
     cfgSmStartLevel.value = String(Math.min(30, clamped));
     cfgSmStartLevelVal.textContent = String(clamped);
   }
@@ -12579,7 +12602,7 @@
   }
 
   function syncNbLevelUI(n, modality = prefs.nbModality) {
-    const clamped = Math.max(1, Math.min(9, Number(n) || 2));
+    const clamped = Math.max(1, Math.min(9, Number(n) || 1));
     if (nbStartNInput) nbStartNInput.value = String(clamped);
     if (cfgNbLevel) cfgNbLevel.value = String(clamped);
     if (cfgNbLevelVal) cfgNbLevelVal.textContent = `${clamped}-Back`;
@@ -12626,6 +12649,12 @@
     document.getElementById('cfg-pc-group-mode').classList.toggle('hidden', activeTask !== 'posner');
     document.getElementById('cfg-sst-group-mode').classList.toggle('hidden', activeTask !== 'stopsignal');
     document.getElementById('cfg-nb-group-level').classList.toggle('hidden', activeTask !== 'nback');
+    const cfgTmtGroup = document.getElementById('cfg-tmt-group-mode');
+    if (cfgTmtGroup) cfgTmtGroup.classList.toggle('hidden', activeTask !== 'trailmaking');
+    const cfgOspanGroup = document.getElementById('cfg-ospan-group-mode');
+    if (cfgOspanGroup) cfgOspanGroup.classList.toggle('hidden', activeTask !== 'ospan');
+    const cfgUfovGroup = document.getElementById('cfg-ufov-group-mode');
+    if (cfgUfovGroup) cfgUfovGroup.classList.toggle('hidden', activeTask !== 'ufov');
 
     document.querySelectorAll('#cfg-strikes-group .choice-pill').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.strikes) === draftPrefs.maxStrikes);
@@ -12796,30 +12825,27 @@
   tabScoreTableBtn.addEventListener('click', () => switchScoresSubTab('table'));
   tabBrainMapBtn.addEventListener('click', () => switchScoresSubTab('brain'));
 
-  document.querySelectorAll('[data-bm-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      brainMapState.mode = btn.dataset.bmMode;
+  const bmFlipHemiBtn = document.getElementById('bm-flip-hemi-btn');
+  if (bmFlipHemiBtn) {
+    bmFlipHemiBtn.addEventListener('click', () => {
+      brainMapState.hemisphere = brainMapState.hemisphere === 'left' ? 'right' : 'left';
       renderBrainMapWorkspace();
     });
-  });
+  }
 
-  document.querySelectorAll('[data-bm-view]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      brainMapState.view = btn.dataset.bmView;
+  const bmToggleViewBtn = document.getElementById('bm-toggle-view-btn');
+  if (bmToggleViewBtn) {
+    bmToggleViewBtn.addEventListener('click', () => {
+      brainMapState.view = brainMapState.view === 'outside' ? 'inside' : 'outside';
       renderBrainMapWorkspace();
     });
-  });
+  }
 
-  document.querySelectorAll('[data-bm-hemi]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      brainMapState.hemisphere = btn.dataset.bmHemi;
-      renderBrainMapWorkspace();
+  if (scoresBackBtn) {
+    scoresBackBtn.addEventListener('click', () => {
+      resetActiveTaskToStart();
     });
-  });
-
-  scoresBackBtn.addEventListener('click', () => {
-    resetActiveTaskToStart();
-  });
+  }
 
   if (scoresCompletedFirstToggle) {
     scoresCompletedFirstToggle.addEventListener('change', () => {
@@ -12843,49 +12869,55 @@
   });
 
   // Chimp Stepper & Start Listeners
-  decStartLevelBtn.addEventListener('click', () => {
-    const cur = Number(startLevelInput.value) || prefs.startLevel;
-    syncStartLevelUI(cur - 1);
-  });
-  incStartLevelBtn.addEventListener('click', () => {
-    const cur = Number(startLevelInput.value) || prefs.startLevel;
-    syncStartLevelUI(cur + 1);
-  });
-  startLevelInput.addEventListener('change', () => {
-    syncStartLevelUI(Number(startLevelInput.value) || 1);
-  });
+  if (decStartLevelBtn && startLevelInput) {
+    decStartLevelBtn.addEventListener('click', () => {
+      const cur = Number(startLevelInput.value) || prefs.startLevel;
+      syncStartLevelUI(cur - 1);
+    });
+    incStartLevelBtn.addEventListener('click', () => {
+      const cur = Number(startLevelInput.value) || prefs.startLevel;
+      syncStartLevelUI(cur + 1);
+    });
+    startLevelInput.addEventListener('change', () => {
+      syncStartLevelUI(Number(startLevelInput.value) || 1);
+    });
+  }
   startTestBtn.addEventListener('click', startNewChimpRun);
   continueBtn.addEventListener('click', () => startChimpRound(false));
   replayLayoutBtn.addEventListener('click', () => startChimpRound(true));
   playAgainBtn.addEventListener('click', startNewChimpRun);
 
   // Visual Memory Stepper & Start Listeners
-  vmDecStartLevelBtn.addEventListener('click', () => {
-    const cur = Number(vmStartLevelInput.value) || prefs.vmStartLevel;
-    syncVmStartLevelUI(cur - 1);
-  });
-  vmIncStartLevelBtn.addEventListener('click', () => {
-    const cur = Number(vmStartLevelInput.value) || prefs.vmStartLevel;
-    syncVmStartLevelUI(cur + 1);
-  });
-  vmStartLevelInput.addEventListener('change', () => {
-    syncVmStartLevelUI(Number(vmStartLevelInput.value) || 1);
-  });
+  if (vmDecStartLevelBtn && vmStartLevelInput) {
+    vmDecStartLevelBtn.addEventListener('click', () => {
+      const cur = Number(vmStartLevelInput.value) || prefs.vmStartLevel;
+      syncVmStartLevelUI(cur - 1);
+    });
+    vmIncStartLevelBtn.addEventListener('click', () => {
+      const cur = Number(vmStartLevelInput.value) || prefs.vmStartLevel;
+      syncVmStartLevelUI(cur + 1);
+    });
+    vmStartLevelInput.addEventListener('change', () => {
+      syncVmStartLevelUI(Number(vmStartLevelInput.value) || 1);
+    });
+  }
   vmStartBtn.addEventListener('click', startNewVisualRun);
   vmPlayAgainBtn.addEventListener('click', startNewVisualRun);
 
   // Number Memory Listeners
-  nmDecStartLevelBtn.addEventListener('click', () => {
-    const cur = Number(nmStartLevelInput.value) || prefs.nmStartLevel;
-    syncNmStartLevelUI(cur - 1);
-  });
-  nmIncStartLevelBtn.addEventListener('click', () => {
-    const cur = Number(nmStartLevelInput.value) || prefs.nmStartLevel;
-    syncNmStartLevelUI(cur + 1);
-  });
-  nmStartLevelInput.addEventListener('change', () => {
-    syncNmStartLevelUI(Number(nmStartLevelInput.value) || 1);
-  });
+  if (nmDecStartLevelBtn && nmStartLevelInput) {
+    nmDecStartLevelBtn.addEventListener('click', () => {
+      const cur = Number(nmStartLevelInput.value) || prefs.nmStartLevel;
+      syncNmStartLevelUI(cur - 1);
+    });
+    nmIncStartLevelBtn.addEventListener('click', () => {
+      const cur = Number(nmStartLevelInput.value) || prefs.nmStartLevel;
+      syncNmStartLevelUI(cur + 1);
+    });
+    nmStartLevelInput.addEventListener('change', () => {
+      syncNmStartLevelUI(Number(nmStartLevelInput.value) || 1);
+    });
+  }
   nmStartBtn.addEventListener('click', startNewNumberRun);
   nmSkipRevealBtn.addEventListener('click', enterNumberRecall);
   nmRecallForm.addEventListener('submit', (e) => {
@@ -12896,17 +12928,19 @@
   nmPlayAgainBtn.addEventListener('click', startNewNumberRun);
 
   // Sequence Memory Listeners
-  smDecStartLevelBtn.addEventListener('click', () => {
-    const cur = Number(smStartLevelInput.value) || prefs.smStartLevel;
-    syncSmStartLevelUI(cur - 1);
-  });
-  smIncStartLevelBtn.addEventListener('click', () => {
-    const cur = Number(smStartLevelInput.value) || prefs.smStartLevel;
-    syncSmStartLevelUI(cur + 1);
-  });
-  smStartLevelInput.addEventListener('change', () => {
-    syncSmStartLevelUI(Number(smStartLevelInput.value) || 1);
-  });
+  if (smDecStartLevelBtn && smStartLevelInput) {
+    smDecStartLevelBtn.addEventListener('click', () => {
+      const cur = Number(smStartLevelInput.value) || prefs.smStartLevel;
+      syncSmStartLevelUI(cur - 1);
+    });
+    smIncStartLevelBtn.addEventListener('click', () => {
+      const cur = Number(smStartLevelInput.value) || prefs.smStartLevel;
+      syncSmStartLevelUI(cur + 1);
+    });
+    smStartLevelInput.addEventListener('change', () => {
+      syncSmStartLevelUI(Number(smStartLevelInput.value) || 1);
+    });
+  }
   smStartBtn.addEventListener('click', startNewSequenceRun);
   smLast4Btn.addEventListener('click', playLastFourSequence);
   smPlayAgainBtn.addEventListener('click', startNewSequenceRun);
@@ -13052,26 +13086,28 @@
       updateNBackHud();
     });
   });
-  nbDecNBtn.addEventListener('click', () => {
-    const cur = Number(nbStartNInput.value) || prefs.nbLevel;
-    prefs.nbLevel = Math.max(1, cur - 1);
-    savePrefs(prefs);
-    syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
-    updateNBackHud();
-  });
-  nbIncNBtn.addEventListener('click', () => {
-    const cur = Number(nbStartNInput.value) || prefs.nbLevel;
-    prefs.nbLevel = Math.min(9, cur + 1);
-    savePrefs(prefs);
-    syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
-    updateNBackHud();
-  });
-  nbStartNInput.addEventListener('change', () => {
-    prefs.nbLevel = Math.max(1, Math.min(9, Number(nbStartNInput.value) || 2));
-    savePrefs(prefs);
-    syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
-    updateNBackHud();
-  });
+  if (nbDecNBtn && nbStartNInput) {
+    nbDecNBtn.addEventListener('click', () => {
+      const cur = Number(nbStartNInput.value) || prefs.nbLevel;
+      prefs.nbLevel = Math.max(1, cur - 1);
+      savePrefs(prefs);
+      syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
+      updateNBackHud();
+    });
+    nbIncNBtn.addEventListener('click', () => {
+      const cur = Number(nbStartNInput.value) || prefs.nbLevel;
+      prefs.nbLevel = Math.min(9, cur + 1);
+      savePrefs(prefs);
+      syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
+      updateNBackHud();
+    });
+    nbStartNInput.addEventListener('change', () => {
+      prefs.nbLevel = Math.max(1, Math.min(9, Number(nbStartNInput.value) || 1));
+      savePrefs(prefs);
+      syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
+      updateNBackHud();
+    });
+  }
   nbStartBtn.addEventListener('click', startNewNBackRun);
   nbRunAgainBtn.addEventListener('click', startNewNBackRun);
   nbMatchBtn.addEventListener('pointerdown', (e) => {

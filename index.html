@@ -388,14 +388,6 @@
       </div>
       <h1 class="hero-title">Are You Smarter Than a Chimpanzee?</h1>
       <p class="hero-sub">Study the numbered squares, then click <strong>1</strong> to hide the rest and tap them in ascending order (<strong>1 → 2 → 3 → …</strong>). Passing adds a digit; 3 strikes ends the run.</p>
-      <div class="quick-start-controls">
-        <label for="start-level-input">Start Level (Numbers):</label>
-        <div class="level-stepper">
-          <button type="button" class="step-btn" id="dec-start-level" aria-label="Decrease start level">−</button>
-          <input type="number" id="start-level-input" class="level-input" min="1" max="40" value="12" />
-          <button type="button" class="step-btn" id="inc-start-level" aria-label="Increase start level">+</button>
-        </div>
-      </div>
       <button type="button" class="btn-cta" id="start-test-btn">Start Test</button>
     </section>
 
@@ -448,14 +440,6 @@
       </div>
       <h1 class="hero-title">Visual Memory Test</h1>
       <p class="hero-sub">White target squares flash briefly on a growing grid. Wait for them to hide, then tap every square that flashed. Missing 3 squares costs 1 life (3 lives total).</p>
-      <div class="quick-start-controls">
-        <label for="vm-start-level-input">Start Level:</label>
-        <div class="level-stepper">
-          <button type="button" class="step-btn" id="vm-dec-start-level" aria-label="Decrease Visual Memory start level">−</button>
-          <input type="number" id="vm-start-level-input" class="level-input" min="1" max="50" value="16" />
-          <button type="button" class="step-btn" id="vm-inc-start-level" aria-label="Increase Visual Memory start level">+</button>
-        </div>
-      </div>
       <button type="button" class="btn-cta" id="vm-start-btn">Start</button>
     </section>
 
@@ -500,14 +484,6 @@
       <div class="hero-icon-number" aria-hidden="true">1 2 3</div>
       <h1 class="hero-title">Number Memory</h1>
       <p class="hero-sub">Study the multi-digit number before the timer bar runs out, then type it back in exact order (press <strong>Enter</strong> to submit). Each level adds one digit; one mistake ends the run.</p>
-      <div class="quick-start-controls">
-        <label for="nm-start-level-input">Start Level (Digits):</label>
-        <div class="level-stepper">
-          <button type="button" class="step-btn" id="nm-dec-start-level" aria-label="Decrease Number Memory start level">−</button>
-          <input type="number" id="nm-start-level-input" class="level-input" min="1" max="40" value="1" />
-          <button type="button" class="step-btn" id="nm-inc-start-level" aria-label="Increase Number Memory start level">+</button>
-        </div>
-      </div>
       <button type="button" class="btn-cta" id="nm-start-btn">Start</button>
     </section>
 
@@ -569,14 +545,6 @@
       </div>
       <h1 class="hero-title">Sequence Memory Test</h1>
       <p class="hero-sub">Watch the 3×3 grid squares light up one by one, then click them back in the exact same order. Each round adds one more step; one wrong square ends the run.</p>
-      <div class="quick-start-controls">
-        <label for="sm-start-level-input">Start Level:</label>
-        <div class="level-stepper">
-          <button type="button" class="step-btn" id="sm-dec-start-level" aria-label="Decrease Sequence Memory start level">−</button>
-          <input type="number" id="sm-start-level-input" class="level-input" min="1" max="50" value="1" />
-          <button type="button" class="step-btn" id="sm-inc-start-level" aria-label="Increase Sequence Memory start level">+</button>
-        </div>
-      </div>
       <button type="button" class="btn-cta" id="sm-start-btn">Start</button>
     </section>
 
@@ -713,24 +681,9 @@
         <span style="color:var(--btn-gold);">1-Back</span><span>→</span><span>Dual</span><span>→</span><span style="color:#38bdf8;">Quad</span>
       </div>
       <h1 class="hero-title">Continuous N-Back</h1>
-      <p class="hero-sub" style="margin-bottom: 14px; max-width: 540px;">
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 540px;">
         Track streams of <strong>Letters</strong> (Single), <strong>Position + Letter</strong> (Dual), or <strong>Position + Color + Shape + Letter</strong> (Quad) and flag matches from <strong>N steps ago</strong>.
       </p>
-
-      <div class="pill-group" id="nb-start-modality-group" style="width: 100%; max-width: 440px; margin-bottom: 14px;">
-        <button type="button" class="choice-pill active" data-nb-modality="single">Single (Letter)</button>
-        <button type="button" class="choice-pill" data-nb-modality="dual">Dual (Pos + Letter)</button>
-        <button type="button" class="choice-pill" data-nb-modality="quad">Quad (4-Modal)</button>
-      </div>
-
-      <div class="quick-start-controls" style="margin-bottom: 20px;">
-        <label for="nb-start-n-input">N-Back Level (1–9):</label>
-        <div class="level-stepper">
-          <button type="button" class="step-btn" id="nb-dec-n-btn" aria-label="Decrease N-Back level">−</button>
-          <input type="number" id="nb-start-n-input" class="level-input" min="1" max="9" value="2" />
-          <button type="button" class="step-btn" id="nb-inc-n-btn" aria-label="Increase N-Back level">+</button>
-        </div>
-      </div>
 
       <button type="button" class="btn-cta" id="nb-start-btn">Start</button>
     </section>
@@ -834,10 +787,6 @@
         Focus on the <strong>CENTER arrow</strong> and ignore the flanking arrows.<br />
         Press <strong>←</strong> or <strong>→</strong> as quickly and accurately as possible.
       </p>
-      <div class="pill-group" id="fk-start-mode-group" style="width: 100%; max-width: 360px; margin-bottom: 24px;">
-        <button type="button" class="choice-pill active" data-fk-mode="quick">Quick (16 Trials)</button>
-        <button type="button" class="choice-pill" data-fk-mode="full">Full (40 Trials)</button>
-      </div>
       <button type="button" class="btn-cta" id="fk-start-btn">Start Test</button>
     </section>
 
@@ -909,10 +858,6 @@
         Keep your eyes on the center cross. A brief arrow hints where the dot will appear (80% valid).<br />
         Press <strong>F / ←</strong> if the dot appears on the Left, or <strong>J / →</strong> if on the Right.
       </p>
-      <div class="pill-group" id="pc-start-mode-group" style="width: 100%; max-width: 360px; margin-bottom: 24px;">
-        <button type="button" class="choice-pill active" data-pc-mode="quick">Quick (20 Trials)</button>
-        <button type="button" class="choice-pill" data-pc-mode="full">Full (40 Trials)</button>
-      </div>
       <button type="button" class="btn-cta" id="pc-start-btn">Start Test</button>
     </section>
 
@@ -1066,10 +1011,6 @@
         Press <strong>←</strong> or <strong>→</strong> to match the arrow as fast as you can without waiting to see if a stop signal appears.<br />
         On 25% of trials, the arrow turns <strong>RED</strong> after a short delay: cancel your keypress!
       </p>
-      <div class="pill-group" id="sst-start-mode-group" style="width: 100%; max-width: 400px; margin-bottom: 24px;">
-        <button type="button" class="choice-pill active" data-sst-mode="quick">Quick (40 Trials)</button>
-        <button type="button" class="choice-pill" data-sst-mode="full">Full (200 · 4 Blocks)</button>
-      </div>
       <button type="button" class="btn-cta" id="sst-start-btn">Start Test</button>
     </section>
 
@@ -1791,11 +1732,6 @@
         Tap the circles in ascending numerical order: <strong>1 → 2 → 3 → … → 25</strong>. Try this untimed 8-circle warm-up first, then press <strong>Start Part A</strong>.
       </p>
 
-      <div class="pill-group" id="tmt-mode-group" style="width: 100%; max-width: 420px; margin-bottom: 12px;">
-        <button type="button" class="choice-pill active" data-tmt-mode="classic">Classic (1 → A → 2 → B)</button>
-        <button type="button" class="choice-pill" data-tmt-mode="color">Color Trails (Pink / Yellow)</button>
-      </div>
-
       <div class="tmt-board-frame" id="tmt-practice-frame" style="max-height: 315px; margin-bottom: 14px;">
         <svg class="tmt-lines-svg" id="tmt-practice-svg" viewBox="0 0 1000 560" preserveAspectRatio="none"></svg>
         <div class="tmt-nodes-layer" id="tmt-practice-nodes"></div>
@@ -1874,11 +1810,6 @@
         Solve two-step equations (<strong>TRUE / FALSE</strong>) while memorizing flashing letters in exact serial order.<br />
         Keep math accuracy at or above <strong>85%</strong> for a valid score.
       </p>
-      <div class="pill-group" id="ospan-start-mode-group" style="width: 100%; max-width: 560px; margin-bottom: 20px;">
-        <button type="button" class="choice-pill active" data-ospan-mode="ultra">Ultra-Quick (3 Sets)</button>
-        <button type="button" class="choice-pill" data-ospan-mode="quick">Quick (10 Sets)</button>
-        <button type="button" class="choice-pill" data-ospan-mode="full">Full (15 Sets)</button>
-      </div>
       <div class="cta-row">
         <button type="button" class="btn-cta" id="ospan-calibrate-start-btn">Calibrate Speed &amp; Start (5 Warm-Ups)</button>
         <button type="button" class="btn-secondary" id="ospan-skip-calib-btn">Skip Calibration (4.0s Limit)</button>
@@ -1992,10 +1923,6 @@
       <p class="hero-sub" style="margin-bottom: 16px; max-width: 540px;">
         Simultaneously identify the monochrome center vehicle (<strong>Car</strong> vs. <strong>Truck</strong>) and locate the peripheral target among rotated distractors (20 adaptive staircase trials).
       </p>
-      <div class="pill-group" id="ufov-start-mode-group" style="width: 100%; max-width: 420px; margin-bottom: 20px;">
-        <button type="button" class="choice-pill active" data-ufov-mode="clutter">Subtest 3 (Cluttered)</button>
-        <button type="button" class="choice-pill" data-ufov-mode="divided">Subtest 2 (Divided)</button>
-      </div>
       <button type="button" class="btn-cta" id="ufov-start-btn">Start Test</button>
     </section>
 
@@ -2324,41 +2251,29 @@
 
       <!-- Brain Map View -->
       <div id="brain-map-view" class="bm-workspace hidden">
-        <div class="bm-mode-toolbar">
-          <div class="bm-pill-row" role="group" aria-label="Brain Map View Filter">
-            <button type="button" class="bm-mode-btn active" data-bm-mode="region">By Region</button>
-            <button type="button" class="bm-mode-btn" data-bm-mode="game">By Game</button>
-          </div>
-        </div>
-
         <div class="bm-main-grid">
-          <!-- Interactive 2D Anatomical Brain SVG & Legend -->
+          <!-- Interactive 2D Anatomical Brain SVG -->
           <div class="bm-card">
             <div class="bm-view-header">
               <span style="font-size:0.84rem;font-weight:700;color:var(--text-pure);" id="bm-canvas-subtitle">Lateral Cortical Surface · Left Hemisphere</span>
-              <div class="bm-pill-row" role="group" aria-label="Anatomical Perspective" style="padding:3px;gap:4px;">
-                <button type="button" class="bm-mode-btn active" data-bm-view="outside" style="padding:4px 8px;font-size:0.74rem;">Outside</button>
-                <button type="button" class="bm-mode-btn" data-bm-view="inside" style="padding:4px 8px;font-size:0.74rem;">Inside</button>
-                <span style="width:1px;height:14px;background:rgba(255,255,255,0.16);margin:0 1px;"></span>
-                <button type="button" class="bm-mode-btn active" data-bm-hemi="left" style="padding:4px 8px;font-size:0.74rem;">Left</button>
-                <button type="button" class="bm-mode-btn" data-bm-hemi="right" style="padding:4px 8px;font-size:0.74rem;">Right</button>
-              </div>
             </div>
 
-            <div class="bm-svg-frame" id="bm-svg-container"></div>
-
-            <div class="bm-legend-box">
-              <div class="bm-legend-title">
-                <span>Percentile</span>
-                <span style="color:rgba(255,255,255,0.62);font-weight:600;">N/A = No data</span>
-              </div>
-              <div class="bm-gradient-bar" aria-hidden="true"></div>
-              <div class="bm-gradient-ticks" style="margin-bottom:0;">
-                <span>0th</span>
-                <span>25th</span>
-                <span>50th</span>
-                <span>75th</span>
-                <span>100th</span>
+            <div class="bm-svg-frame">
+              <div id="bm-svg-container" style="width:100%;display:flex;justify-content:center;"></div>
+              <div class="bm-canvas-controls">
+                <button type="button" class="bm-canvas-icon-btn" id="bm-flip-hemi-btn" aria-label="Flip Hemisphere (Left / Right)" title="Flip Hemisphere (Left / Right)">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M8 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3"></path>
+                    <path d="M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3"></path>
+                    <line x1="12" y1="2" x2="12" y2="22" stroke-dasharray="2.5 2.5"></line>
+                  </svg>
+                </button>
+                <button type="button" class="bm-canvas-icon-btn" id="bm-toggle-view-btn" aria-label="Toggle Inside / Outside View" title="Look Inside / Outside">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                </button>
               </div>
             </div>
           </div>
@@ -2368,10 +2283,6 @@
             <div class="bm-detail-scroll" id="bm-detail-panel"></div>
           </div>
         </div>
-      </div>
-
-      <div class="cta-row">
-        <button type="button" class="btn-cta" id="scores-back-btn">Back to Active Task</button>
       </div>
     </section>
   </main>
@@ -2862,18 +2773,18 @@
       <div class="setting-group" id="cfg-chimp-group-level">
         <div class="setting-label-row">
           <label for="cfg-start-level">Chimp Start Level (Number Count)</label>
-          <span class="setting-val-tag" id="cfg-start-level-val">12</span>
+          <span class="setting-val-tag" id="cfg-start-level-val">1</span>
         </div>
-        <input type="range" id="cfg-start-level" class="range-slider" min="1" max="40" value="12" />
+        <input type="range" id="cfg-start-level" class="range-slider" min="1" max="40" value="1" />
       </div>
 
       <!-- Visual Memory Starting Level -->
       <div class="setting-group" id="cfg-vm-group-level">
         <div class="setting-label-row">
           <label for="cfg-vm-start-level">Visual Memory Start Level</label>
-          <span class="setting-val-tag" id="cfg-vm-start-level-val">16</span>
+          <span class="setting-val-tag" id="cfg-vm-start-level-val">1</span>
         </div>
-        <input type="range" id="cfg-vm-start-level" class="range-slider" min="1" max="30" value="16" />
+        <input type="range" id="cfg-vm-start-level" class="range-slider" min="1" max="30" value="1" />
       </div>
 
       <!-- Number Memory Starting Level -->
@@ -2940,14 +2851,48 @@
       <div class="setting-group" id="cfg-nb-group-level">
         <div class="setting-label-row">
           <span>N-Back Modality &amp; Level (1–9)</span>
-          <span class="setting-val-tag" id="cfg-nb-level-val">2-Back</span>
+          <span class="setting-val-tag" id="cfg-nb-level-val">1-Back</span>
         </div>
         <div class="pill-group" id="cfg-nb-modality-group" style="margin-bottom: 10px;">
           <button type="button" class="choice-pill active" data-nb-modality="single">Single</button>
           <button type="button" class="choice-pill" data-nb-modality="dual">Dual</button>
           <button type="button" class="choice-pill" data-nb-modality="quad">Quad</button>
         </div>
-        <input type="range" id="cfg-nb-level" class="range-slider" min="1" max="9" value="2" />
+        <input type="range" id="cfg-nb-level" class="range-slider" min="1" max="9" value="1" />
+      </div>
+
+      <!-- Trail Making Variant -->
+      <div class="setting-group" id="cfg-tmt-group-mode">
+        <div class="setting-label-row">
+          <span>Trail Making Part B Variant</span>
+        </div>
+        <div class="pill-group" id="tmt-mode-group">
+          <button type="button" class="choice-pill active" data-tmt-mode="classic">Classic (1 → A → 2 → B)</button>
+          <button type="button" class="choice-pill" data-tmt-mode="color">Color Trails (Pink / Yellow)</button>
+        </div>
+      </div>
+
+      <!-- Operation Span Length -->
+      <div class="setting-group" id="cfg-ospan-group-mode">
+        <div class="setting-label-row">
+          <span>Operation Span Run Length</span>
+        </div>
+        <div class="pill-group" id="ospan-start-mode-group">
+          <button type="button" class="choice-pill active" data-ospan-mode="ultra">Ultra-Quick (3 Sets)</button>
+          <button type="button" class="choice-pill" data-ospan-mode="quick">Quick (10 Sets)</button>
+          <button type="button" class="choice-pill" data-ospan-mode="full">Full (15 Sets)</button>
+        </div>
+      </div>
+
+      <!-- UFOV Subtest -->
+      <div class="setting-group" id="cfg-ufov-group-mode">
+        <div class="setting-label-row">
+          <span>UFOV Subtest Mode</span>
+        </div>
+        <div class="pill-group" id="ufov-start-mode-group">
+          <button type="button" class="choice-pill active" data-ufov-mode="clutter">Subtest 3 (Cluttered)</button>
+          <button type="button" class="choice-pill" data-ufov-mode="divided">Subtest 2 (Divided)</button>
+        </div>
       </div>
 
       <!-- Max Strikes -->

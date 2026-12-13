@@ -637,6 +637,19 @@ body {
   outline-offset: 2px;
 }
 
+.hud-btn.is-active {
+  background: var(--btn-gold);
+  border-color: var(--btn-gold);
+  color: var(--btn-gold-text);
+  box-shadow: 0 0 12px rgba(255, 209, 84, 0.24);
+}
+
+.hud-btn.is-active:hover {
+  background: var(--btn-gold);
+  border-color: var(--btn-gold);
+  filter: brightness(1.05);
+}
+
 .hud-btn.hidden {
   display: none;
 }
@@ -1866,7 +1879,7 @@ body {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
-  align-items: start;
+  align-items: stretch;
   width: 100%;
 }
 
@@ -1885,6 +1898,7 @@ body {
   flex-direction: column;
   gap: 10px;
   width: 100%;
+  height: 100%;
   min-width: 0;
 }
 
@@ -1897,6 +1911,8 @@ body {
 }
 
 .bm-svg-frame {
+  position: relative;
+  flex: 1;
   width: 100%;
   background: rgba(12, 16, 22, 0.62);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -1907,10 +1923,46 @@ body {
   justify-content: center;
 }
 
+.bm-canvas-controls {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 2;
+}
+
+.bm-canvas-icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(18, 24, 34, 0.85);
+  color: rgba(255, 255, 255, 0.82);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+
+.bm-canvas-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+}
+
+.bm-canvas-icon-btn.is-active {
+  background: rgba(255, 209, 84, 0.18);
+  border-color: var(--btn-gold);
+  color: var(--btn-gold);
+}
+
 .bm-brain-svg {
   width: 100%;
-  max-width: 470px;
-  height: auto;
+  height: 100%;
+  max-height: 100%;
   display: block;
 }
 
