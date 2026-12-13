@@ -3322,6 +3322,54 @@
       view: 'inside',
       domain: 'Imagery & Episodic',
       description: 'Supports visuospatial mental imagery, 2D/3D spatial perspective transformations, and episodic memory retrieval.'
+    },
+    {
+      id: 'ba10',
+      name: 'Frontopolar Cortex (BA10)',
+      shortLabel: 'BA10',
+      view: 'outside',
+      domain: 'Metacognition & Planning',
+      description: 'Anterior prefrontal pole coordinating subgoal branching, relational integration, and prospective memory.'
+    },
+    {
+      id: 'fusiform',
+      name: 'Anterior Temporal & Fusiform (ATL / IT)',
+      shortLabel: 'Fusiform / ATL',
+      view: 'outside',
+      domain: 'Object & Pattern',
+      description: 'Ventral visual stream hub for complex object, symbol, and pattern recognition across memory and search.'
+    },
+    {
+      id: 'pcc',
+      name: 'Posterior Cingulate Cortex (PCC)',
+      shortLabel: 'PCC',
+      view: 'inside',
+      domain: 'Attention & DMN',
+      description: 'Core Default Mode Network hub regulating internally directed attention, episodic retrieval, and vigilance.'
+    },
+    {
+      id: 'amygdala',
+      name: 'Amygdala',
+      shortLabel: 'Amygdala',
+      view: 'inside',
+      domain: 'Salience & Affect',
+      description: 'Processes emotional salience, threat/loss arousal, and affective value learning under uncertainty.'
+    },
+    {
+      id: 'thalamus',
+      name: 'Thalamus',
+      shortLabel: 'Thalamus',
+      view: 'inside',
+      domain: 'Relay & Gating',
+      description: 'Central sensory-motor relay and pulvinar spatial-attention gating hub projecting to cortex.'
+    },
+    {
+      id: 'brainstem',
+      name: 'Brainstem & Pons',
+      shortLabel: 'Brainstem',
+      view: 'inside',
+      domain: 'Alerting & Arousal',
+      description: 'Reticular activating system and locus coeruleus driving phasic alerting and arousal readiness.'
     }
   ];
 
@@ -3333,7 +3381,9 @@
       skills: ['visuospatial_seq_span', 'visual_search_scan', 'visuomotor_speed'],
       regions: [
         { regionId: 'spl', weight: 0.80, hemisphere: 'bilateral', source: 'Corbetta & Shulman (2002); Inoue & Matsuzawa (2007)', rationale: 'Encodes parallel spatial coordinates of scattered numbered tiles (w = 0.80).' },
-        { regionId: 'dlpfc', weight: 0.40, hemisphere: 'bilateral', source: 'Owen et al. (2005)', rationale: 'Maintains rapid spatial-numerical mappings across brief visual masking (w = 0.40).' }
+        { regionId: 'occipital', weight: 0.45, hemisphere: 'bilateral', source: 'Vogel et al. (2001)', rationale: 'Early visual cortex encodes iconic multi-digit spatial snapshots during brief <500 ms exposure (w = 0.45).' },
+        { regionId: 'dlpfc', weight: 0.40, hemisphere: 'bilateral', source: 'Owen et al. (2005)', rationale: 'Maintains rapid spatial-numerical mappings across brief visual masking (w = 0.40).' },
+        { regionId: 'fusiform', weight: 0.35, hemisphere: 'bilateral', source: 'Dehaene & Cohen (2011)', rationale: 'Ventral occipitotemporal cortex rapidly identifies numeral symbols across the array (w = 0.35).' }
       ]
     },
     nback: {
@@ -3364,17 +3414,19 @@
       regions: [
         { regionId: 'vlpfc', weight: 0.80, hemisphere: 'right', source: 'Simmonds et al. (2008) NeuroImage', rationale: 'Right inferior frontal cortex (R IFG) brakes prepotent responses on infrequent No-Go cues (w = 0.80).' },
         { regionId: 'acc_presma', weight: 0.75, hemisphere: 'bilateral', source: 'Mostofsky & Simmonds (2008)', rationale: 'pre-SMA and dorsal ACC mediate rapid action selection vs. withholding (w = 0.75).' },
+        { regionId: 'insula', weight: 0.50, hemisphere: 'bilateral', source: 'Swick et al. (2011) NeuroImage', rationale: 'Anterior insula relays salient No-Go cue detection to frontostriatal inhibition networks (w = 0.50).' },
         { regionId: 'basal_ganglia', weight: 0.40, hemisphere: 'bilateral', source: 'Aron & Poldrack (2006)', rationale: 'Frontostriatal indirect/hyperdirect pathways gate motor execution (w = 0.40).' }
       ]
     },
     melodytap: {
       comparisonGroup: 'Adult auditory-motor synchronization norms (Zatorre et al., 2002; Repp & Su, 2013)',
-      metricLabel: 'Pitch sequence accuracy + left-hand inter-tap beat timing',
+      metricLabel: 'Pitch sequence accuracy + inter-tap beat timing',
       skills: ['melodic_pitch_contour', 'left_hand_rhythm_motor', 'serial_order_recall'],
       regions: [
         { regionId: 'temporal_lang', weight: 0.85, hemisphere: 'right', source: 'Zatorre, Belin & Penhune (2002) TiCS', rationale: 'Right superior temporal gyrus encodes fine pitch contours and melodic intervals (w = 0.85).' },
-        { regionId: 'motor_somato', weight: 0.80, hemisphere: 'right', source: 'Chen, Penhune & Zatorre (2008) J. Cogn. Neurosci.', rationale: 'Contralateral right primary sensorimotor cortex (M1/S1) executes left-hand A/S/D/F tapping (w = 0.80).' },
-        { regionId: 'cerebellum', weight: 0.45, hemisphere: 'left', source: 'Ivry & Spencer (2004); Repp & Su (2013)', rationale: 'Ipsilateral left cerebellum calibrates millisecond inter-tap rhythm intervals for the left hand (w = 0.45).' }
+        { regionId: 'motor_somato', weight: 0.75, hemisphere: 'left', source: 'Chen, Penhune & Zatorre (2008) J. Cogn. Neurosci.', rationale: 'Contralateral left primary sensorimotor cortex (M1/S1) executes right-hand tapping (w = 0.75).' },
+        { regionId: 'acc_presma', weight: 0.60, hemisphere: 'bilateral', source: 'Grahn & Brett (2007); Chen et al. (2008)', rationale: 'SMA / pre-SMA serves as the primary internal beat and rhythm-timing generator (w = 0.60).' },
+        { regionId: 'cerebellum', weight: 0.55, hemisphere: 'right', source: 'Ivry & Spencer (2004); Repp & Su (2013)', rationale: 'Ipsilateral right cerebellum calibrates millisecond inter-tap rhythm intervals (w = 0.55).' }
       ]
     },
     mentalrotation: {
@@ -3406,7 +3458,8 @@
         { regionId: 'hippocampus_mtl', weight: 0.85, hemisphere: 'right', source: 'Burgess et al. (2002); Crane & Milner (2005) Neuropsychologia', rationale: 'Right hippocampus & parahippocampal gyrus bind distinct object identities to allocentric grid locations (w = 0.85).' },
         { regionId: 'precuneus', weight: 0.70, hemisphere: 'bilateral', source: 'Cavanna & Trimble (2006) Brain; Burgess et al. (2002)', rationale: 'Precuneus retrieves egocentric/allocentric visuospatial episodic context for object locations (w = 0.70).' },
         { regionId: 'spl', weight: 0.65, hemisphere: 'right', source: 'Todd & Marois (2004) Nature', rationale: 'Right SPL/IPS maintains spatial coordinate slots across the 4×4 array (w = 0.65).' },
-        { regionId: 'temporal_lang', weight: 0.40, hemisphere: 'right', source: 'Ungerleider & Haxby (1994)', rationale: 'Right ventral occipitotemporal cortex encodes distinct visual object identities (w = 0.40).' }
+        { regionId: 'temporal_lang', weight: 0.40, hemisphere: 'right', source: 'Ungerleider & Haxby (1994)', rationale: 'Right ventral occipitotemporal cortex encodes distinct visual object identities (w = 0.40).' },
+        { regionId: 'fusiform', weight: 0.65, hemisphere: 'right', source: 'Kanwisher & Yovel (2006)', rationale: 'Fusiform gyrus binds detailed visual object/symbol forms to spatial coordinates (w = 0.65).' }
       ]
     },
     bimanual: {
@@ -3417,6 +3470,7 @@
         { regionId: 'corpus_callosum', weight: 1.00, hemisphere: 'bilateral', source: 'Kennerley et al. (2002) Nat. Neurosci.; Eliassen et al. (2000)', rationale: 'Callosal motor fibers inhibit interhemispheric mirroring so left and right hands track unrelated trajectories simultaneously (w = 1.00).' },
         { regionId: 'motor_somato', weight: 0.70, hemisphere: 'bilateral', source: 'Swinnen (2002) Nat. Rev. Neurosci.', rationale: 'Bilateral M1/S1 independently drives left-hand WASD steering and right-hand pointer tracking (w = 0.70).' },
         { regionId: 'cerebellum', weight: 0.55, hemisphere: 'bilateral', source: 'Debaere et al. (2001) NeuroImage', rationale: 'Cerebellar networks coordinate asynchronous bimanual timing and continuous trajectory error correction (w = 0.55).' },
+        { regionId: 'acc_presma', weight: 0.50, hemisphere: 'bilateral', source: 'Swinnen (2002); Sadato et al. (1997)', rationale: 'SMA-proper coordinates asynchronous bimanual motor timing across both hemispheres (w = 0.50).' },
         { regionId: 'spl', weight: 0.40, hemisphere: 'bilateral', source: 'Wenderoth et al. (2004)', rationale: 'Superior parietal lobule monitors two independent visuospatial target coordinates across both hemifields (w = 0.40).' }
       ]
     },
@@ -3427,6 +3481,7 @@
       regions: [
         { regionId: 'vmpfc', weight: 1.00, hemisphere: 'bilateral', source: 'Fellows & Farah (2003) Brain; O’Doherty et al. (2001)', rationale: 'Ventromedial / orbitofrontal cortex updates expected reward value when contingencies reverse (w = 1.00).' },
         { regionId: 'basal_ganglia', weight: 0.75, hemisphere: 'bilateral', source: 'Cools et al. (2002) J. Neurosci.', rationale: 'Ventral striatum computes reward prediction errors under noisy 80/20 feedback (w = 0.75).' },
+        { regionId: 'amygdala', weight: 0.55, hemisphere: 'bilateral', source: 'Rygula et al. (2010)', rationale: 'Amygdala signals unexpected negative outcome shifts during probabilistic reversals (w = 0.55).' },
         { regionId: 'acc_presma', weight: 0.55, hemisphere: 'bilateral', source: 'Bush et al. (2002); Rushworth et al. (2007)', rationale: 'Anterior cingulate cortex monitors outcome volatility and signals when to switch strategies (w = 0.55).' },
         { regionId: 'vlpfc', weight: 0.40, hemisphere: 'right', source: 'Cools et al. (2002)', rationale: 'Right IFG inhibits perseverative selection of the previously rewarded stimulus (w = 0.40).' }
       ]
@@ -3437,7 +3492,9 @@
       skills: ['perceptual_speed', 'visual_encoding'],
       regions: [
         { regionId: 'occipital', weight: 0.95, hemisphere: 'bilateral', source: 'Deary & Stough (1996); Waiter et al. (2008)', rationale: 'Early visual cortex (V1–V4) rapidly encodes leg-length disparity before backward masking halts iconic memory (w = 0.95).' },
+        { regionId: 'insula', weight: 0.65, hemisphere: 'bilateral', source: 'Deary et al. (2004) NeuroImage', rationale: 'Bilateral anterior insula tracks perceptual evidence accumulation under extreme temporal masking (w = 0.65).' },
         { regionId: 'spl', weight: 0.55, hemisphere: 'bilateral', source: 'Deary et al. (2004) NeuroImage', rationale: 'Superior parietal lobule performs rapid relative-length spatial comparison across brief exposures (w = 0.55).' },
+        { regionId: 'acc_presma', weight: 0.45, hemisphere: 'bilateral', source: 'Deary et al. (2004) NeuroImage', rationale: 'Dorsal ACC / pre-SMA regulates attentional readiness during threshold-level micro-flashes (w = 0.45).' },
         { regionId: 'fef_premotor', weight: 0.35, hemisphere: 'bilateral', source: 'Waiter et al. (2008)', rationale: 'Frontal eye fields maintain central attentional readiness during brief micro-flashes (w = 0.35).' }
       ]
     },
@@ -3448,8 +3505,10 @@
       regions: [
         { regionId: 'spl', weight: 0.85, hemisphere: 'bilateral', source: 'Marois et al. (2000) Neuron', rationale: 'Superior parietal lobule & IPS limit capacity-bound T1→T2 consolidation during rapid streams (w = 0.85).' },
         { regionId: 'dlpfc', weight: 0.70, hemisphere: 'bilateral', source: 'Marcantoni et al. (2003)', rationale: 'Dorsolateral prefrontal cortex stabilizes T1 in working memory while gating T2 access (w = 0.70).' },
-        { regionId: 'ipl_tpj', weight: 0.65, hemisphere: 'right', source: 'Shapiro et al. (2002)', rationale: 'Right TPJ mediates rapid temporal target re-engagement after blink recovery (w = 0.65).' },
-        { regionId: 'occipital', weight: 0.45, hemisphere: 'bilateral', source: 'Vogel et al. (1998)', rationale: 'Visual cortex resolves rapid 10 Hz RSVP letter streams prior to consolidation bottleneck (w = 0.45).' }
+        { regionId: 'ipl_tpj', weight: 0.70, hemisphere: 'right', source: 'Shapiro et al. (2002)', rationale: 'Right TPJ mediates rapid temporal target re-engagement after blink recovery (w = 0.70).' },
+        { regionId: 'insula', weight: 0.50, hemisphere: 'bilateral', source: 'Marois et al. (2004)', rationale: 'Anterior insula mediates the salience bottleneck during rapid T1–T2 target competition (w = 0.50).' },
+        { regionId: 'occipital', weight: 0.45, hemisphere: 'bilateral', source: 'Vogel et al. (1998)', rationale: 'Visual cortex resolves rapid 10 Hz RSVP letter streams prior to consolidation bottleneck (w = 0.45).' },
+        { regionId: 'pcc', weight: 0.25, hemisphere: 'bilateral', source: 'Weissman et al. (2006) Nat. Neurosci.', rationale: 'DMN/PCC deactivation prevents mind-wandering lapses during rapid 10 Hz consolidation (w = 0.25).' }
       ]
     },
     hick: {
@@ -3457,9 +3516,11 @@
       metricLabel: 'Information-entropy RT slope across 1, 2, and 3 bits (ms/bit)',
       skills: ['motor_speed', 'response_inhibition'],
       regions: [
-        { regionId: 'dlpfc', weight: 0.80, hemisphere: 'bilateral', source: 'Dux et al. (2006) Neuron', rationale: 'Prefrontal response-selection bottleneck scales latency with stimulus-response alternatives (w = 0.80).' },
-        { regionId: 'acc_presma', weight: 0.75, hemisphere: 'bilateral', source: 'Nachev et al. (2008)', rationale: 'pre-SMA resolves competing S–R mappings as choice entropy increases from 2 to 8 keys (w = 0.75).' },
-        { regionId: 'motor_somato', weight: 0.60, hemisphere: 'bilateral', source: 'Jensen (2006)', rationale: 'Bilateral sensorimotor cortex executes rapid 8-finger home-row responses (w = 0.60).' },
+        { regionId: 'acc_presma', weight: 0.70, hemisphere: 'bilateral', source: 'Nachev et al. (2008)', rationale: 'pre-SMA resolves competing S–R mappings as choice entropy increases from 2 to 8 keys (w = 0.70).' },
+        { regionId: 'dlpfc', weight: 0.65, hemisphere: 'bilateral', source: 'Dux et al. (2006) Neuron', rationale: 'Prefrontal response-selection bottleneck scales latency with stimulus-response alternatives (w = 0.65).' },
+        { regionId: 'spl', weight: 0.60, hemisphere: 'bilateral', source: 'Schumacher et al. (2003)', rationale: 'SPL/IPS executes spatial-to-finger S–R mapping across log2(n) choice alternatives (w = 0.60).' },
+        { regionId: 'fef_premotor', weight: 0.55, hemisphere: 'bilateral', source: 'Dux et al. (2006)', rationale: 'Premotor cortex prepares competing finger response programs across choice sets (w = 0.55).' },
+        { regionId: 'motor_somato', weight: 0.55, hemisphere: 'bilateral', source: 'Jensen (2006)', rationale: 'Bilateral sensorimotor cortex executes rapid 8-finger home-row responses (w = 0.55).' },
         { regionId: 'basal_ganglia', weight: 0.55, hemisphere: 'bilateral', source: 'Bogacz et al. (2010)', rationale: 'Striatal action-gating thresholds scale with the number of competing alternatives (w = 0.55).' }
       ]
     },
@@ -3468,10 +3529,12 @@
       metricLabel: 'Total banked points across 15 balloons (optimal EV = 16 pumps)',
       skills: ['value_updating', 'response_inhibition'],
       regions: [
-        { regionId: 'insula', weight: 1.00, hemisphere: 'bilateral', source: 'Paulus et al. (2003) NeuroImage; Kuhnen & Knutson (2005)', rationale: 'Anterior insula tracks escalating pop uncertainty and loss anticipation across successive pumps (w = 1.00).' },
-        { regionId: 'vmpfc', weight: 0.75, hemisphere: 'bilateral', source: 'Fecteau et al. (2007)', rationale: 'vmPFC / OFC weighs cumulative expected reward against catastrophic burst risk (w = 0.75).' },
-        { regionId: 'acc_presma', weight: 0.55, hemisphere: 'bilateral', source: 'Brown & Braver (2007)', rationale: 'Dorsal ACC signals escalating risk conflict as balloon volume approaches threshold (w = 0.55).' },
-        { regionId: 'basal_ganglia', weight: 0.45, hemisphere: 'bilateral', source: 'Rao et al. (2008) NeuroImage', rationale: 'Ventral striatum encodes incremental reward anticipation on each safe pump (w = 0.45).' }
+        { regionId: 'insula', weight: 0.95, hemisphere: 'bilateral', source: 'Paulus et al. (2003) NeuroImage; Kuhnen & Knutson (2005)', rationale: 'Anterior insula tracks escalating pop uncertainty and loss anticipation across successive pumps (w = 0.95).' },
+        { regionId: 'acc_presma', weight: 0.80, hemisphere: 'bilateral', source: 'Brown & Braver (2007)', rationale: 'Dorsal ACC signals escalating risk conflict as balloon volume approaches threshold (w = 0.80).' },
+        { regionId: 'basal_ganglia', weight: 0.70, hemisphere: 'bilateral', source: 'Rao et al. (2008) NeuroImage', rationale: 'Ventral striatum encodes incremental reward anticipation and risk-value scaling on each pump (w = 0.70).' },
+        { regionId: 'vmpfc', weight: 0.65, hemisphere: 'bilateral', source: 'Fecteau et al. (2007)', rationale: 'vmPFC / OFC weighs cumulative expected reward against catastrophic burst risk (w = 0.65).' },
+        { regionId: 'dlpfc', weight: 0.50, hemisphere: 'bilateral', source: 'Fecteau et al. (2007); Rao et al. (2008)', rationale: 'DLPFC mediates top-down risk-control and strategic cashing-out decisions (w = 0.50).' },
+        { regionId: 'amygdala', weight: 0.30, hemisphere: 'bilateral', source: 'De Martino et al. (2006) Science', rationale: 'Amygdala provides secondary arousal sensitivity to potential burst loss (w = 0.30).' }
       ]
     },
     ospan: {
@@ -3501,9 +3564,11 @@
       metricLabel: 'Simple visual RT',
       skills: ['visuomotor_speed', 'sustained_monitoring'],
       regions: [
-        { regionId: 'occipital', weight: 0.45, hemisphere: 'bilateral', source: 'Thorpe et al. (1996)', rationale: 'Visual cortex rapidly detects global luminance/color shift from red to green (w = 0.45).' },
-        { regionId: 'motor_somato', weight: 0.40, hemisphere: 'bilateral', source: 'Naito et al. (2000)', rationale: 'Sensorimotor cortex triggers immediate corticospinal motor output upon onset (w = 0.40).' },
-        { regionId: 'cerebellum', weight: 0.15, hemisphere: 'bilateral', source: 'Ivry & Spencer (2004)', rationale: 'Cerebellum tracks variable foreperiod timing to prime readiness (w = 0.15).' }
+        { regionId: 'motor_somato', weight: 0.60, hemisphere: 'bilateral', source: 'Naito et al. (2000)', rationale: 'Sensorimotor cortex triggers immediate corticospinal motor output upon onset (w = 0.60).' },
+        { regionId: 'occipital', weight: 0.50, hemisphere: 'bilateral', source: 'Thorpe et al. (1996)', rationale: 'Visual cortex rapidly detects global luminance/color shift from red to green (w = 0.50).' },
+        { regionId: 'thalamus', weight: 0.40, hemisphere: 'bilateral', source: 'Fan et al. (2005)', rationale: 'Thalamocortical relay gates phasic alerting signals to visual and motor cortices (w = 0.40).' },
+        { regionId: 'cerebellum', weight: 0.30, hemisphere: 'bilateral', source: 'Ivry & Spencer (2004)', rationale: 'Cerebellum tracks variable foreperiod timing to prime readiness (w = 0.30).' },
+        { regionId: 'brainstem', weight: 0.30, hemisphere: 'bilateral', source: 'Aston-Jones & Cohen (2005)', rationale: 'Reticular activating system and locus coeruleus drive phasic alerting readiness (w = 0.30).' }
       ]
     },
     sequence: {
@@ -3512,7 +3577,9 @@
       skills: ['spatiotemporal_seq', 'visuospatial_seq_span'],
       regions: [
         { regionId: 'spl', weight: 0.80, hemisphere: 'bilateral', source: 'Toepper et al. (2010)', rationale: 'SPL/IPS tracks sequential Corsi-style spatial transitions across the 3×3 grid (w = 0.80).' },
-        { regionId: 'dlpfc', weight: 0.50, hemisphere: 'bilateral', source: 'Bor et al. (2003) Neuron', rationale: 'Chunks sequential spatial steps into structured working-memory representations (w = 0.50).' }
+        { regionId: 'dlpfc', weight: 0.50, hemisphere: 'bilateral', source: 'Bor et al. (2003) Neuron', rationale: 'Chunks sequential spatial steps into structured working-memory representations (w = 0.50).' },
+        { regionId: 'fef_premotor', weight: 0.50, hemisphere: 'bilateral', source: 'Postle et al. (2000)', rationale: 'Frontal eye fields rehearse sequential oculomotor vectors across Corsi locations (w = 0.50).' },
+        { regionId: 'hippocampus_mtl', weight: 0.35, hemisphere: 'right', source: 'Toepper et al. (2010)', rationale: 'Right MTL binds temporal order to spatial grid sequences (w = 0.35).' }
       ]
     },
     shepardmetzler: {
@@ -3524,6 +3591,7 @@
         { regionId: 'precuneus', weight: 0.65, hemisphere: 'bilateral', source: 'Cavanna & Trimble (2006) Brain', rationale: 'Medial parietal precuneus builds and inspects 3D spatial object imagery (w = 0.65).' },
         { regionId: 'fef_premotor', weight: 0.60, hemisphere: 'bilateral', source: 'Kosslyn et al. (2001)', rationale: 'Premotor cortex simulates motor-assisted 3D object rotation imagery (w = 0.60).' },
         { regionId: 'occipital', weight: 0.50, hemisphere: 'bilateral', source: 'Podzebenko et al. (2002)', rationale: 'Extrastriate visual cortex resolves 3D isometric occlusion and arm-segment depth (w = 0.50).' },
+        { regionId: 'fusiform', weight: 0.40, hemisphere: 'bilateral', source: 'Zacks (2008)', rationale: 'Ventral temporal / fusiform cortex extracts 3D structural junctions for comparison (w = 0.40).' },
         { regionId: 'dlpfc', weight: 0.35, hemisphere: 'bilateral', source: 'Zacks (2008)', rationale: 'DLPFC maintains orthogonal 3D arm-bend configurations during comparison (w = 0.35).' }
       ]
     },
@@ -3534,7 +3602,8 @@
       regions: [
         { regionId: 'vlpfc', weight: 1.00, hemisphere: 'right', source: 'Aron, Robbins & Poldrack (2014) TiCS', rationale: 'Right IFG initiates rapid stopping once the delayed red stop signal appears (w = 1.00).' },
         { regionId: 'acc_presma', weight: 0.95, hemisphere: 'bilateral', source: 'Sharp et al. (2010) J. Neurosci.', rationale: 'pre-SMA interacts with rIFG to halt initiated motor commands (w = 0.95).' },
-        { regionId: 'basal_ganglia', weight: 0.85, hemisphere: 'bilateral', source: 'Aron & Poldrack (2006) J. Neurosci.', rationale: 'Subthalamic nucleus (STN) & basal ganglia hyperdirect loop cancels motor drive (w = 0.85).' }
+        { regionId: 'basal_ganglia', weight: 0.85, hemisphere: 'bilateral', source: 'Aron & Poldrack (2006) J. Neurosci.', rationale: 'Subthalamic nucleus (STN) & basal ganglia hyperdirect loop cancels motor drive (w = 0.85).' },
+        { regionId: 'insula', weight: 0.65, hemisphere: 'right', source: 'Cai et al. (2014) J. Neurosci.', rationale: 'Right anterior insula co-activates with rIFG and STN as a core stop-signal salience relay (w = 0.65).' }
       ]
     },
     stroop: {
@@ -3554,8 +3623,10 @@
       regions: [
         { regionId: 'vlpfc', weight: 0.85, hemisphere: 'left', source: 'Brass & von Cramon (2004); Derrfuss et al. (2005)', rationale: 'Left inferior frontal junction (IFJ / VLPFC) updates and reconfigures active task rules (w = 0.85).' },
         { regionId: 'spl', weight: 0.75, hemisphere: 'bilateral', source: 'Wager et al. (2004) NeuroImage', rationale: 'SPL/IPS shifts spatial-attentional focus between top and bottom grid quadrants (w = 0.75).' },
+        { regionId: 'acc_presma', weight: 0.65, hemisphere: 'bilateral', source: 'Kim et al. (2012) Hum. Brain Mapp.', rationale: 'pre-SMA / ACC coordinates rapid task-set reconfiguration and response-rule switching (w = 0.65).' },
         { regionId: 'dlpfc', weight: 0.45, hemisphere: 'bilateral', source: 'Braver et al. (2003); Monsell (2003)', rationale: 'Maintains active task-set goals across rule transitions (w = 0.45).' },
-        { regionId: 'basal_ganglia', weight: 0.35, hemisphere: 'bilateral', source: 'Cools et al. (2004)', rationale: 'Facilitates flexible gating when task rules switch across consecutive trials (w = 0.35).' }
+        { regionId: 'basal_ganglia', weight: 0.35, hemisphere: 'bilateral', source: 'Cools et al. (2004)', rationale: 'Facilitates flexible gating when task rules switch across consecutive trials (w = 0.35).' },
+        { regionId: 'insula', weight: 0.35, hemisphere: 'right', source: 'Dosenbach et al. (2006)', rationale: 'Right anterior insula signals salient rule transitions between parity and vowel/consonant sets (w = 0.35).' }
       ]
     },
     toweroflondon: {
@@ -3564,6 +3635,7 @@
       skills: ['lookahead_planning', 'dual_task_maintenance'],
       regions: [
         { regionId: 'dlpfc', weight: 0.95, hemisphere: 'bilateral', source: 'Newman et al. (2003); van den Heuvel et al. (2003)', rationale: 'Mid-DLPFC generates multi-step look-ahead move trees and resolves sub-goal conflicts (w = 0.95).' },
+        { regionId: 'ba10', weight: 0.75, hemisphere: 'bilateral', source: 'Koechlin et al. (1999) Nature; Burgess et al. (2007)', rationale: 'Frontopolar cortex (BA10) coordinates cognitive branching and subgoal trees during 4–7 move planning (w = 0.75).' },
         { regionId: 'spl', weight: 0.60, hemisphere: 'bilateral', source: 'van den Heuvel et al. (2003)', rationale: 'Posterior parietal cortex (SPL/IPS) simulates visuospatial ball configurations (w = 0.60).' },
         { regionId: 'basal_ganglia', weight: 0.50, hemisphere: 'bilateral', source: 'Dagher et al. (1999) Brain', rationale: 'Frontostriatal loops sequence intermediate moves toward the goal arrangement (w = 0.50).' }
       ]
@@ -3588,8 +3660,8 @@
         { regionId: 'spl', weight: 0.80, hemisphere: 'bilateral', source: 'Scalf et al. (2007) Neuropsychology', rationale: 'SPL/IPS expands the spatial spotlight across central and peripheral fields (w = 0.80).' },
         { regionId: 'fef_premotor', weight: 0.70, hemisphere: 'bilateral', source: 'Corbetta & Shulman (2002)', rationale: 'FEF allocates parallel attentional priority across radial spokes (w = 0.70).' },
         { regionId: 'occipital', weight: 0.50, hemisphere: 'bilateral', source: 'Owsley et al. (1998); Ball et al. (2002)', rationale: 'Visual cortex extracts rapid form and peripheral features prior to masking (w = 0.50).' },
-        { regionId: 'dlpfc', weight: 0.35, hemisphere: 'bilateral', source: 'Scalf et al. (2007)', rationale: 'Coordinates dual-task central discrimination and peripheral localization (w = 0.35).' },
-        { regionId: 'temporal_lang', weight: 0.15, hemisphere: 'bilateral', source: 'Ungerleider & Haxby (1994); Grill-Spector & Weiner (2014)', rationale: 'Ventral occipitotemporal cortex discriminates central Car vs. Truck silhouettes (w = 0.15).' }
+        { regionId: 'thalamus', weight: 0.45, hemisphere: 'bilateral', source: 'Saalmann et al. (2012) Science', rationale: 'Pulvinar nucleus of the thalamus gates divided spatial attention across central and peripheral fields (w = 0.45).' },
+        { regionId: 'dlpfc', weight: 0.35, hemisphere: 'bilateral', source: 'Scalf et al. (2007)', rationale: 'Coordinates dual-task central discrimination and peripheral localization (w = 0.35).' }
       ]
     },
     verbal: {
@@ -3598,7 +3670,7 @@
       skills: ['verbal_recognition'],
       regions: [
         { regionId: 'temporal_lang', weight: 0.65, hemisphere: 'left', source: 'Binder et al. (2009)', rationale: 'Left temporal cortex processes lexical and semantic word representations (w = 0.65).' },
-        { regionId: 'hippocampus_mtl', weight: 0.55, hemisphere: 'left', source: 'Squire et al. (2004); Diana et al. (2007)', rationale: 'Left medial temporal lobe distinguishes studied words from novel foils (w = 0.55).' },
+        { regionId: 'hippocampus_mtl', weight: 0.65, hemisphere: 'left', source: 'Squire et al. (2004); Diana et al. (2007)', rationale: 'Left medial temporal lobe distinguishes studied words from novel foils (w = 0.65).' },
         { regionId: 'precuneus', weight: 0.50, hemisphere: 'bilateral', source: 'Wagner et al. (2005) Trends Cogn. Sci.', rationale: 'Posterior medial precuneus supports episodic old/new recognition memory retrieval (w = 0.50).' },
         { regionId: 'vlpfc', weight: 0.40, hemisphere: 'left', source: 'Wagner et al. (1998) Science', rationale: 'Left IFG supports deep semantic encoding and recognition familiarity evaluation (w = 0.40).' }
       ]
@@ -3609,6 +3681,7 @@
       skills: ['static_visuospatial'],
       regions: [
         { regionId: 'spl', weight: 0.85, hemisphere: 'bilateral', source: 'Todd & Marois (2004) Nature', rationale: 'SPL/IPS encodes simultaneous multi-item visual grid arrays (w = 0.85).' },
+        { regionId: 'fusiform', weight: 0.70, hemisphere: 'right', source: 'Grill-Spector et al. (2001)', rationale: 'Ventral occipitotemporal / fusiform cortex encodes holistic grid configurations (w = 0.70).' },
         { regionId: 'occipital', weight: 0.55, hemisphere: 'bilateral', source: 'Harrison & Tong (2009)', rationale: 'Visual cortex retains sensory pattern traces across the retention delay (w = 0.55).' },
         { regionId: 'dlpfc', weight: 0.40, hemisphere: 'bilateral', source: 'Courtney et al. (1998)', rationale: 'Maintains high-load grid configurations in active working memory (w = 0.40).' }
       ]
@@ -3822,113 +3895,189 @@
       ? `Lateral Cortical Surface · ${hemiTitle}`
       : `Medial Cutaway & Subcortical Structures · ${hemiTitle}`;
 
-    // Gap-free, anatomically proportioned lateral cortex regions (shared boundary vertices eliminate holes)
+    // Gap-free, anatomically proportioned lateral cortex regions with angled sulci (Central, Sylvian, IPS) & shared outer contour
     const outsideRegions = [
+      {
+        id: 'ba10',
+        label: 'BA10',
+        lx: 91, ly: 122,
+        fontSize: 9.5,
+        d: 'M 68 140 C 68 104, 86 76, 114 64 L 114 178 C 86 176, 68 162, 68 140 Z'
+      },
       {
         id: 'dlpfc',
         label: 'DLPFC',
-        lx: 122, ly: 106,
-        d: 'M 72 138 C 72 88, 114 54, 174 48 L 180 120 L 106 138 Z'
+        lx: 152, ly: 88,
+        d: 'M 114 64 C 140 52, 166 48, 192 48 L 190 122 L 114 126 Z'
       },
       {
         id: 'vlpfc',
         label: 'VLPFC / IFG',
-        lx: 124, ly: 162,
-        d: 'M 72 138 L 106 138 L 180 120 L 180 174 C 138 192, 82 184, 72 138 Z'
+        lx: 151, ly: 153,
+        fontSize: 9.2,
+        d: 'M 114 126 L 190 122 L 190 166 L 168 182 C 144 184, 126 182, 114 178 Z'
       },
       {
         id: 'fef_premotor',
         label: 'FEF / PMC',
-        lx: 204, ly: 104,
-        d: 'M 174 48 C 194 46, 214 46, 230 48 L 230 162 L 180 174 L 180 120 Z'
+        lx: 209, ly: 96,
+        fontSize: 7.4,
+        d: 'M 192 48 C 208 46, 224 46, 240 47 L 218 154 L 190 166 L 190 122 Z'
       },
       {
         id: 'motor_somato',
         label: 'M1 / S1',
-        lx: 252, ly: 102,
-        d: 'M 230 48 C 248 48, 264 50, 278 54 L 272 154 L 230 162 Z'
+        lx: 251, ly: 96,
+        fontSize: 9.0,
+        d: 'M 240 47 C 256 48, 270 50, 284 54 L 258 144 L 218 154 Z'
       },
       {
         id: 'spl',
         label: 'SPL',
-        lx: 318, ly: 88,
-        d: 'M 278 54 C 318 60, 354 78, 376 108 L 274 114 Z'
+        lx: 318, ly: 82,
+        d: 'M 284 54 C 324 60, 354 78, 372 108 L 268 104 Z'
       },
       {
         id: 'ipl_tpj',
         label: 'IPL / TPJ',
-        lx: 324, ly: 142,
-        d: 'M 274 114 L 376 108 C 384 128, 384 150, 374 170 L 272 154 Z'
+        lx: 316, ly: 132,
+        fontSize: 9.6,
+        d: 'M 268 104 L 372 108 L 352 162 L 258 144 Z'
       },
       {
         id: 'occipital',
         label: 'Visual',
-        lx: 392, ly: 174,
-        d: 'M 376 108 C 408 134, 420 176, 404 212 C 390 228, 368 232, 348 226 L 374 170 C 384 150, 384 128, 376 108 Z'
+        lx: 382, ly: 172,
+        d: 'M 372 108 C 408 134, 416 184, 392 214 C 376 226, 356 228, 340 226 L 344 196 L 352 162 Z'
       },
       {
         id: 'temporal_lang',
         label: 'Temporal',
-        lx: 256, ly: 198,
-        d: 'M 180 174 L 230 162 L 272 154 L 374 170 L 348 226 C 294 242, 210 244, 166 222 C 154 206, 162 186, 180 174 Z'
+        lx: 256, ly: 176,
+        fontSize: 9.8,
+        d: 'M 168 182 L 190 166 L 218 154 L 258 144 L 352 162 L 344 196 L 160 204 C 156 196, 160 188, 168 182 Z'
+      },
+      {
+        id: 'fusiform',
+        label: 'Fusiform / ATL',
+        lx: 254, ly: 216,
+        fontSize: 9.0,
+        d: 'M 160 204 L 344 196 L 340 226 C 288 238, 200 238, 168 220 C 160 214, 158 209, 160 204 Z'
       },
       {
         id: 'cerebellum',
         label: 'Cerebellum',
-        lx: 334, ly: 256,
-        d: 'M 284 236 C 308 234, 330 231, 348 226 C 368 232, 382 238, 386 252 C 390 272, 354 286, 308 282 C 282 278, 274 254, 284 236 Z'
+        lx: 342, ly: 256,
+        d: 'M 284 234 C 306 232, 324 229, 340 226 C 360 228, 384 236, 390 255 C 392 274, 356 286, 314 282 C 288 278, 280 252, 284 234 Z'
+      },
+      {
+        id: 'brainstem',
+        label: 'Brainstem',
+        lx: 263, ly: 256,
+        fontSize: 7.4,
+        d: 'M 243 234 L 284 234 C 277 240, 277 250, 282 260 L 284 284 L 252 284 L 248 258 C 238 248, 237 239, 243 234 Z'
       }
     ];
 
-    // Gap-free medial cutaway structures including interactive Corpus Callosum & vmPFC
+    // Medial & subcortical cutaway: shares exact outer cerebrum contour; Thalamus, Basal Ganglia, Insula, Amygdala, Hippocampus cleanly separated
     const insideRegions = [
+      {
+        id: 'ba10',
+        label: 'BA10',
+        lx: 91, ly: 116,
+        fontSize: 9.2,
+        d: 'M 68 140 C 68 104, 86 76, 114 64 L 114 148 C 92 150, 74 150, 68 140 Z'
+      },
       {
         id: 'vmpfc',
         label: 'vmPFC / OFC',
-        lx: 103, ly: 160,
-        d: 'M 76 146 C 80 134, 94 134, 102 142 L 128 146 C 134 156, 134 172, 126 177 C 102 181, 80 170, 76 146 Z'
+        lx: 101, ly: 163,
+        fontSize: 8.4,
+        d: 'M 68 140 C 74 150, 92 150, 114 148 L 132 148 C 134 162, 128 176, 114 178 C 86 176, 68 162, 68 140 Z'
       },
       {
         id: 'acc_presma',
         label: 'ACC / pre-SMA',
-        lx: 174, ly: 86,
-        d: 'M 102 142 C 108 82, 164 54, 244 58 L 244 102 C 188 100, 146 118, 138 148 Z'
+        lx: 176, ly: 70,
+        fontSize: 9.8,
+        d: 'M 114 64 C 140 52, 166 48, 192 48 C 208 46, 224 46, 240 47 L 238 86 C 188 86, 146 106, 134 140 L 114 148 Z'
       },
       {
         id: 'precuneus',
         label: 'Precuneus',
-        lx: 312, ly: 96,
-        d: 'M 246 54 C 296 58, 346 76, 370 112 L 318 138 C 304 114, 278 100, 246 98 Z'
+        lx: 320, ly: 84,
+        fontSize: 9.4,
+        d: 'M 240 47 C 262 48, 280 52, 298 59 C 330 68, 356 84, 372 108 L 324 142 L 314 132 C 312 96, 282 68, 238 74 Z'
+      },
+      {
+        id: 'pcc',
+        label: 'PCC',
+        lx: 284, ly: 96,
+        fontSize: 8.6,
+        d: 'M 238 74 C 282 68, 312 96, 314 132 C 304 108, 276 88, 238 86 Z'
       },
       {
         id: 'corpus_callosum',
         label: 'Corpus Callosum',
-        lx: 222, ly: 122,
-        d: 'M 138 148 C 146 118, 188 100, 244 102 C 276 104, 298 122, 302 142 C 288 146, 272 136, 244 134 C 198 132, 164 140, 138 148 Z'
+        lx: 222, ly: 100,
+        fontSize: 9.0,
+        d: 'M 134 140 C 146 106, 188 86, 238 86 C 276 88, 304 108, 314 132 C 298 136, 276 118, 238 114 C 192 110, 158 124, 134 140 Z'
       },
       {
         id: 'basal_ganglia',
         label: 'Basal Ganglia',
-        lx: 230, ly: 156,
-        d: 'M 184 146 C 200 135, 240 135, 270 144 C 278 158, 266 176, 232 178 C 198 178, 180 164, 184 146 Z'
+        lx: 214, ly: 132,
+        fontSize: 8.6,
+        d: 'M 162 152 C 166 130, 192 119, 228 121 C 254 123, 270 130, 274 140 C 248 135, 212 136, 194 152 C 186 164, 172 164, 162 152 Z'
       },
       {
         id: 'insula',
         label: 'Ant. Insula',
-        lx: 158, ly: 163,
-        d: 'M 138 146 C 148 140, 170 142, 178 150 C 182 162, 178 178, 164 182 C 146 184, 134 174, 138 146 Z'
+        lx: 151, ly: 170,
+        fontSize: 7.6,
+        dashed: true,
+        d: 'M 137 160 C 144 152, 160 154, 165 166 C 165 178, 156 186, 144 183 C 135 178, 134 168, 137 160 Z'
+      },
+      {
+        id: 'amygdala',
+        label: 'Amyg.',
+        lx: 188, ly: 199,
+        fontSize: 8.0,
+        d: 'M 176 192 C 184 184, 200 186, 204 198 C 204 208, 192 214, 180 210 C 172 204, 170 198, 176 192 Z'
+      },
+      {
+        id: 'occipital',
+        label: 'Medial Visual',
+        lx: 368, ly: 174,
+        fontSize: 9.2,
+        d: 'M 372 108 C 408 134, 416 184, 392 214 C 376 226, 356 228, 340 226 L 324 142 Z'
+      },
+      {
+        id: 'thalamus',
+        label: 'Thalamus',
+        lx: 244, ly: 162,
+        fontSize: 8.8,
+        d: 'M 206 146 C 230 138, 266 140, 282 154 C 288 168, 272 182, 244 184 C 216 184, 198 170, 206 146 Z'
       },
       {
         id: 'hippocampus_mtl',
         label: 'Hippocampus',
-        lx: 244, ly: 198,
-        d: 'M 176 186 C 198 174, 256 174, 296 186 C 304 202, 286 218, 244 218 C 202 218, 170 204, 176 186 Z'
+        lx: 266, ly: 198,
+        fontSize: 9.0,
+        d: 'M 206 194 C 228 188, 262 186, 284 174 C 300 164, 308 148, 314 136 C 322 146, 322 174, 300 196 C 276 216, 232 220, 204 210 Z'
+      },
+      {
+        id: 'brainstem',
+        label: 'Brainstem',
+        lx: 263, ly: 248,
+        fontSize: 7.4,
+        d: 'M 246 214 C 260 214, 274 211, 284 206 L 286 226 C 278 234, 276 248, 282 260 L 284 284 L 252 284 L 248 258 C 236 246, 236 232, 244 222 Z'
       },
       {
         id: 'cerebellum',
         label: 'Cerebellum',
-        lx: 334, ly: 256,
-        d: 'M 284 236 C 308 234, 330 231, 348 226 C 368 232, 382 238, 386 252 C 390 272, 354 286, 308 282 C 282 278, 274 254, 284 236 Z'
+        lx: 342, ly: 256,
+        d: 'M 284 234 C 306 232, 324 229, 340 226 C 360 228, 384 236, 390 255 C 392 274, 356 286, 314 282 C 288 278, 280 252, 284 234 Z'
       }
     ];
 
@@ -3943,6 +4092,8 @@
       const meta = BRAIN_REGIONS_CATALOG.find((r) => r.id === reg.id);
       const isSel = brainMapState.mode === 'region' && brainMapState.selectedRegionId === reg.id;
       const labelTransform = isRight ? `translate(${reg.lx * 2}, 0) scale(-1, 1)` : '';
+      const fSize = reg.fontSize || 10.2;
+      const dashAttr = reg.dashed ? 'stroke-dasharray="3 2"' : '';
 
       return `
         <g>
@@ -3953,6 +4104,8 @@
             stroke="${st.stroke}"
             stroke-width="${st.strokeWidth}"
             stroke-linejoin="round"
+            ${dashAttr}
+            pointer-events="all"
             class="bm-region-shape${isSel ? ' is-selected' : ''}"
             data-region-id="${reg.id}"
             tabindex="0"
@@ -3960,33 +4113,29 @@
             aria-label="${meta ? meta.name : reg.label}"
           />
           <g transform="${labelTransform}" pointer-events="none">
-            <text x="${reg.lx}" y="${reg.ly - 2}" fill="#ffffff" font-size="10.5" font-weight="800" font-family="Inter, sans-serif" text-anchor="middle" style="text-shadow:0 1px 3px rgba(0,0,0,0.8);">${reg.label}</text>
-            ${st.badgeText ? `<text x="${reg.lx}" y="${reg.ly + 10}" fill="rgba(255,255,255,0.85)" font-size="8.5" font-weight="700" font-family="Inter, sans-serif" text-anchor="middle">${st.badgeText}</text>` : ''}
+            <text x="${reg.lx}" y="${reg.ly - (st.badgeText ? 4 : 0)}" fill="#ffffff" font-size="${fSize}" font-weight="800" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="central" style="text-shadow:0 1px 3px rgba(0,0,0,0.85);">${reg.label}</text>
+            ${st.badgeText ? `<text x="${reg.lx}" y="${reg.ly + 8}" fill="rgba(255,255,255,0.88)" font-size="8.2" font-weight="700" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="central">${st.badgeText}</text>` : ''}
           </g>
         </g>
       `;
     }).join('');
 
-    // In Outside view, the cortex regions themselves form the exact outer contour (avoiding double-stroke mismatches);
-    // in Inside view, draw the outer cerebral silhouette around the internal subcortical structures.
-    const medialLandmark = (d, lx, ly, text) => {
+    const medialLandmark = (d, lx, ly, text, fontSize = 8.2) => {
       const tx = isRight ? `translate(${lx * 2}, 0) scale(-1, 1)` : '';
       return `
-        <path d="${d}" fill="rgba(255,255,255,0.025)" stroke="rgba(255,255,255,0.14)" stroke-width="1" stroke-dasharray="3 3" pointer-events="none" />
+        <path d="${d}" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.16)" stroke-width="1.1" stroke-dasharray="3 3" pointer-events="none" />
         <g transform="${tx}" pointer-events="none">
-          <text x="${lx}" y="${ly}" fill="rgba(255,255,255,0.28)" font-size="8.5" font-weight="600" font-family="Inter, sans-serif" text-anchor="middle">${text}</text>
+          <text x="${lx}" y="${ly}" fill="rgba(255,255,255,0.34)" font-size="${fontSize}" font-weight="600" font-family="Inter, sans-serif" text-anchor="middle" dominant-baseline="central">${text}</text>
         </g>
       `;
     };
 
     const brainSilhouetteSvg = isOutside
-      ? `<path d="M 244 238 L 284 236 L 266 286 L 236 286 Z" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.24)" stroke-width="1.3" pointer-events="none" />`
+      ? `
+        <line x1="262" y1="50" x2="238" y2="149" stroke="rgba(255,255,255,0.22)" stroke-width="1.1" stroke-dasharray="3 3" pointer-events="none" />
+      `
       : `
-        <path d="M 72 138 C 72 88, 114 54, 174 48 C 194 46, 214 46, 230 48 C 248 48, 264 50, 278 54 C 318 60, 354 78, 376 108 C 408 134, 420 176, 404 212 C 390 228, 368 232, 348 226 C 294 242, 210 244, 166 222 C 154 206, 162 186, 180 174 C 138 192, 82 184, 72 138 Z" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.28)" stroke-width="1.6" pointer-events="none" />
-        <path d="M 244 238 L 284 236 L 266 286 L 236 286 Z" fill="rgba(255,255,255,0.06)" stroke="rgba(255,255,255,0.24)" stroke-width="1.3" pointer-events="none" />
-        ${medialLandmark('M 370 112 C 404 138, 412 178, 396 210 C 378 226, 342 228, 312 216 L 318 138 Z', 364, 172, 'Medial Visual')}
-        ${medialLandmark('M 262 136 C 282 136, 300 148, 298 164 C 296 178, 276 184, 258 176 C 246 168, 246 144, 262 136 Z', 284, 162, 'Thalamus')}
-        ${medialLandmark('M 246 240 L 282 238 L 265 282 L 238 282 Z', 260, 265, 'Brainstem')}
+        <path d="M 68 140 C 68 104, 86 76, 114 64 C 140 52, 166 48, 192 48 C 208 46, 224 46, 240 47 C 262 48, 280 52, 298 59 C 330 68, 356 84, 372 108 C 408 134, 416 184, 392 214 C 376 226, 356 228, 340 226 C 288 238, 200 238, 168 220 C 156 212, 156 196, 168 182 C 144 184, 126 182, 114 178 C 86 176, 68 162, 68 140 Z" fill="rgba(255,255,255,0.05)" stroke="rgba(255,255,255,0.28)" stroke-width="1.5" pointer-events="none" />
       `;
 
     const mirrorTransform = isRight ? 'translate(480, 0) scale(-1, 1)' : '';
