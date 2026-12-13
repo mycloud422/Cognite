@@ -1552,6 +1552,223 @@
     </section>
 
     <!-- =========================================================
+         PERSPECTIVE TAKING (3D) SCREENS
+         ========================================================= -->
+    <section class="center-screen hidden" id="pt-screen-start" style="max-width: 680px;" aria-label="Perspective Taking 3D Start Screen">
+      <div class="hero-icon-number" style="font-size: 1.7rem; gap: 10px;" aria-hidden="true">
+        <span style="color:var(--btn-gold);">3D</span>
+        <span style="opacity:0.55;">➔</span>
+        <span style="color:#38bdf8;">VIEW</span>
+      </div>
+      <h1 class="hero-title">Perspective Taking (3D)</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        Inspect the 3D colored block structure and the gold viewing arrow. Select which of the 4 side views (keys <strong>1–4</strong> or click) matches what you see when looking straight along that arrow (12 trials).
+      </p>
+      <button type="button" class="btn-cta" id="pt-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="pt-screen-play" style="max-width: 740px;" aria-label="Perspective Taking 3D Trial">
+      <div class="tmt-topbar" style="max-width: 480px; margin-bottom: 8px;">
+        <span class="tmt-pill" id="pt-trial-pill">Trial 1 / 12</span>
+        <span class="tmt-pill">Correct: <strong id="pt-correct-pill" style="color:var(--accent-highlight);">0</strong></span>
+      </div>
+
+      <div class="pt-canvas-wrap">
+        <canvas id="pt-canvas" class="pt-canvas" width="380" height="230"></canvas>
+      </div>
+
+      <div class="stat-kicker" style="margin: 8px 0 6px;">SELECT THE MATCHING VIEW FROM THE ARROW (KEYS 1–4)</div>
+      <div class="spatial-choices-grid" id="pt-choices-grid"></div>
+    </section>
+
+    <section class="center-screen hidden" id="pt-screen-results" style="max-width: 680px;" aria-label="Perspective Taking 3D Results">
+      <div class="stat-kicker">Perspective Taking (3D) · Spatial Viewpoint Transformation</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">Accuracy</div>
+          <div class="meta-val" id="pt-res-acc">83.3%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="pt-res-percentile">72.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Mean RT</div>
+          <div class="meta-val" id="pt-res-rt">3,420 ms</div>
+        </div>
+      </div>
+
+      <div class="brag-rating-card hidden" id="pt-brag-card"></div>
+
+      <div class="fk-results-grid" style="max-width: 540px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Viewpoint Transformation (TPJ / Precuneus)</div>
+          <div class="fk-stat-line"><span>Correct Trials</span><strong id="pt-res-hits">10 / 12</strong></div>
+          <div class="fk-stat-line"><span>Composite Score</span><strong id="pt-res-score">83 / 100</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Adult Norm Benchmark</div>
+          <div class="fk-stat-line"><span>Adult Accuracy Mean</span><strong>M = 74.0% (SD 16.0%)</strong></div>
+          <div class="fk-stat-line"><span>Task Format</span><strong>3×3×3 Blocks · 4 Views</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="pt-run-again-btn">Run Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         PAPER FOLDING (ORIGAMI) SCREENS
+         ========================================================= -->
+    <section class="center-screen hidden" id="pf-screen-start" style="max-width: 680px;" aria-label="Paper Folding Origami Start Screen">
+      <div class="hero-icon-number" style="font-size: 1.7rem; gap: 10px;" aria-hidden="true">
+        <span style="color:var(--btn-gold);">◇</span>
+        <span style="opacity:0.55;">→</span>
+        <span style="color:#38bdf8;">●</span>
+      </div>
+      <h1 class="hero-title">Paper Folding (Origami)</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        Follow the sequence of paper folds and the final hole punch. Mentally unfold the sheet and pick which of the 4 hole patterns (keys <strong>1–4</strong> or click) matches the unfolded paper (10 trials).
+      </p>
+      <button type="button" class="btn-cta" id="pf-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="pf-screen-play" style="max-width: 760px;" aria-label="Paper Folding Origami Trial">
+      <div class="tmt-topbar" style="max-width: 480px; margin-bottom: 8px;">
+        <span class="tmt-pill" id="pf-trial-pill">Trial 1 / 10</span>
+        <span class="tmt-pill">Correct: <strong id="pf-correct-pill" style="color:var(--accent-highlight);">0</strong></span>
+      </div>
+
+      <div class="pf-sequence-wrap" id="pf-sequence-wrap"></div>
+
+      <div class="stat-kicker" style="margin: 10px 0 6px;">SELECT THE UNFOLDED HOLE PATTERN (KEYS 1–4)</div>
+      <div class="spatial-choices-grid" id="pf-choices-grid"></div>
+    </section>
+
+    <section class="center-screen hidden" id="pf-screen-results" style="max-width: 680px;" aria-label="Paper Folding Origami Results">
+      <div class="stat-kicker">ETS Paper Folding (VZ-2) · Sequential Spatial Unfolding</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">Accuracy</div>
+          <div class="meta-val" id="pf-res-acc">80.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="pf-res-percentile">74.8%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Mean RT</div>
+          <div class="meta-val" id="pf-res-rt">4,180 ms</div>
+        </div>
+      </div>
+
+      <div class="brag-rating-card hidden" id="pf-brag-card"></div>
+
+      <div class="fk-results-grid" style="max-width: 540px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Mental Unfolding (SPL / Precuneus)</div>
+          <div class="fk-stat-line"><span>Correct Trials</span><strong id="pf-res-hits">8 / 10</strong></div>
+          <div class="fk-stat-line"><span>Composite Score</span><strong id="pf-res-score">80 / 100</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Adult Norm Benchmark</div>
+          <div class="fk-stat-line"><span>Adult Accuracy Mean</span><strong>M = 68.0% (SD 18.0%)</strong></div>
+          <div class="fk-stat-line"><span>Task Format</span><strong>2–3 Folds + Hole Punch</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="pf-run-again-btn">Run Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TEMPORAL REPRODUCTION (INTERVAL TIMING) SCREENS
+         ========================================================= -->
+    <section class="center-screen hidden" id="tr-screen-start" style="max-width: 680px;" aria-label="Temporal Reproduction Start Screen">
+      <div class="hero-icon-number" style="font-size: 1.7rem; gap: 10px;" aria-hidden="true">
+        <span style="color:#38bdf8;">●</span>
+        <span style="opacity:0.55;">→</span>
+        <span style="color:var(--btn-gold);">HOLD</span>
+      </div>
+      <h1 class="hero-title">Temporal Reproduction</h1>
+      <p class="hero-sub" style="margin-bottom: 20px; max-width: 560px;">
+        Watch the cue orb light up for a brief duration (<strong>450 ms – 3.5 s</strong>) while random digits flash to prevent counting. After a short pause, hold down <strong>Space</strong> (or the Hold button) to recreate that exact duration from memory (12 trials).
+      </p>
+      <button type="button" class="btn-cta" id="tr-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="tr-screen-play" style="max-width: 960px;" aria-label="Temporal Reproduction Trial">
+      <div class="tr-play-layout">
+        <aside class="tr-log-panel" aria-label="Completed Trial Log">
+          <div class="tr-log-header">
+            <div class="tr-log-title">Trial Log</div>
+            <span class="tr-log-trial-count" id="tr-trial-pill">Trial 1 / 12</span>
+          </div>
+          <div class="tr-log-list" id="tr-log-list">
+            <div class="tr-log-empty">No trials recorded yet.</div>
+          </div>
+        </aside>
+
+        <div class="tr-play-main">
+          <button type="button" class="tr-cue-orb" id="tr-cue-orb" aria-label="Cue Orb — Hold Spacebar or Press and Hold Orb" disabled>
+            <span class="tr-distractor-digit" id="tr-distractor-digit"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="center-screen hidden" id="tr-screen-results" style="max-width: 680px;" aria-label="Temporal Reproduction Results">
+      <div class="stat-kicker">Temporal Reproduction · Internal Clock &amp; Interval Timing</div>
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">Mean Timing Error</div>
+          <div class="meta-val" id="tr-res-err">12.4%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="tr-res-percentile">68.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Consistency (CV)</div>
+          <div class="meta-val" id="tr-res-cv">0.14</div>
+        </div>
+      </div>
+
+      <div class="fk-results-grid" style="max-width: 540px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Sub- vs. Supra-Second Circuits</div>
+          <div class="fk-stat-line"><span>Sub-Second (&lt;1s · Cerebellum)</span><strong id="tr-res-sub">10.8%</strong></div>
+          <div class="fk-stat-line"><span>Supra-Second (&gt;1s · Striatum/SMA)</span><strong id="tr-res-supra">14.1%</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Approx. Adult Norm Benchmark</div>
+          <div class="fk-stat-line"><span>Mean Error (Approx.)</span><strong>M = 24.0% (SD 8.5%)</strong></div>
+          <div class="fk-stat-line"><span>Consistency CV (Approx.)</span><strong>M = 0.18 (SD 0.06)</strong></div>
+          <div class="fk-stat-line"><span>Mean Signed Bias</span><strong id="tr-res-bias">+42 ms</strong></div>
+        </div>
+      </div>
+
+      <aside class="tr-log-panel tr-res-log-panel" aria-label="Completed Trial Log">
+        <div class="tr-log-title">Trial Log</div>
+        <div class="tr-log-list" id="tr-res-log-list">
+          <div class="tr-log-empty">No trials recorded yet.</div>
+        </div>
+      </aside>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="tr-run-again-btn">Run Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
          INSPECTION TIME (IT) SCREENS
          ========================================================= -->
     <section class="center-screen hidden" id="it-screen-start" style="max-width: 660px;" aria-label="Inspection Time Start Screen">
@@ -2767,6 +2984,54 @@
     </div>
   </section>
 
+  <!-- Static Bottom Statistics & About Section (Perspective Taking 3D) -->
+  <section class="info-section hidden" id="pt-info-section" aria-label="Perspective Taking 3D Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (Viewpoint Accuracy %)</h2>
+        <div class="stats-chart-wrap" id="pt-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>Based on Kozhevnikov &amp; Hegarty's (2001) spatial perspective-taking paradigm, this test measures your ability to imagine viewing a 3D multi-block structure from an external camera angle.</p>
+        <p>Shifting into a non-egocentric viewpoint recruits the <strong>temporoparietal junction (IPL / TPJ)</strong>, <strong>precuneus</strong>, and <strong>superior parietal lobule (SPL)</strong> alongside <strong>DLPFC</strong> conflict control.</p>
+        <p>Adult perspective-taking accuracy averages around <strong>M = 74.0%</strong> (<strong>SD = 16.0%</strong>) across 12 cardinal viewpoint trials.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (Paper Folding Origami) -->
+  <section class="info-section hidden" id="pf-info-section" aria-label="Paper Folding Origami Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (Unfolding Accuracy %)</h2>
+        <div class="stats-chart-wrap" id="pf-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>Based on the ETS <strong>Paper Folding Test (VZ-2)</strong> (Ekstrom et al., 1976), this task measures sequential visuospatial visualization by requiring you to mentally fold, punch, and unfold a square sheet.</p>
+        <p>Simulating multi-step spatial reflections recruits the <strong>superior parietal lobule (SPL / IPS)</strong>, <strong>precuneus</strong>, <strong>DLPFC</strong> working-memory maintenance, and <strong>premotor</strong> imagery networks.</p>
+        <p>Healthy adult accuracy on 2- to 3-fold hole-punch items averages around <strong>M = 68.0%</strong> (<strong>SD = 18.0%</strong>) across 10 trials.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (Temporal Reproduction) -->
+  <section class="info-section hidden" id="tr-info-section" aria-label="Temporal Reproduction Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (Mean Timing Error %)</h2>
+        <div class="stats-chart-wrap" id="tr-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>Based on classic <strong>interval timing</strong> paradigms (Buhusi &amp; Meck, 2005; Ivry &amp; Spencer, 2004), Temporal Reproduction isolates pure internal-clock duration judgment without musical beat or motor sequences.</p>
+        <p>Sub-second intervals (&lt;1,000 ms) rely primarily on automatic <strong>cerebellar</strong> timing, whereas supra-second intervals (1.4–3.5 s) recruit the <strong>basal ganglia (striatum)</strong>, <strong>pre-SMA / ACC</strong>, and <strong>right DLPFC</strong> while flashing digits suppress verbal counting.</p>
+        <p>Approximate healthy-adult norms for uncounted 1–4 s interval reproduction average around <strong>M = 24.0%</strong> timing error (<strong>SD = 8.5%</strong>) and <strong>M = 0.18</strong> consistency CV (<strong>SD = 0.06</strong>), with lower error and CV indicating sharper internal-clock precision.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- Bottom-Left Speaker Mute/Unmute Icon -->
   <button type="button" class="bottom-sound-btn" id="sound-toggle-btn" aria-label="Toggle Sound Effects" title="Toggle Sound">
     <svg id="sound-icon-on" width="26" height="26" viewBox="0 0 24 24" fill="currentColor">
@@ -2914,10 +3179,10 @@
         <div class="setting-label-row">
           <span>Tower of London Variant</span>
         </div>
-        <div class="pill-group" id="cfg-tol-mode-group">
-          <button type="button" class="choice-pill active" data-tol-mode="3peg">Classic 3-Peg (Ranked)</button>
-          <button type="button" class="choice-pill" data-tol-mode="4peg">4-Peg (Unranked)</button>
-          <button type="button" class="choice-pill" data-tol-mode="5peg">5-Peg (Unranked)</button>
+        <div class="pill-group" id="cfg-tol-mode-group" style="flex-wrap: wrap;">
+          <button type="button" class="choice-pill active" data-tol-mode="3peg" style="font-size: 0.78rem; padding: 7px 10px;">3-Peg (Ranked)</button>
+          <button type="button" class="choice-pill" data-tol-mode="4peg" style="font-size: 0.78rem; padding: 7px 10px;">4-Peg</button>
+          <button type="button" class="choice-pill" data-tol-mode="5peg" style="font-size: 0.78rem; padding: 7px 10px;">5-Peg</button>
         </div>
       </div>
 
@@ -2926,10 +3191,10 @@
         <div class="setting-label-row">
           <span>UFOV Subtest Mode</span>
         </div>
-        <div class="pill-group" id="ufov-start-mode-group">
-          <button type="button" class="choice-pill active" data-ufov-mode="clutter">Subtest 3 (Cluttered)</button>
-          <button type="button" class="choice-pill" data-ufov-mode="divided">Subtest 2 (Divided)</button>
-          <button type="button" class="choice-pill" data-ufov-mode="superhard">Super Hard (Chaos · Unranked)</button>
+        <div class="pill-group" id="ufov-start-mode-group" style="flex-wrap: wrap;">
+          <button type="button" class="choice-pill active" data-ufov-mode="clutter" style="font-size: 0.78rem; padding: 7px 10px;">Subtest 3</button>
+          <button type="button" class="choice-pill" data-ufov-mode="divided" style="font-size: 0.78rem; padding: 7px 10px;">Subtest 2</button>
+          <button type="button" class="choice-pill" data-ufov-mode="superhard" style="font-size: 0.78rem; padding: 7px 10px;">Chaos (Hard)</button>
         </div>
       </div>
 

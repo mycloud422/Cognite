@@ -14,7 +14,8 @@
     sessionScores: 'cognitive_tasks_session_scores_v1',
     sound: 'cognitive_tasks_sound_v1',
     prefs: 'cognitive_tasks_chimp_prefs_v1',
-    recentTasks: 'cognitive_tasks_recent_v1'
+    recentTasks: 'cognitive_tasks_recent_v1',
+    activeTask: 'cognitive_tasks_active_task_v1'
   };
 
   const TASKS_CATALOG = [
@@ -32,6 +33,8 @@
     { id: 'number', name: 'Number Memory', tag: 'Phonological Short-Term Memory' },
     { id: 'objectlocation', name: 'Object-Location Memory', tag: 'Spatial Relational Binding' },
     { id: 'ospan', name: 'Operation Span', tag: 'Executive Working Memory' },
+    { id: 'paperfolding', name: 'Paper Folding (Origami)', tag: 'Mental Paper Folding & Unfolding' },
+    { id: 'perspectivetaking', name: 'Perspective Taking (3D)', tag: 'Spatial Viewpoint Transformation' },
     { id: 'posner', name: 'Posner Cueing', tag: 'Covert Spatial Attention' },
     { id: 'prl', name: 'Probabilistic Reversal Learning', tag: 'Value-Based Flexibility' },
     { id: 'reaction', name: 'Reaction Time', tag: 'Visuomotor Processing Speed' },
@@ -40,6 +43,7 @@
     { id: 'stopsignal', name: 'Stop-Signal Task', tag: 'Motor Inhibitory Control' },
     { id: 'stroop', name: 'Stroop Test', tag: 'Cognitive Interference Control' },
     { id: 'taskswitching', name: 'Task-Switching', tag: 'Cognitive Flexibility' },
+    { id: 'temporalreproduction', name: 'Temporal Reproduction', tag: 'Interval Timing & Internal Clock' },
     { id: 'toweroflondon', name: 'Tower of London', tag: 'Strategic Executive Function' },
     { id: 'trailmaking', name: 'Trail Making A & B', tag: 'Visuomotor Flexibility' },
     { id: 'ufov', name: 'Useful Field of View (UFOV)', tag: 'Divided Visual Attention' },
@@ -216,6 +220,9 @@
   const hkSlopeCounts = buildGaussianCounts(16, 20, 15, 115, 35, 1290);
   const bartBankedCounts = buildGaussianCounts(15, 180, 60, 580, 160, 1240);
   const sm3SlopeCounts = buildGaussianCounts(16, 0, 1.0, 4.2, 1.6, 1250);
+  const perspectiveTakingAccCounts = buildGaussianCounts(15, 25, 5, 74, 16, 1240);
+  const paperFoldingAccCounts = buildGaussianCounts(15, 25, 5, 68, 18, 1220);
+  const temporalReproErrorCounts = buildGaussianCounts(16, 0, 3.5, 24.0, 8.5, 1240);
 
   function computeLowerIsBetterPercentile(countsArray, value, binStart, binStep) {
     const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
@@ -660,7 +667,15 @@
   /* =========================================================
      SHARED STATE & ACTIVE TASK CONTROLLER
      ========================================================= */
-  let activeTask = 'attentionalblink';
+  function loadSavedActiveTask() {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.activeTask);
+      if (saved && TASKS_CATALOG.some((t) => t.id === saved)) return saved;
+    } catch (e) {}
+    return 'attentionalblink';
+  }
+
+  let activeTask = null;
   let recentTasks = loadRecentTasks();
   let soundEnabled = loadSoundPref();
 
@@ -1029,6 +1044,38 @@
     stimulusTs: 0,
     records: [],
     timers: []
+  };
+
+  const ptState = {
+    phase: 'start', // 'start' | 'play' | 'results'
+    trialIndex: 0,
+    totalTrials: 12,
+    trials: [],
+    stimulusTs: 0,
+    records: [],
+    timers: []
+  };
+
+  const pfState = {
+    phase: 'start', // 'start' | 'play' | 'results'
+    trialIndex: 0,
+    totalTrials: 10,
+    trials: [],
+    stimulusTs: 0,
+    records: [],
+    timers: []
+  };
+
+  const trState = {
+    phase: 'start', // 'start' | 'encode' | 'delay' | 'repro' | 'results'
+    trialIndex: 0,
+    totalTrials: 12,
+    intervals: [],
+    holdStartTs: 0,
+    isHolding: false,
+    records: [],
+    timers: [],
+    distractorInterval: null
   };
 
   /* =========================================================
@@ -1773,6 +1820,62 @@
   const sm3RunAgainBtn = document.getElementById('sm3-run-again-btn');
   const sm3InfoSection = document.getElementById('sm3-info-section');
   const sm3StatsChart = document.getElementById('sm3-stats-chart');
+
+  // Perspective Taking (3D) Elements
+  const ptScreenStart = document.getElementById('pt-screen-start');
+  const ptStartBtn = document.getElementById('pt-start-btn');
+  const ptScreenPlay = document.getElementById('pt-screen-play');
+  const ptTrialPill = document.getElementById('pt-trial-pill');
+  const ptCorrectPill = document.getElementById('pt-correct-pill');
+  const ptCanvas = document.getElementById('pt-canvas');
+  const ptChoicesGrid = document.getElementById('pt-choices-grid');
+  const ptScreenResults = document.getElementById('pt-screen-results');
+  const ptResAcc = document.getElementById('pt-res-acc');
+  const ptResPercentile = document.getElementById('pt-res-percentile');
+  const ptResRt = document.getElementById('pt-res-rt');
+  const ptResHits = document.getElementById('pt-res-hits');
+  const ptResScore = document.getElementById('pt-res-score');
+  const ptRunAgainBtn = document.getElementById('pt-run-again-btn');
+  const ptInfoSection = document.getElementById('pt-info-section');
+  const ptStatsChart = document.getElementById('pt-stats-chart');
+
+  // Paper Folding (Origami) Elements
+  const pfScreenStart = document.getElementById('pf-screen-start');
+  const pfStartBtn = document.getElementById('pf-start-btn');
+  const pfScreenPlay = document.getElementById('pf-screen-play');
+  const pfTrialPill = document.getElementById('pf-trial-pill');
+  const pfCorrectPill = document.getElementById('pf-correct-pill');
+  const pfSequenceWrap = document.getElementById('pf-sequence-wrap');
+  const pfChoicesGrid = document.getElementById('pf-choices-grid');
+  const pfScreenResults = document.getElementById('pf-screen-results');
+  const pfResAcc = document.getElementById('pf-res-acc');
+  const pfResPercentile = document.getElementById('pf-res-percentile');
+  const pfResRt = document.getElementById('pf-res-rt');
+  const pfResHits = document.getElementById('pf-res-hits');
+  const pfResScore = document.getElementById('pf-res-score');
+  const pfRunAgainBtn = document.getElementById('pf-run-again-btn');
+  const pfInfoSection = document.getElementById('pf-info-section');
+  const pfStatsChart = document.getElementById('pf-stats-chart');
+
+  // Temporal Reproduction Elements
+  const trScreenStart = document.getElementById('tr-screen-start');
+  const trStartBtn = document.getElementById('tr-start-btn');
+  const trScreenPlay = document.getElementById('tr-screen-play');
+  const trTrialPill = document.getElementById('tr-trial-pill');
+  const trDistractorDigit = document.getElementById('tr-distractor-digit');
+  const trCueOrb = document.getElementById('tr-cue-orb');
+  const trLogList = document.getElementById('tr-log-list');
+  const trResLogList = document.getElementById('tr-res-log-list');
+  const trScreenResults = document.getElementById('tr-screen-results');
+  const trResErr = document.getElementById('tr-res-err');
+  const trResPercentile = document.getElementById('tr-res-percentile');
+  const trResCv = document.getElementById('tr-res-cv');
+  const trResSub = document.getElementById('tr-res-sub');
+  const trResSupra = document.getElementById('tr-res-supra');
+  const trResBias = document.getElementById('tr-res-bias');
+  const trRunAgainBtn = document.getElementById('tr-run-again-btn');
+  const trInfoSection = document.getElementById('tr-info-section');
+  const trStatsChart = document.getElementById('tr-stats-chart');
 
   // All Scores Table Elements
   const scoresScreen = document.getElementById('scores-screen');
@@ -2622,6 +2725,38 @@
     return id;
   }
 
+  function clearPtTimers() {
+    while (ptState.timers.length > 0) {
+      clearTimeout(ptState.timers.pop());
+    }
+  }
+
+  function clearPfTimers() {
+    while (pfState.timers.length > 0) {
+      clearTimeout(pfState.timers.pop());
+    }
+  }
+
+  function clearTrTimers() {
+    while (trState.timers.length > 0) {
+      clearTimeout(trState.timers.pop());
+    }
+    if (trState.distractorInterval !== null) {
+      clearInterval(trState.distractorInterval);
+      trState.distractorInterval = null;
+    }
+  }
+
+  function scheduleTrTimer(fn, delayMs) {
+    const id = setTimeout(() => {
+      const idx = trState.timers.indexOf(id);
+      if (idx !== -1) trState.timers.splice(idx, 1);
+      fn();
+    }, delayMs);
+    trState.timers.push(id);
+    return id;
+  }
+
   /* =========================================================
      MODE SWITCHING (SEARCHABLE DROPDOWN + LAST 3 PLAYED)
      ========================================================= */
@@ -2802,6 +2937,15 @@
     sm3ScreenStart.classList.add('hidden');
     sm3ScreenPlay.classList.add('hidden');
     sm3ScreenResults.classList.add('hidden');
+    if (ptScreenStart) ptScreenStart.classList.add('hidden');
+    if (ptScreenPlay) ptScreenPlay.classList.add('hidden');
+    if (ptScreenResults) ptScreenResults.classList.add('hidden');
+    if (pfScreenStart) pfScreenStart.classList.add('hidden');
+    if (pfScreenPlay) pfScreenPlay.classList.add('hidden');
+    if (pfScreenResults) pfScreenResults.classList.add('hidden');
+    if (trScreenStart) trScreenStart.classList.add('hidden');
+    if (trScreenPlay) trScreenPlay.classList.add('hidden');
+    if (trScreenResults) trScreenResults.classList.add('hidden');
     scoresScreen.classList.add('hidden');
     stageEl.classList.remove('rt-wait', 'rt-go', 'rt-interactive');
   }
@@ -2843,7 +2987,13 @@
     clearHkTimers();
     clearBartTimers();
     clearSm3Timers();
+    clearPtTimers();
+    clearPfTimers();
+    clearTrTimers();
     activeTask = mode;
+    try {
+      localStorage.setItem(STORAGE_KEYS.activeTask, mode);
+    } catch (e) {}
     recordRecentTask(mode);
     renderTaskDropdownLists('');
 
@@ -2884,6 +3034,9 @@
     hkInfoSection.classList.toggle('hidden', mode !== 'hick');
     bartInfoSection.classList.toggle('hidden', mode !== 'bart');
     sm3InfoSection.classList.toggle('hidden', mode !== 'shepardmetzler');
+    if (ptInfoSection) ptInfoSection.classList.toggle('hidden', mode !== 'perspectivetaking');
+    if (pfInfoSection) pfInfoSection.classList.toggle('hidden', mode !== 'paperfolding');
+    if (trInfoSection) trInfoSection.classList.toggle('hidden', mode !== 'temporalreproduction');
 
     if (mode !== 'chimp') {
       hudRetryBtn.classList.add('hidden');
@@ -2947,6 +3100,12 @@
       resetBartToStart();
     } else if (mode === 'shepardmetzler') {
       resetSm3ToStart();
+    } else if (mode === 'perspectivetaking') {
+      resetPtToStart();
+    } else if (mode === 'paperfolding') {
+      resetPfToStart();
+    } else if (mode === 'temporalreproduction') {
+      resetTrToStart();
     } else {
       resetBmtToStart();
     }
@@ -3202,7 +3361,8 @@
     conjunction_search: { id: 'conjunction_search', domain: 'Attention', label: 'Feature-conjunction visual search' },
     melodic_pitch_contour: { id: 'melodic_pitch_contour', domain: 'Auditory Perception', label: 'Melodic pitch contour & interval encoding' },
     left_hand_rhythm_motor: { id: 'left_hand_rhythm_motor', domain: 'Motor & Sequencing', label: 'Left-hand rhythmic finger synchronization' },
-    object_location_binding: { id: 'object_location_binding', domain: 'Memory', label: 'Allocentric object-location relational binding' }
+    object_location_binding: { id: 'object_location_binding', domain: 'Memory', label: 'Allocentric object-location relational binding' },
+    interval_timing: { id: 'interval_timing', domain: 'Timing', label: 'Sub- & supra-second interval timing' }
   };
 
   const BRAIN_REGIONS_CATALOG = [
@@ -3606,6 +3766,30 @@
         { regionId: 'dlpfc', weight: 0.35, hemisphere: 'bilateral', source: 'Zacks (2008)', rationale: 'DLPFC maintains orthogonal 3D arm-bend configurations during comparison (w = 0.35).' }
       ]
     },
+    perspectivetaking: {
+      comparisonGroup: 'Adult spatial perspective-taking norms (Kozhevnikov & Hegarty, 2001; M = 74%, SD = 16%)',
+      metricLabel: '3D external viewpoint accuracy % & transformation RT',
+      skills: ['mental_rotation', 'static_visuospatial'],
+      regions: [
+        { regionId: 'ipl_tpj', weight: 0.90, hemisphere: 'bilateral', source: 'Zacks & Michelon (2005) Psychon. Bull. Rev.', rationale: 'Temporoparietal junction (TPJ / IPL) computes egocentric viewpoint shifts to external camera angles (w = 0.90).' },
+        { regionId: 'precuneus', weight: 0.80, hemisphere: 'bilateral', source: 'Cavanna & Trimble (2006) Brain', rationale: 'Medial parietal precuneus constructs and rotates allocentric 3D scene perspectives (w = 0.80).' },
+        { regionId: 'spl', weight: 0.75, hemisphere: 'bilateral', source: 'Lambrey et al. (2012)', rationale: 'Superior parietal lobule transforms 3D block-array coordinates across viewing axes (w = 0.75).' },
+        { regionId: 'dlpfc', weight: 0.45, hemisphere: 'bilateral', source: 'Zacks & Michelon (2005)', rationale: 'DLPFC inhibits the default egocentric camera view when judging from opposite/side arrows (w = 0.45).' },
+        { regionId: 'occipital', weight: 0.40, hemisphere: 'bilateral', source: 'Podzebenko et al. (2002)', rationale: 'Extrastriate visual cortex resolves 3D block occlusion and front-to-back depth ordering (w = 0.40).' }
+      ]
+    },
+    paperfolding: {
+      comparisonGroup: 'Adult ETS Paper Folding (VZ-2) norms (Ekstrom et al., 1976; M = 68%, SD = 18%)',
+      metricLabel: 'Sequential paper-unfolding hole-pattern accuracy %',
+      skills: ['mental_rotation', 'static_visuospatial'],
+      regions: [
+        { regionId: 'spl', weight: 0.95, hemisphere: 'bilateral', source: 'Milivojevic et al. (2009) J. Cogn. Neurosci.', rationale: 'Superior parietal lobule & IPS execute sequential spatial reflection transformations (w = 0.95).' },
+        { regionId: 'precuneus', weight: 0.75, hemisphere: 'bilateral', source: 'Cavanna & Trimble (2006) Brain', rationale: 'Medial parietal precuneus simulates multi-step unfolding imagery across fold lines (w = 0.75).' },
+        { regionId: 'dlpfc', weight: 0.65, hemisphere: 'bilateral', source: 'Milivojevic et al. (2009)', rationale: 'DLPFC maintains intermediate fold states in working memory during reverse unfolding (w = 0.65).' },
+        { regionId: 'fef_premotor', weight: 0.55, hemisphere: 'bilateral', source: 'Kosslyn et al. (2001)', rationale: 'Premotor cortex simulates motor-guided folding actions along crease axes (w = 0.55).' },
+        { regionId: 'occipital', weight: 0.45, hemisphere: 'bilateral', source: 'Milivojevic et al. (2009)', rationale: 'Visual cortex extracts bilateral symmetry and hole-array configurations (w = 0.45).' }
+      ]
+    },
     stopsignal: {
       comparisonGroup: 'Adult SSRT norms (Friedman et al., 2016, N = 735)',
       metricLabel: 'Valid stop-signal reaction time (SSRT)',
@@ -3638,6 +3822,18 @@
         { regionId: 'dlpfc', weight: 0.45, hemisphere: 'bilateral', source: 'Braver et al. (2003); Monsell (2003)', rationale: 'Maintains active task-set goals across rule transitions (w = 0.45).' },
         { regionId: 'basal_ganglia', weight: 0.35, hemisphere: 'bilateral', source: 'Cools et al. (2004)', rationale: 'Facilitates flexible gating when task rules switch across consecutive trials (w = 0.35).' },
         { regionId: 'insula', weight: 0.35, hemisphere: 'right', source: 'Dosenbach et al. (2006)', rationale: 'Right anterior insula signals salient rule transitions between parity and vowel/consonant sets (w = 0.35).' }
+      ]
+    },
+    temporalreproduction: {
+      comparisonGroup: 'Approx. adult interval timing norms (M = 24.0% error, SD = 8.5%; CV M = 0.18, SD = 0.06)',
+      metricLabel: 'Mean absolute % timing error & CV across 450 ms – 3.5 s intervals',
+      skills: ['interval_timing', 'sustained_monitoring'],
+      regions: [
+        { regionId: 'basal_ganglia', weight: 0.95, hemisphere: 'bilateral', source: 'Buhusi & Meck (2005) Nat. Rev. Neurosci.', rationale: 'Striatal dopamine-modulated internal clock paces supra-second intervals (1.4–3.5 s) (w = 0.95).' },
+        { regionId: 'acc_presma', weight: 0.85, hemisphere: 'bilateral', source: 'Macar et al. (2002) Exp. Brain Res.', rationale: 'SMA / pre-SMA serves as the temporal accumulator tracking elapsed duration (w = 0.85).' },
+        { regionId: 'cerebellum', weight: 0.80, hemisphere: 'bilateral', source: 'Ivry & Spencer (2004) Curr. Opin. Neurobiol.', rationale: 'Cerebellum governs automatic millisecond precision on sub-second intervals (<1,000 ms) (w = 0.80).' },
+        { regionId: 'dlpfc', weight: 0.55, hemisphere: 'right', source: 'Lewis & Miall (2003)', rationale: 'Right DLPFC holds target duration in working memory while resisting distractor-digit interference (w = 0.55).' },
+        { regionId: 'insula', weight: 0.40, hemisphere: 'bilateral', source: 'Craig (2009)', rationale: 'Anterior insula integrates subjective bodily time awareness during reproduction (w = 0.40).' }
       ]
     },
     toweroflondon: {
@@ -5093,6 +5289,21 @@
   function renderSm3StatsChart(highlightSlope = null) {
     const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.floor(highlightSlope)));
     renderDistributionChart(sm3StatsChart, sm3SlopeCounts, 1250, bin, 'sm3AreaGrad', 'Shepard-Metzler 3D Rotation Slope Distribution Chart', 15, 1.1, 1.0, 0, (v) => `${v}`);
+  }
+
+  function renderPtStatsChart(highlightAcc = null) {
+    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAcc - 25) / 5)));
+    renderDistributionChart(ptStatsChart, perspectiveTakingAccCounts, 1240, bin, 'ptAreaGrad', 'Perspective Taking (3D) Accuracy Distribution Chart', 14, 1.1, 5, 25, (v) => `${v}%`);
+  }
+
+  function renderPfStatsChart(highlightAcc = null) {
+    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAcc - 25) / 5)));
+    renderDistributionChart(pfStatsChart, paperFoldingAccCounts, 1220, bin, 'pfAreaGrad', 'Paper Folding (Origami) Accuracy Distribution Chart', 14, 1.1, 5, 25, (v) => `${v}%`);
+  }
+
+  function renderTrStatsChart(highlightErrPct = null) {
+    const bin = highlightErrPct === null ? null : Math.max(0, Math.min(15, Math.floor(highlightErrPct / 3.5)));
+    renderDistributionChart(trStatsChart, temporalReproErrorCounts, 1240, bin, 'trAreaGrad', 'Temporal Reproduction Mean Error Distribution Chart', 15, 1.1, 3.5, 0, (v) => `${v}%`);
   }
 
   function startNewChimpRun() {
@@ -8479,7 +8690,7 @@
     tolResExcess.textContent = String(totalExcessMoves);
     tolResPercentile.innerHTML = isRanked
       ? formatPercentileHtml(pct, totalExcessMoves < 3)
-      : '<span style="color:rgba(255,255,255,0.72);font-size:0.85rem;">Unranked (For Fun)</span>';
+      : 'N/A';
     tolResOptimal.textContent = `${optimalCount} / ${totalProblems}`;
     tolResTotalMoves.textContent = `${totalMovesTaken} / ${optimalMinSum} min`;
     tolResOptRate.textContent = `${optRatePct.toFixed(1)}%`;
@@ -9719,7 +9930,7 @@
     ufovResThreshold.textContent = `${thresholdMs} ms`;
     const isUfovMax = isClutter ? thresholdMs < 55 : thresholdMs < 40;
     ufovResPercentile.innerHTML = isSuperHard
-      ? '<span style="color:rgba(255,255,255,0.72);font-size:0.85rem;">Unranked (For Fun)</span>'
+      ? 'N/A'
       : formatPercentileHtml(pct, isUfovMax);
     ufovResAccuracy.textContent = `${dualAcc.toFixed(1)}%`;
     ufovResCenterAcc.textContent = `${centerAcc.toFixed(1)}%`;
@@ -11810,6 +12021,9 @@
 
   function runNextSm3Trial() {
     clearSm3Timers();
+    clearPtTimers();
+    clearPfTimers();
+    clearTrTimers();
     if (sm3State.trialIndex >= sm3State.totalTrials) {
       finishSm3Run();
       return;
@@ -11873,6 +12087,9 @@
 
   function finishSm3Run() {
     clearSm3Timers();
+    clearPtTimers();
+    clearPfTimers();
+    clearTrTimers();
     sm3State.phase = 'results';
 
     const total = Math.max(1, sm3State.records.length);
@@ -11943,6 +12160,9 @@
 
   function startNewSm3Run() {
     clearSm3Timers();
+    clearPtTimers();
+    clearPfTimers();
+    clearTrTimers();
     sm3State.trialIndex = 0;
     sm3State.trials = buildSm3Trials();
     sm3State.records = [];
@@ -11956,6 +12176,927 @@
     sm3State.records = [];
     hideAllScreens();
     sm3ScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     PERSPECTIVE TAKING (3D) IMPLEMENTATION
+     ========================================================= */
+  const PT_PALETTE = ['#ffd154', '#38bdf8', '#fb7185', '#34d399', '#a78bfa'];
+
+  function generatePtVoxelGrid() {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const voxels = Array.from({ length: 3 }, () =>
+        Array.from({ length: 3 }, () => [null, null, null])
+      );
+      const heights = Array.from({ length: 3 }, () => [0, 0, 0]);
+      const targetCubes = 5 + Math.floor(Math.random() * 3); // 5..7 cubes
+      let placed = 0;
+      let guard = 0;
+      while (placed < targetCubes && guard < 60) {
+        guard += 1;
+        const x = Math.floor(Math.random() * 3);
+        const z = Math.floor(Math.random() * 3);
+        const y = heights[x][z];
+        const maxH = (x === 2 && z === 2) ? 2 : 3;
+        if (y >= maxH) continue;
+        voxels[x][z][y] = PT_PALETTE[Math.floor(Math.random() * PT_PALETTE.length)];
+        heights[x][z] += 1;
+        placed += 1;
+      }
+      // Ensure asymmetric silhouette so views differ
+      const v0 = JSON.stringify(projectPtView(voxels, 0));
+      const v1 = JSON.stringify(projectPtView(voxels, 1));
+      const v2 = JSON.stringify(projectPtView(voxels, 2));
+      const v3 = JSON.stringify(projectPtView(voxels, 3));
+      if (new Set([v0, v1, v2, v3]).size >= 3) {
+        return voxels;
+      }
+    }
+    const fallback = Array.from({ length: 3 }, () =>
+      Array.from({ length: 3 }, () => [null, null, null])
+    );
+    fallback[0][0][0] = PT_PALETTE[0];
+    fallback[0][0][1] = PT_PALETTE[1];
+    fallback[1][0][0] = PT_PALETTE[2];
+    fallback[2][1][0] = PT_PALETTE[3];
+    fallback[2][1][1] = PT_PALETTE[4];
+    fallback[2][2][0] = PT_PALETTE[0];
+    return fallback;
+  }
+
+  function projectPtView(voxels, dir) {
+    // Returns 3x3 array [rowTopToBottom][colLeftToRight] of color | null
+    const proj = [
+      [null, null, null],
+      [null, null, null],
+      [null, null, null]
+    ];
+    for (let y = 0; y < 3; y++) {
+      const row = 2 - y;
+      for (let col = 0; col < 3; col++) {
+        let color = null;
+        if (dir === 0) {
+          for (let z = 2; z >= 0; z--) {
+            if (voxels[col][z][y]) { color = voxels[col][z][y]; break; }
+          }
+        } else if (dir === 1) {
+          const z = 2 - col;
+          for (let x = 2; x >= 0; x--) {
+            if (voxels[x][z][y]) { color = voxels[x][z][y]; break; }
+          }
+        } else if (dir === 2) {
+          const x = 2 - col;
+          for (let z = 0; z < 3; z++) {
+            if (voxels[x][z][y]) { color = voxels[x][z][y]; break; }
+          }
+        } else {
+          for (let x = 0; x < 3; x++) {
+            if (voxels[x][col][y]) { color = voxels[x][col][y]; break; }
+          }
+        }
+        proj[row][col] = color;
+      }
+    }
+    return proj;
+  }
+
+  function mirrorPtView(proj) {
+    return proj.map((row) => [row[2], row[1], row[0]]);
+  }
+
+  function buildPtTrials() {
+    const dirs = [1, 2, 3, 1, 2, 3, 0, 1, 2, 3, 2, 1].sort(() => Math.random() - 0.5);
+    const trials = [];
+    for (let i = 0; i < ptState.totalTrials; i++) {
+      const voxels = generatePtVoxelGrid();
+      const arrowDir = dirs[i % dirs.length];
+      const correctProj = projectPtView(voxels, arrowDir);
+      const correctKey = JSON.stringify(correctProj);
+
+      const candidateDistractors = [
+        projectPtView(voxels, (arrowDir + 1) % 4),
+        projectPtView(voxels, (arrowDir + 2) % 4),
+        projectPtView(voxels, (arrowDir + 3) % 4),
+        mirrorPtView(correctProj),
+        mirrorPtView(projectPtView(voxels, (arrowDir + 1) % 4)),
+        correctProj.map((r) => [r[1], r[0], r[2]]),
+        correctProj.map((r) => [r[0], r[2], r[1]])
+      ];
+
+      const uniqueDistractors = [];
+      const seen = new Set([correctKey]);
+      for (const cand of candidateDistractors) {
+        const key = JSON.stringify(cand);
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniqueDistractors.push(cand);
+          if (uniqueDistractors.length === 3) break;
+        }
+      }
+      while (uniqueDistractors.length < 3) {
+        const mutated = correctProj.map((r) => r.slice());
+        const rx = Math.floor(Math.random() * 3);
+        const ry = Math.floor(Math.random() * 3);
+        mutated[ry][rx] = mutated[ry][rx] ? null : PT_PALETTE[0];
+        const key = JSON.stringify(mutated);
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniqueDistractors.push(mutated);
+        }
+      }
+
+      const options = [
+        { proj: correctProj, isCorrect: true },
+        ...uniqueDistractors.map((proj) => ({ proj, isCorrect: false }))
+      ].sort(() => Math.random() - 0.5);
+
+      trials.push({ voxels, arrowDir, options });
+    }
+    return trials;
+  }
+
+  function shadeHexColor(hex, factor) {
+    const clean = hex.replace('#', '');
+    const r = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor)));
+    const g = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor)));
+    const b = Math.min(255, Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor)));
+    return `rgb(${r}, ${g}, ${b})`;
+  }
+
+  function renderPtIsometricCanvas(voxels, arrowDir) {
+    if (!ptCanvas) return;
+    const ctx = ptCanvas.getContext('2d');
+    const W = ptCanvas.width;
+    const H = ptCanvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const cx = W * 0.5;
+    const cy = H * 0.63;
+    const s = 26;
+    const iso = (x, z, y) => ({
+      px: cx + (x - z) * (s * 0.88),
+      py: cy + (x + z) * (s * 0.44) - y * (s * 0.78)
+    });
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+    ctx.lineWidth = 1.2;
+    for (let x = 0; x < 3; x++) {
+      for (let z = 0; z < 3; z++) {
+        const p0 = iso(x - 1.5, z - 1.5, 0);
+        const p1 = iso(x - 0.5, z - 1.5, 0);
+        const p2 = iso(x - 0.5, z - 0.5, 0);
+        const p3 = iso(x - 1.5, z - 0.5, 0);
+        ctx.beginPath();
+        ctx.moveTo(p0.px, p0.py);
+        ctx.lineTo(p1.px, p1.py);
+        ctx.lineTo(p2.px, p2.py);
+        ctx.lineTo(p3.px, p3.py);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
+
+    const cubes = [];
+    for (let x = 0; x < 3; x++) {
+      for (let z = 0; z < 3; z++) {
+        for (let y = 0; y < 3; y++) {
+          if (voxels[x][z][y]) {
+            cubes.push({ x, z, y, color: voxels[x][z][y], depth: (x + z) * 10 + y });
+          }
+        }
+      }
+    }
+    cubes.sort((a, b) => a.depth - b.depth);
+
+    const drawCube = (x, z, y, color) => {
+      const gx = x - 1.5;
+      const gz = z - 1.5;
+      const p001 = iso(gx, gz, y + 1);
+      const p101 = iso(gx + 1, gz, y + 1);
+      const p111 = iso(gx + 1, gz + 1, y + 1);
+      const p011 = iso(gx, gz + 1, y + 1);
+      const p100 = iso(gx + 1, gz, y);
+      const p110 = iso(gx + 1, gz + 1, y);
+      const p010 = iso(gx, gz + 1, y);
+
+      const drawPoly = (pts, fill) => {
+        ctx.beginPath();
+        pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.px, p.py) : ctx.lineTo(p.px, p.py)));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(10, 16, 26, 0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      };
+
+      drawPoly([p001, p101, p111, p011], shadeHexColor(color, 1.04));
+      drawPoly([p011, p111, p110, p010], shadeHexColor(color, 0.82));
+      drawPoly([p101, p111, p110, p100], shadeHexColor(color, 0.64));
+    };
+
+    const drawArrow = () => {
+      let start, tip;
+      if (arrowDir === 0) {
+        start = iso(0, 2.55, 0.15);
+        tip = iso(0, 1.72, 0.15);
+      } else if (arrowDir === 1) {
+        start = iso(2.55, 0, 0.15);
+        tip = iso(1.72, 0, 0.15);
+      } else if (arrowDir === 2) {
+        start = iso(0, -2.55, 0.15);
+        tip = iso(0, -1.72, 0.15);
+      } else {
+        start = iso(-2.55, 0, 0.15);
+        tip = iso(-1.72, 0, 0.15);
+      }
+      const dx = tip.px - start.px;
+      const dy = tip.py - start.py;
+      const ang = Math.atan2(dy, dx);
+
+      ctx.save();
+      ctx.strokeStyle = '#ffd154';
+      ctx.fillStyle = '#ffd154';
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(start.px, start.py);
+      ctx.lineTo(tip.px, tip.py);
+      ctx.stroke();
+
+      const headLen = 11;
+      ctx.beginPath();
+      ctx.moveTo(tip.px, tip.py);
+      ctx.lineTo(tip.px - headLen * Math.cos(ang - 0.45), tip.py - headLen * Math.sin(ang - 0.45));
+      ctx.lineTo(tip.px - headLen * Math.cos(ang + 0.45), tip.py - headLen * Math.sin(ang + 0.45));
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.font = '700 11px Inter, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('VIEW', start.px, start.py + (start.py > cy ? 14 : -8));
+      ctx.restore();
+    };
+
+    if (arrowDir === 2 || arrowDir === 3) drawArrow();
+    cubes.forEach((c) => drawCube(c.x, c.z, c.y, c.color));
+    if (arrowDir === 0 || arrowDir === 1) drawArrow();
+  }
+
+  function renderPtOptionSvg(proj) {
+    let cells = '';
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        const x = 14 + c * 24;
+        const y = 14 + r * 24;
+        const col = proj[r][c];
+        if (col) {
+          cells += `<rect x="${x}" y="${y}" width="22" height="22" rx="3" fill="${col}" stroke="rgba(10,16,26,0.65)" stroke-width="1.5"/>`;
+        } else {
+          cells += `<rect x="${x}" y="${y}" width="22" height="22" rx="3" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>`;
+        }
+      }
+    }
+    return `<svg width="88" height="88" viewBox="0 0 98 98" aria-hidden="true">${cells}<line x1="12" y1="88" x2="86" y2="88" stroke="rgba(255,255,255,0.35)" stroke-width="2" stroke-linecap="round"/></svg>`;
+  }
+
+  function runNextPtTrial() {
+    clearPtTimers();
+    if (ptState.trialIndex >= ptState.trials.length) {
+      finishPtRun();
+      return;
+    }
+
+    ptState.phase = 'play';
+    const trial = ptState.trials[ptState.trialIndex];
+    const hitsSoFar = ptState.records.filter((r) => r.correct).length;
+    ptTrialPill.textContent = `Trial ${ptState.trialIndex + 1} / ${ptState.trials.length}`;
+    ptCorrectPill.textContent = String(hitsSoFar);
+
+    hideAllScreens();
+    ptScreenPlay.classList.remove('hidden');
+    renderPtIsometricCanvas(trial.voxels, trial.arrowDir);
+
+    ptChoicesGrid.innerHTML = '';
+    trial.options.forEach((opt, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'spatial-choice-btn';
+      btn.innerHTML = `<span class="spatial-choice-num">${idx + 1}</span>${renderPtOptionSvg(opt.proj)}`;
+      btn.setAttribute('aria-label', `Option ${idx + 1}`);
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        handlePtChoice(idx);
+      });
+      ptChoicesGrid.appendChild(btn);
+    });
+
+    ptState.stimulusTs = performance.now();
+  }
+
+  function handlePtChoice(idx) {
+    if (activeTask !== 'perspectivetaking' || ptState.phase !== 'play') return;
+    const trial = ptState.trials[ptState.trialIndex];
+    const opt = trial && trial.options[idx];
+    if (!opt) return;
+
+    const rtMs = Math.max(120, Math.round(performance.now() - ptState.stimulusTs));
+    ptState.records.push({ correct: opt.isCorrect, rtMs });
+    playChimpTone(opt.isCorrect ? 'pick' : 'error', opt.isCorrect ? 8 : 1);
+
+    ptState.trialIndex += 1;
+    runNextPtTrial();
+  }
+
+  function finishPtRun() {
+    clearPtTimers();
+    ptState.phase = 'results';
+    const total = ptState.records.length;
+    const hits = ptState.records.filter((r) => r.correct).length;
+    const accPct = total > 0 ? (hits / total) * 100 : 0;
+    const meanRt = total > 0
+      ? Math.round(ptState.records.reduce((a, r) => a + r.rtMs, 0) / total)
+      : 0;
+    const binIdx = Math.max(0, Math.min(perspectiveTakingAccCounts.length - 1, Math.floor((accPct - 25) / 5)));
+    const pct = computePercentileFromCounts(perspectiveTakingAccCounts, binIdx);
+
+    ptResAcc.textContent = `${accPct.toFixed(1)}%`;
+    ptResPercentile.innerHTML = formatPercentileHtml(pct, accPct >= 99.9);
+    ptResRt.textContent = `${meanRt.toLocaleString()} ms`;
+    ptResHits.textContent = `${hits} / ${total}`;
+    ptResScore.textContent = `${Math.round(accPct)} / 100`;
+
+    const ptRating = renderBragRatingCard('pt-brag-card', {
+      pct,
+      accPct,
+      baselineVal: meanRt,
+      fastVal: 1800,
+      slowVal: 6000,
+      speedLabel: `Mean RT (${meanRt} ms)`
+    });
+    saveTaskRunRating('perspectivetaking', ptRating);
+
+    recordTaskScore('perspectivetaking', `${accPct.toFixed(0)}% (${hits}/${total})`, pct, accPct, false);
+    renderPtStatsChart(accPct);
+
+    hideAllScreens();
+    ptScreenResults.classList.remove('hidden');
+    ptRunAgainBtn.focus();
+  }
+
+  function startNewPtRun() {
+    clearPtTimers();
+    ptState.trialIndex = 0;
+    ptState.trials = buildPtTrials();
+    ptState.records = [];
+    runNextPtTrial();
+  }
+
+  function resetPtToStart() {
+    clearPtTimers();
+    ptState.phase = 'start';
+    ptState.trialIndex = 0;
+    ptState.records = [];
+    hideAllScreens();
+    ptScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     PAPER FOLDING (ORIGAMI) IMPLEMENTATION
+     ========================================================= */
+  const PF_FOLD_LIBRARY = [
+    {
+      folds: [
+        { a: 1, b: 0, c: -3, keepSign: 1, x1: 3, y1: 0, x2: 3, y2: 6, ax: 1.4, ay: 3, bx: 4.6, by: 3 },
+        { a: 0, b: 1, c: -3, keepSign: 1, x1: 0, y1: 3, x2: 6, y2: 3, ax: 4.5, ay: 1.4, bx: 4.5, by: 4.6 }
+      ],
+      punches: [[4.5, 4.5]]
+    },
+    {
+      folds: [
+        { a: 0, b: 1, c: -3, keepSign: -1, x1: 0, y1: 3, x2: 6, y2: 3, ax: 3, ay: 4.6, bx: 3, by: 1.4 },
+        { a: 1, b: 0, c: -3, keepSign: -1, x1: 3, y1: 0, x2: 3, y2: 6, ax: 4.6, ay: 1.5, bx: 1.4, by: 1.5 }
+      ],
+      punches: [[1.2, 1.2]]
+    },
+    {
+      folds: [
+        { a: 1, b: -1, c: 0, keepSign: 1, x1: 0, y1: 0, x2: 6, y2: 6, ax: 1.6, ay: 4.2, bx: 4.2, by: 1.6 },
+        { a: 1, b: 1, c: -6, keepSign: -1, x1: 0, y1: 6, x2: 6, y2: 0, ax: 4.4, ay: 4.4, bx: 2.2, by: 2.2 }
+      ],
+      punches: [[3.5, 1.0]]
+    },
+    {
+      folds: [
+        { a: 1, b: 1, c: -6, keepSign: 1, x1: 0, y1: 6, x2: 6, y2: 0, ax: 1.6, ay: 1.6, bx: 4.0, by: 4.0 },
+        { a: 1, b: -1, c: 0, keepSign: -1, x1: 0, y1: 0, x2: 6, y2: 6, ax: 4.6, ay: 2.2, bx: 2.2, by: 4.6 }
+      ],
+      punches: [[2.2, 4.6]]
+    },
+    {
+      folds: [
+        { a: 1, b: 0, c: -3, keepSign: 1, x1: 3, y1: 0, x2: 3, y2: 6, ax: 1.4, ay: 3, bx: 4.6, by: 3 },
+        { a: 0, b: 1, c: -3, keepSign: 1, x1: 0, y1: 3, x2: 6, y2: 3, ax: 4.5, ay: 1.4, bx: 4.5, by: 4.6 },
+        { a: 1, b: 0, c: -4.5, keepSign: 1, x1: 4.5, y1: 3, x2: 4.5, y2: 6, ax: 3.6, ay: 4.5, bx: 5.4, by: 4.5 }
+      ],
+      punches: [[5.25, 4.5]]
+    },
+    {
+      folds: [
+        { a: 0, b: 1, c: -3, keepSign: 1, x1: 0, y1: 3, x2: 6, y2: 3, ax: 3, ay: 1.4, bx: 3, by: 4.6 },
+        { a: 1, b: 0, c: -3, keepSign: -1, x1: 3, y1: 0, x2: 3, y2: 6, ax: 4.6, ay: 4.5, bx: 1.4, by: 4.5 },
+        { a: 0, b: 1, c: -4.5, keepSign: -1, x1: 0, y1: 4.5, x2: 3, y2: 4.5, ax: 1.5, ay: 5.3, bx: 1.5, by: 3.7 }
+      ],
+      punches: [[1.5, 3.75]]
+    },
+    {
+      folds: [
+        { a: 1, b: 0, c: -3, keepSign: -1, x1: 3, y1: 0, x2: 3, y2: 6, ax: 4.6, ay: 3, bx: 1.4, by: 3 },
+        { a: 0, b: 1, c: -3, keepSign: 1, x1: 0, y1: 3, x2: 6, y2: 3, ax: 1.5, ay: 1.4, bx: 1.5, by: 4.6 }
+      ],
+      punches: [[1.1, 4.9], [2.1, 3.9]]
+    },
+    {
+      folds: [
+        { a: 1, b: -1, c: 0, keepSign: -1, x1: 0, y1: 0, x2: 6, y2: 6, ax: 4.4, ay: 1.6, bx: 1.6, by: 4.4 },
+        { a: 0, b: 1, c: -3, keepSign: 1, x1: 0, y1: 3, x2: 6, y2: 3, ax: 1.5, ay: 1.4, bx: 1.5, by: 4.6 }
+      ],
+      punches: [[1.5, 4.7]]
+    },
+    {
+      folds: [
+        { a: 1, b: 0, c: -3, keepSign: 1, x1: 3, y1: 0, x2: 3, y2: 6, ax: 1.4, ay: 3, bx: 4.6, by: 3 },
+        { a: 1, b: 1, c: -6, keepSign: 1, x1: 3, y1: 3, x2: 6, y2: 0, ax: 3.8, ay: 1.4, bx: 5.0, by: 2.6 }
+      ],
+      punches: [[5.1, 4.5]]
+    },
+    {
+      folds: [
+        { a: 0, b: 1, c: -3, keepSign: -1, x1: 0, y1: 3, x2: 6, y2: 3, ax: 3, ay: 4.6, bx: 3, by: 1.4 },
+        { a: 1, b: 0, c: -3, keepSign: 1, x1: 3, y1: 0, x2: 3, y2: 6, ax: 1.4, ay: 1.5, bx: 4.6, by: 1.5 },
+        { a: 1, b: -1, c: -3, keepSign: -1, x1: 3, y1: 0, x2: 6, y2: 3, ax: 5.0, ay: 0.9, bx: 4.0, by: 2.0 }
+      ],
+      punches: [[3.9, 2.1]]
+    }
+  ];
+
+  function reflectPtAcrossLine(pt, fold) {
+    const [x, y] = pt;
+    const denom = fold.a * fold.a + fold.b * fold.b;
+    const d = (fold.a * x + fold.b * y + fold.c) / denom;
+    return [x - 2 * fold.a * d, y - 2 * fold.b * d];
+  }
+
+  function clipPolygonHalfPlane(poly, fold) {
+    if (poly.length === 0) return [];
+    const evalSide = ([x, y]) => (fold.a * x + fold.b * y + fold.c) * fold.keepSign;
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const curr = poly[i];
+      const prev = poly[(i + poly.length - 1) % poly.length];
+      const dc = evalSide(curr);
+      const dp = evalSide(prev);
+      const inCurr = dc >= -1e-6;
+      const inPrev = dp >= -1e-6;
+      if (inCurr !== inPrev) {
+        const t = dp / (dp - dc);
+        out.push([prev[0] + t * (curr[0] - prev[0]), prev[1] + t * (curr[1] - prev[1])]);
+      }
+      if (inCurr) out.push(curr);
+    }
+    return out;
+  }
+
+  function dedupePfHoles(holes) {
+    const out = [];
+    for (const h of holes) {
+      if (h[0] <= 0.05 || h[0] >= 5.95 || h[1] <= 0.05 || h[1] >= 5.95) continue;
+      if (!out.some((e) => Math.hypot(e[0] - h[0], e[1] - h[1]) < 0.25)) {
+        out.push([Number(h[0].toFixed(2)), Number(h[1].toFixed(2))]);
+      }
+    }
+    return out.sort((a, b) => (a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]));
+  }
+
+  function unfoldPfHoles(punches, folds) {
+    let holes = punches.map((p) => p.slice());
+    for (let i = folds.length - 1; i >= 0; i--) {
+      const f = folds[i];
+      const next = [];
+      for (const h of holes) {
+        next.push(h);
+        next.push(reflectPtAcrossLine(h, f));
+      }
+      holes = next;
+    }
+    return dedupePfHoles(holes);
+  }
+
+  function buildPfTrials() {
+    const shuffled = PF_FOLD_LIBRARY.slice().sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, pfState.totalTrials).map((item) => {
+      const folds = item.folds;
+      const punches = item.punches;
+      const correctHoles = unfoldPfHoles(punches, folds);
+      const correctKey = JSON.stringify(correctHoles);
+
+      const candidateDistractors = [
+        unfoldPfHoles(punches, folds.slice(1)),
+        unfoldPfHoles(punches, folds.slice(0, -1)),
+        dedupePfHoles(correctHoles.map(([x, y]) => [6 - y, x])),
+        dedupePfHoles(correctHoles.map(([x, y]) => [x, 6 - y])),
+        dedupePfHoles(correctHoles.map(([x, y]) => [6 - x, y])),
+        dedupePfHoles([...correctHoles.slice(0, -1), [3, 3]]),
+        unfoldPfHoles(punches.map(([x, y]) => [Math.min(5.6, Math.max(0.4, x + 0.7)), y]), folds)
+      ];
+
+      const uniqueDistractors = [];
+      const seen = new Set([correctKey]);
+      for (const cand of candidateDistractors) {
+        if (cand.length === 0) continue;
+        const key = JSON.stringify(cand);
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniqueDistractors.push(cand);
+          if (uniqueDistractors.length === 3) break;
+        }
+      }
+      while (uniqueDistractors.length < 3) {
+        const extra = dedupePfHoles([
+          ...correctHoles,
+          [1 + Math.floor(Math.random() * 4) + 0.5, 1 + Math.floor(Math.random() * 4) + 0.5]
+        ]);
+        const key = JSON.stringify(extra);
+        if (!seen.has(key)) {
+          seen.add(key);
+          uniqueDistractors.push(extra);
+        }
+      }
+
+      const options = [
+        { holes: correctHoles, isCorrect: true },
+        ...uniqueDistractors.map((holes) => ({ holes, isCorrect: false }))
+      ].sort(() => Math.random() - 0.5);
+
+      return { folds, punches, options };
+    });
+  }
+
+  function renderPfSequence(folds, punches) {
+    if (!pfSequenceWrap) return;
+    const scale = (v) => 10 + (v / 6) * 70;
+    let poly = [[0, 0], [6, 0], [6, 6], [0, 6]];
+    const stepsHtml = [];
+
+    folds.forEach((f, idx) => {
+      const ptsStr = poly.map(([x, y]) => `${scale(x).toFixed(1)},${scale(y).toFixed(1)}`).join(' ');
+      const x1 = scale(f.x1), y1 = scale(f.y1), x2 = scale(f.x2), y2 = scale(f.y2);
+      const ax = scale(f.ax), ay = scale(f.ay), bx = scale(f.bx), by = scale(f.by);
+      const ang = Math.atan2(by - ay, bx - ax);
+      const hx1 = bx - 6 * Math.cos(ang - 0.5);
+      const hy1 = by - 6 * Math.sin(ang - 0.5);
+      const hx2 = bx - 6 * Math.cos(ang + 0.5);
+      const hy2 = by - 6 * Math.sin(ang + 0.5);
+
+      stepsHtml.push(`
+        <div class="pf-step-card">
+          <div class="pf-step-label">Fold ${idx + 1}</div>
+          <svg width="88" height="88" viewBox="0 0 90 90" aria-hidden="true">
+            <rect x="10" y="10" width="70" height="70" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="3 3"/>
+            <polygon points="${ptsStr}" fill="rgba(56,189,248,0.22)" stroke="#e2e8f0" stroke-width="1.8" stroke-linejoin="round"/>
+            <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffd154" stroke-width="1.8" stroke-dasharray="4 3"/>
+            <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#ffd154" stroke-width="1.8" stroke-linecap="round"/>
+            <polygon points="${bx},${by} ${hx1.toFixed(1)},${hy1.toFixed(1)} ${hx2.toFixed(1)},${hy2.toFixed(1)}" fill="#ffd154"/>
+          </svg>
+        </div>
+        <div class="pf-step-arrow" aria-hidden="true">→</div>
+      `);
+      poly = clipPolygonHalfPlane(poly, f);
+    });
+
+    const finalPts = poly.map(([x, y]) => `${scale(x).toFixed(1)},${scale(y).toFixed(1)}`).join(' ');
+    const punchSvg = punches.map(([px, py]) =>
+      `<circle cx="${scale(px).toFixed(1)}" cy="${scale(py).toFixed(1)}" r="4.5" fill="#0b1120" stroke="#ffd154" stroke-width="1.8"/>`
+    ).join('');
+
+    stepsHtml.push(`
+      <div class="pf-step-card">
+        <div class="pf-step-label">Punch</div>
+        <svg width="88" height="88" viewBox="0 0 90 90" aria-hidden="true">
+          <rect x="10" y="10" width="70" height="70" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="3 3"/>
+          <polygon points="${finalPts}" fill="rgba(56,189,248,0.28)" stroke="#e2e8f0" stroke-width="1.8" stroke-linejoin="round"/>
+          ${punchSvg}
+        </svg>
+      </div>
+    `);
+
+    pfSequenceWrap.innerHTML = stepsHtml.join('');
+  }
+
+  function renderPfOptionSvg(holes) {
+    const scale = (v) => 12 + (v / 6) * 74;
+    const circles = holes.map(([x, y]) =>
+      `<circle cx="${scale(x).toFixed(1)}" cy="${scale(y).toFixed(1)}" r="4.4" fill="#0b1120" stroke="#ffffff" stroke-width="1.4"/>`
+    ).join('');
+    return `
+      <svg width="88" height="88" viewBox="0 0 98 98" aria-hidden="true">
+        <rect x="12" y="12" width="74" height="74" rx="2" fill="rgba(226,232,240,0.92)" stroke="#ffffff" stroke-width="1.5"/>
+        <line x1="49" y1="12" x2="49" y2="86" stroke="rgba(15,23,42,0.14)" stroke-width="1" stroke-dasharray="2 2"/>
+        <line x1="12" y1="49" x2="86" y2="49" stroke="rgba(15,23,42,0.14)" stroke-width="1" stroke-dasharray="2 2"/>
+        ${circles}
+      </svg>
+    `;
+  }
+
+  function runNextPfTrial() {
+    clearPfTimers();
+    if (pfState.trialIndex >= pfState.trials.length) {
+      finishPfRun();
+      return;
+    }
+
+    pfState.phase = 'play';
+    const trial = pfState.trials[pfState.trialIndex];
+    const hitsSoFar = pfState.records.filter((r) => r.correct).length;
+    pfTrialPill.textContent = `Trial ${pfState.trialIndex + 1} / ${pfState.trials.length}`;
+    pfCorrectPill.textContent = String(hitsSoFar);
+
+    hideAllScreens();
+    pfScreenPlay.classList.remove('hidden');
+    renderPfSequence(trial.folds, trial.punches);
+
+    pfChoicesGrid.innerHTML = '';
+    trial.options.forEach((opt, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'spatial-choice-btn';
+      btn.innerHTML = `<span class="spatial-choice-num">${idx + 1}</span>${renderPfOptionSvg(opt.holes)}`;
+      btn.setAttribute('aria-label', `Option ${idx + 1}`);
+      btn.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        handlePfChoice(idx);
+      });
+      pfChoicesGrid.appendChild(btn);
+    });
+
+    pfState.stimulusTs = performance.now();
+  }
+
+  function handlePfChoice(idx) {
+    if (activeTask !== 'paperfolding' || pfState.phase !== 'play') return;
+    const trial = pfState.trials[pfState.trialIndex];
+    const opt = trial && trial.options[idx];
+    if (!opt) return;
+
+    const rtMs = Math.max(120, Math.round(performance.now() - pfState.stimulusTs));
+    pfState.records.push({ correct: opt.isCorrect, rtMs });
+    playChimpTone(opt.isCorrect ? 'pick' : 'error', opt.isCorrect ? 8 : 1);
+
+    pfState.trialIndex += 1;
+    runNextPfTrial();
+  }
+
+  function finishPfRun() {
+    clearPfTimers();
+    pfState.phase = 'results';
+    const total = pfState.records.length;
+    const hits = pfState.records.filter((r) => r.correct).length;
+    const accPct = total > 0 ? (hits / total) * 100 : 0;
+    const meanRt = total > 0
+      ? Math.round(pfState.records.reduce((a, r) => a + r.rtMs, 0) / total)
+      : 0;
+    const binIdx = Math.max(0, Math.min(paperFoldingAccCounts.length - 1, Math.floor((accPct - 25) / 5)));
+    const pct = computePercentileFromCounts(paperFoldingAccCounts, binIdx);
+
+    pfResAcc.textContent = `${accPct.toFixed(1)}%`;
+    pfResPercentile.innerHTML = formatPercentileHtml(pct, accPct >= 99.9);
+    pfResRt.textContent = `${meanRt.toLocaleString()} ms`;
+    pfResHits.textContent = `${hits} / ${total}`;
+    pfResScore.textContent = `${Math.round(accPct)} / 100`;
+
+    const pfRating = renderBragRatingCard('pf-brag-card', {
+      pct,
+      accPct,
+      baselineVal: meanRt,
+      fastVal: 2200,
+      slowVal: 7000,
+      speedLabel: `Mean RT (${meanRt} ms)`
+    });
+    saveTaskRunRating('paperfolding', pfRating);
+
+    recordTaskScore('paperfolding', `${accPct.toFixed(0)}% (${hits}/${total})`, pct, accPct, false);
+    renderPfStatsChart(accPct);
+
+    hideAllScreens();
+    pfScreenResults.classList.remove('hidden');
+    pfRunAgainBtn.focus();
+  }
+
+  function startNewPfRun() {
+    clearPfTimers();
+    pfState.trialIndex = 0;
+    pfState.trials = buildPfTrials();
+    pfState.records = [];
+    runNextPfTrial();
+  }
+
+  function resetPfToStart() {
+    clearPfTimers();
+    pfState.phase = 'start';
+    pfState.trialIndex = 0;
+    pfState.records = [];
+    hideAllScreens();
+    pfScreenStart.classList.remove('hidden');
+  }
+
+  /* =========================================================
+     TEMPORAL REPRODUCTION (INTERVAL TIMING) IMPLEMENTATION
+     ========================================================= */
+  const TR_INTERVAL_POOL = [600, 700, 800, 880, 950, 980, 1300, 1700, 2100, 2500, 3000, 3400];
+
+  function startTrDistractors() {
+    if (trState.distractorInterval !== null) clearTimeout(trState.distractorInterval);
+    let lastVal = '';
+    const scheduleNext = () => {
+      if (trDistractorDigit) {
+        let next = String(Math.floor(Math.random() * 100));
+        while (next === lastVal) {
+          next = String(Math.floor(Math.random() * 100));
+        }
+        lastVal = next;
+        trDistractorDigit.textContent = next;
+      }
+      const r = Math.random();
+      const jitterMs = r < 0.45
+        ? 70 + Math.floor(Math.random() * 140)
+        : r < 0.8
+          ? 220 + Math.floor(Math.random() * 430)
+          : 700 + Math.floor(Math.random() * 550);
+      trState.distractorInterval = setTimeout(scheduleNext, jitterMs);
+    };
+    scheduleNext();
+  }
+
+  function stopTrDistractors() {
+    if (trState.distractorInterval !== null) {
+      clearTimeout(trState.distractorInterval);
+      trState.distractorInterval = null;
+    }
+    if (trDistractorDigit) trDistractorDigit.textContent = '';
+  }
+
+  function renderTrLogList() {
+    const targets = [trLogList, trResLogList].filter(Boolean);
+    if (targets.length === 0) return;
+    const html = trState.records.length === 0
+      ? '<div class="tr-log-empty">No trials recorded yet.</div>'
+      : trState.records
+        .map((r, idx) => {
+          const errColor = r.absErrPct <= 12 ? '#4ade80' : r.absErrPct <= 25 ? 'var(--accent-highlight)' : '#ff8082';
+          const sign = r.signedBiasMs >= 0 ? '+' : '';
+          return `
+            <div class="tr-log-row">
+              <span style="opacity:0.6;font-weight:700;">#${idx + 1}</span>
+              <span style="color:rgba(255,255,255,0.82);">${r.targetMs} → <strong>${r.heldMs} ms</strong></span>
+              <span style="color:${errColor};font-weight:700;">${sign}${r.signedBiasMs} ms</span>
+            </div>
+          `;
+        })
+        .reverse()
+        .join('');
+    targets.forEach((el) => {
+      el.innerHTML = html;
+    });
+  }
+
+  function runNextTrTrial() {
+    clearTrTimers();
+    if (trState.trialIndex >= trState.intervals.length) {
+      finishTrRun();
+      return;
+    }
+
+    const targetMs = trState.intervals[trState.trialIndex];
+    trState.phase = 'encode';
+    trState.isHolding = false;
+    trState.holdStartTs = 0;
+
+    trTrialPill.textContent = `Trial ${trState.trialIndex + 1} / ${trState.intervals.length}`;
+    trCueOrb.classList.remove('holding');
+    trCueOrb.classList.add('encoding');
+    trCueOrb.disabled = true;
+
+    hideAllScreens();
+    trScreenPlay.classList.remove('hidden');
+    startTrDistractors();
+    playChimpTone('pick', 6);
+
+    scheduleTrTimer(() => {
+      if (activeTask !== 'temporalreproduction' || trState.phase !== 'encode') return;
+      trState.phase = 'delay';
+      trCueOrb.classList.remove('encoding');
+
+      scheduleTrTimer(() => {
+        if (activeTask !== 'temporalreproduction' || trState.phase !== 'delay') return;
+        trState.phase = 'repro';
+        trCueOrb.disabled = false;
+      }, 650);
+    }, targetMs);
+  }
+
+  function beginTrHold() {
+    if (activeTask !== 'temporalreproduction' || trState.phase !== 'repro' || trState.isHolding) return;
+    trState.isHolding = true;
+    trState.holdStartTs = performance.now();
+    trCueOrb.classList.add('holding');
+    playChimpTone('pick', 6);
+  }
+
+  function endTrHold() {
+    if (activeTask !== 'temporalreproduction' || trState.phase !== 'repro' || !trState.isHolding) return;
+    const heldMs = Math.max(1, Math.round(performance.now() - trState.holdStartTs));
+    trState.isHolding = false;
+    trCueOrb.classList.remove('holding');
+
+    if (heldMs < 120) {
+      return;
+    }
+
+    stopTrDistractors();
+    trCueOrb.disabled = true;
+    const targetMs = trState.intervals[trState.trialIndex];
+    const absErrPct = (Math.abs(heldMs - targetMs) / targetMs) * 100;
+    const signedBiasMs = heldMs - targetMs;
+    const ratio = heldMs / targetMs;
+
+    trState.records.push({ targetMs, heldMs, absErrPct, signedBiasMs, ratio });
+    renderTrLogList();
+    playChimpTone('pick', 6);
+
+    trState.trialIndex += 1;
+    trState.phase = 'delay';
+    scheduleTrTimer(runNextTrTrial, 380);
+  }
+
+  function finishTrRun() {
+    clearTrTimers();
+    trState.phase = 'results';
+
+    const recs = trState.records;
+    const n = recs.length;
+    const meanErrPct = n > 0 ? recs.reduce((a, r) => a + r.absErrPct, 0) / n : 0;
+    const ratios = recs.map((r) => r.ratio);
+    const meanRatio = n > 0 ? ratios.reduce((a, v) => a + v, 0) / n : 1;
+    const ratioSd = n > 1
+      ? Math.sqrt(ratios.reduce((a, v) => a + (v - meanRatio) ** 2, 0) / (n - 1))
+      : 0;
+    const cv = meanRatio > 0 ? ratioSd / meanRatio : 0;
+
+    const subRecs = recs.filter((r) => r.targetMs < 1000);
+    const supraRecs = recs.filter((r) => r.targetMs >= 1000);
+    const subErr = subRecs.length > 0 ? subRecs.reduce((a, r) => a + r.absErrPct, 0) / subRecs.length : 0;
+    const supraErr = supraRecs.length > 0 ? supraRecs.reduce((a, r) => a + r.absErrPct, 0) / supraRecs.length : 0;
+    const meanBiasMs = n > 0 ? Math.round(recs.reduce((a, r) => a + r.signedBiasMs, 0) / n) : 0;
+
+    const pct = computeLowerIsBetterPercentile(temporalReproErrorCounts, meanErrPct, 0, 3.5);
+
+    trResErr.textContent = `${meanErrPct.toFixed(1)}%`;
+    trResPercentile.innerHTML = formatPercentileHtml(pct, meanErrPct < 4.5);
+    trResCv.textContent = cv.toFixed(2);
+    trResSub.textContent = `${subErr.toFixed(1)}%`;
+    trResSupra.textContent = `${supraErr.toFixed(1)}%`;
+    trResBias.textContent = `${meanBiasMs >= 0 ? '+' : ''}${meanBiasMs} ms`;
+
+    recordTaskScore('temporalreproduction', `${meanErrPct.toFixed(1)}% err (CV ${cv.toFixed(2)})`, pct, meanErrPct, true);
+    renderTrStatsChart(meanErrPct);
+
+    hideAllScreens();
+    trScreenResults.classList.remove('hidden');
+    trRunAgainBtn.focus();
+  }
+
+  function startNewTrRun() {
+    clearTrTimers();
+    trState.trialIndex = 0;
+    trState.intervals = TR_INTERVAL_POOL.slice().sort(() => Math.random() - 0.5);
+    trState.records = [];
+    renderTrLogList();
+    runNextTrTrial();
+  }
+
+  function resetTrToStart() {
+    clearTrTimers();
+    trState.phase = 'start';
+    trState.trialIndex = 0;
+    trState.isHolding = false;
+    trState.records = [];
+    renderTrLogList();
+    hideAllScreens();
+    trScreenStart.classList.remove('hidden');
   }
 
   /* =========================================================
@@ -12550,6 +13691,48 @@
       return;
     }
 
+    if (activeTask === 'perspectivetaking') {
+      if (e.repeat) return;
+      if (ptState.phase === 'play') {
+        const d = Number(e.key);
+        if (d >= 1 && d <= 4) {
+          e.preventDefault();
+          handlePtChoice(d - 1);
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (ptState.phase === 'start' || ptState.phase === 'results')) {
+        e.preventDefault();
+        startNewPtRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'paperfolding') {
+      if (e.repeat) return;
+      if (pfState.phase === 'play') {
+        const d = Number(e.key);
+        if (d >= 1 && d <= 4) {
+          e.preventDefault();
+          handlePfChoice(d - 1);
+        }
+      } else if ((e.key === 'Enter' || e.key === ' ') && (pfState.phase === 'start' || pfState.phase === 'results')) {
+        e.preventDefault();
+        startNewPfRun();
+      }
+      return;
+    }
+
+    if (activeTask === 'temporalreproduction') {
+      if (e.repeat) return;
+      if (trState.phase === 'repro' && e.key === ' ') {
+        e.preventDefault();
+        beginTrHold();
+      } else if ((e.key === 'Enter' || e.key === ' ') && (trState.phase === 'start' || trState.phase === 'results')) {
+        e.preventDefault();
+        startNewTrRun();
+      }
+      return;
+    }
+
     if (chimpState.phase === 'intermission') {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
@@ -12957,6 +14140,9 @@
     else if (activeTask === 'hick') resetHkToStart();
     else if (activeTask === 'bart') resetBartToStart();
     else if (activeTask === 'shepardmetzler') resetSm3ToStart();
+    else if (activeTask === 'perspectivetaking') resetPtToStart();
+    else if (activeTask === 'paperfolding') resetPfToStart();
+    else if (activeTask === 'temporalreproduction') resetTrToStart();
     else resetBmtToStart();
   }
 
@@ -13460,6 +14646,27 @@
   sm3RunAgainBtn.addEventListener('click', startNewSm3Run);
   sm3SameBtn.addEventListener('click', () => handleSm3Choice(false));
   sm3MirrorBtn.addEventListener('click', () => handleSm3Choice(true));
+
+  if (ptStartBtn) ptStartBtn.addEventListener('click', startNewPtRun);
+  if (ptRunAgainBtn) ptRunAgainBtn.addEventListener('click', startNewPtRun);
+  if (pfStartBtn) pfStartBtn.addEventListener('click', startNewPfRun);
+  if (pfRunAgainBtn) pfRunAgainBtn.addEventListener('click', startNewPfRun);
+  if (trStartBtn) trStartBtn.addEventListener('click', startNewTrRun);
+  if (trRunAgainBtn) trRunAgainBtn.addEventListener('click', startNewTrRun);
+  if (trCueOrb) {
+    trCueOrb.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (trCueOrb.disabled) return;
+      e.preventDefault();
+      try { trCueOrb.setPointerCapture(e.pointerId); } catch (_) {}
+      beginTrHold();
+    });
+    trCueOrb.addEventListener('pointerup', (e) => {
+      e.preventDefault();
+      endTrHold();
+    });
+    trCueOrb.addEventListener('pointercancel', endTrHold);
+  }
   if (bmtCanvas) {
     let leftTouchId = null;
     let rightTouchId = null;
@@ -13533,6 +14740,10 @@
     bmtCanvas.addEventListener('touchcancel', handleBmtTouches, { passive: false });
   }
   window.addEventListener('keyup', (e) => {
+    if (activeTask === 'temporalreproduction' && e.key === ' ') {
+      e.preventDefault();
+      endTrHold();
+    }
     const k = e.key.toLowerCase();
     if (k === 'w' || k === 'a' || k === 's' || k === 'd') {
       bmtState.keys[k] = false;
@@ -13730,6 +14941,7 @@
      INITIALIZE APP
      ========================================================= */
   loadFullVerbalDictionary();
+  switchTask(loadSavedActiveTask());
   renderTaskDropdownLists('');
   applyTheme(prefs.theme, prefs.customCanvasColor, prefs.customAccentColor);
   updateSoundUI();
@@ -13766,6 +14978,9 @@
   renderHkStatsChart();
   renderBartStatsChart();
   renderSm3StatsChart();
+  renderPtStatsChart();
+  renderPfStatsChart();
+  renderTrStatsChart();
   updateChimpBoardDimensions();
   updateVisualBoardDimensions();
   updateSequenceBoardDimensions();
