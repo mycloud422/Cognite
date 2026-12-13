@@ -4068,7 +4068,7 @@
           <div class="task-dropdown bm-game-dropdown" id="bm-game-dropdown">
             <button type="button" class="task-dropdown-trigger" id="bm-game-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
               <span class="task-dropdown-trigger-left">
-                <span class="task-trigger-num">#${selectedTask.number}</span>
+                <span class="task-trigger-num">${formatTaskNum(selectedTask.number)}</span>
                 <span class="task-trigger-body">
                   <span style="font-size:0.84rem;font-weight:700;line-height:1.15;color:var(--text-pure);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">${selectedTask.name}</span>
                   <span style="font-size:0.68rem;font-weight:500;line-height:1.15;color:rgba(255,255,255,0.56);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;">${selectedTask.tag}</span>
@@ -11009,6 +11009,7 @@
     const trial = hkState.trials[hkState.trialIndex];
     hkState.activeKeySet = trial.keys;
     hkState.targetKey = trial.targetKey;
+    hkState.trialHadError = false;
     hkTrialPill.textContent = `Trial ${hkState.trialIndex + 1} / ${hkState.totalTrials}`;
     hkBitsPill.textContent = `${trial.nChoices} Choices (${trial.bits} bit${trial.bits > 1 ? 's' : ''})`;
 
@@ -11045,30 +11046,36 @@
 
   function handleHkInput(keyUpper) {
     if (activeTask !== 'hick' || hkState.phase !== 'stimulus') return;
-    if (!hkState.activeKeySet.includes(keyUpper)) return;
+    if (!HK_SETS[8].includes(keyUpper)) return;
+
+    const trial = hkState.trials[hkState.trialIndex];
+    if (keyUpper !== trial.targetKey) {
+      hkState.trialHadError = true;
+      playChimpTone('error', 3);
+      const wrongBtn = hkPadsRow.querySelector(`[data-hk-key="${keyUpper}"]`);
+      if (wrongBtn) {
+        wrongBtn.classList.add('wrong');
+        scheduleHkTimer(() => wrongBtn.classList.remove('wrong'), 220);
+      }
+      hkBannerKicker.textContent = `WRONG KEY (${keyUpper}) · PRESS ${trial.targetKey}`;
+      return;
+    }
 
     const rtMs = Math.max(0, performance.now() - hkState.stimulusTs);
-    const trial = hkState.trials[hkState.trialIndex];
-    const correct = keyUpper === trial.targetKey;
     hkState.phase = 'transition';
-
-    playChimpTone(correct ? 'pick' : 'error', correct ? 7 : 3);
-    if (!correct) {
-      const wrongBtn = hkPadsRow.querySelector(`[data-hk-key="${keyUpper}"]`);
-      if (wrongBtn) wrongBtn.classList.add('wrong');
-    }
+    playChimpTone('pick', 7);
 
     hkState.records.push({
       bits: trial.bits,
       rtMs,
-      correct
+      correct: !hkState.trialHadError
     });
 
     hkState.trialIndex += 1;
     scheduleHkTimer(() => {
       if (activeTask !== 'hick') return;
       runNextHkTrial();
-    }, correct ? 140 : 320);
+    }, 140);
   }
 
   function finishHkRun() {
@@ -11076,7 +11083,7 @@
     hkState.phase = 'results';
 
     const meanForBits = (b) => {
-      const ok = hkState.records.filter((r) => r.bits === b && r.correct && r.rtMs >= 120);
+      const ok = hkState.records.filter((r) => r.bits === b && r.rtMs >= 120);
       return ok.length > 0 ? ok.reduce((a, r) => a + r.rtMs, 0) / ok.length : null;
     };
 
@@ -12136,7 +12143,7 @@
     if (activeTask === 'hick') {
       if (e.repeat) return;
       const kUp = e.key.toUpperCase();
-      if (hkState.phase === 'stimulus' && hkState.activeKeySet.includes(kUp)) {
+      if (hkState.phase === 'stimulus' && HK_SETS[8].includes(kUp)) {
         e.preventDefault();
         handleHkInput(kUp);
       } else if ((e.key === 'Enter' || e.key === ' ') && (hkState.phase === 'start' || hkState.phase === 'results')) {
