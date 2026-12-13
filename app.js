@@ -118,6 +118,7 @@
     vmStartLevel: 1,
     nmStartLevel: 1,
     smStartLevel: 1,
+    rtDelayMs: 18,
     fkMode: 'quick',
     fkPauseMs: 300,
     pcMode: 'quick',
@@ -170,12 +171,8 @@
     26, 33, 17, 16, 13, 18, 11, 6, 4, 0                     // 200–290
   ];
 
-  const reactionTimeCounts = [
-    32, 22, 18, 7, 80, 690, 4593, 12677, 15342, 14149, // 0–225 ms
-    9769, 5539, 2813, 1597, 925, 640, 424, 273, 231, 164, // 250–475 ms
-    130, 108, 94, 94, 67, 48, 55, 57, 36, 41,           // 500–725 ms
-    28, 36, 34, 21, 26, 18, 25, 20, 17, 0               // 750–975 ms
-  ];
+  // True physiological adult simple RT norms (Woods et al., 2015: M = 213 ms after removing hardware latency, SD = 28 ms)
+  const reactionTimeCounts = buildGaussianCounts(16, 100, 15, 213, 28, 1240);
 
   function buildGaussianCounts(numBins, start, step, mean, sd, peak = 1240) {
     const raw = [];
@@ -467,16 +464,7 @@
   }
 
   function computeReactionTimePercentile(meanMs) {
-    const totalSamples = reactionTimeCounts.reduce((acc, c) => acc + c, 0);
-    if (totalSamples <= 0) return 50;
-    const binIndex = Math.max(0, Math.min(reactionTimeCounts.length - 1, Math.floor(meanMs / 25)));
-    let slowerCount = 0;
-    for (let i = binIndex + 1; i < reactionTimeCounts.length; i++) {
-      slowerCount += reactionTimeCounts[i];
-    }
-    const atBinCount = reactionTimeCounts[binIndex] || 0;
-    const percentile = ((slowerCount + 0.5 * atBinCount) / totalSamples) * 100;
-    return Math.min(99.9, Math.max(0.1, percentile));
+    return computeLowerIsBetterPercentile(reactionTimeCounts, meanMs, 100, 15);
   }
 
   function formatPercentileHtml(pct, isCeiling = false) {
@@ -599,6 +587,7 @@
       merged.vmStartLevel = Math.max(1, Math.min(50, Number(merged.vmStartLevel) || 1));
       merged.nmStartLevel = Math.max(1, Math.min(40, Number(merged.nmStartLevel) || 1));
       merged.smStartLevel = Math.max(1, Math.min(50, Number(merged.smStartLevel) || 1));
+      merged.rtDelayMs = Math.max(0, Math.min(150, Number(merged.rtDelayMs) ?? 18));
       merged.fkMode = merged.fkMode === 'full' ? 'full' : 'quick';
       merged.fkPauseMs = Math.max(0, Math.min(2000, Number(merged.fkPauseMs) ?? 300));
       merged.pcMode = merged.pcMode === 'full' ? 'full' : 'quick';
@@ -1215,6 +1204,8 @@
   const rtPlaySub = document.getElementById('rt-play-sub');
   const rtNewRecordBadge = document.getElementById('rt-new-record-badge');
   const rtResultsScore = document.getElementById('rt-results-score');
+  const rtResultsRaw = document.getElementById('rt-results-raw');
+  const rtResultsDelay = document.getElementById('rt-results-delay');
   const rtResultsPercentile = document.getElementById('rt-results-percentile');
   const rtResultsBest = document.getElementById('rt-results-best');
   const rtPlayAgainBtn = document.getElementById('rt-play-again-btn');
@@ -1809,6 +1800,8 @@
   const cfgSmStartLevelVal = document.getElementById('cfg-sm-start-level-val');
   const cfgFkPause = document.getElementById('cfg-fk-pause');
   const cfgFkPauseVal = document.getElementById('cfg-fk-pause-val');
+  const cfgRtDelay = document.getElementById('cfg-rt-delay');
+  const cfgRtDelayVal = document.getElementById('cfg-rt-delay-val');
   const cfgNbLevel = document.getElementById('cfg-nb-level');
   const cfgNbLevelVal = document.getElementById('cfg-nb-level-val');
   const cfgColorNameTag = document.getElementById('cfg-color-name-tag');
@@ -3014,7 +3007,7 @@
       return {
         completed: true,
         completedAt: saved?.completedAt || 1,
-        best: `${Math.round(rtState.bestMean)} ms`,
+        best: saved?.best || `${Math.round(rtState.bestMean)} ms`,
         latest: saved?.latest || `${Math.round(rtState.bestMean)} ms`,
         percentile: bestPct
       };
@@ -3572,7 +3565,7 @@
       ]
     },
     reaction: {
-      comparisonGroup: 'Human Benchmark cohort (81M+ trials, median 273 ms)',
+      comparisonGroup: 'Woods et al. (2015) true physiological RT norms (N = 1,469; M = 213 ms, SD = 28 ms)',
       metricLabel: 'Simple visual RT',
       skills: ['visuomotor_speed', 'sustained_monitoring'],
       regions: [
@@ -4977,8 +4970,8 @@
   }
 
   function renderReactionStatsChart(highlightMeanMs = null) {
-    const highlightBin = highlightMeanMs === null ? null : Math.min(19, Math.floor(Math.max(0, highlightMeanMs) / 25));
-    renderDistributionChart(rtStatsChart, reactionTimeCounts, 15342, highlightBin, 'rtAreaGrad', 'Reaction Time Score Distribution Chart', 19, 1.1, 25);
+    const highlightBin = highlightMeanMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMeanMs - 100) / 15)));
+    renderDistributionChart(rtStatsChart, reactionTimeCounts, 1240, highlightBin, 'rtAreaGrad', 'True Physiological RT Distribution (Woods et al., 2015)', 15, 1.1, 15, 100);
   }
 
   function renderFlankerStatsChart(highlightEffectMs = null) {
@@ -5984,22 +5977,27 @@
     rtState.phase = 'gameover';
 
     const sum = rtState.times.reduce((acc, v) => acc + v, 0);
-    const unroundedMean = sum / rtState.times.length;
-    const roundedMean = Math.round(unroundedMean);
-    const percentile = computeReactionTimePercentile(unroundedMean);
+    const rawMean = sum / rtState.times.length;
+    const rawRounded = Math.round(rawMean);
+    const delayMs = Math.max(0, Number(prefs.rtDelayMs) || 0);
+    const adjustedTrueMean = Math.max(1, rawMean - delayMs);
+    const adjustedRounded = Math.round(adjustedTrueMean);
+    const percentile = computeReactionTimePercentile(adjustedTrueMean);
 
-    const isNewBest = rtState.bestMean === 0 || unroundedMean < rtState.bestMean;
+    const isNewBest = rtState.bestMean === 0 || adjustedTrueMean < rtState.bestMean;
     if (isNewBest) {
-      rtState.bestMean = unroundedMean;
-      saveBest(STORAGE_KEYS.rtBest, unroundedMean);
+      rtState.bestMean = adjustedTrueMean;
+      saveBest(STORAGE_KEYS.rtBest, adjustedTrueMean);
     }
 
     rtNewRecordBadge.classList.toggle('hidden', !isNewBest);
-    rtResultsScore.textContent = `${roundedMean} ms`;
+    rtResultsScore.textContent = `${adjustedRounded} ms`;
+    if (rtResultsRaw) rtResultsRaw.textContent = `${rawRounded} ms`;
+    if (rtResultsDelay) rtResultsDelay.textContent = `−${delayMs} ms`;
     rtResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
     rtResultsBest.textContent = `${Math.round(rtState.bestMean)} ms`;
-    recordTaskScore('reaction', `${roundedMean} ms`, percentile, unroundedMean, true);
-    renderReactionStatsChart(unroundedMean);
+    recordTaskScore('reaction', `${adjustedRounded} ms (${rawRounded} ms)`, percentile, adjustedTrueMean, true);
+    renderReactionStatsChart(adjustedTrueMean);
     showReactionScreen('results');
     rtPlayAgainBtn.focus();
   }
@@ -12632,6 +12630,10 @@
 
     cfgFkPause.value = String(draftPrefs.fkPauseMs);
     cfgFkPauseVal.textContent = `${draftPrefs.fkPauseMs} ms`;
+    if (cfgRtDelay && cfgRtDelayVal) {
+      cfgRtDelay.value = String(draftPrefs.rtDelayMs);
+      cfgRtDelayVal.textContent = `${draftPrefs.rtDelayMs} ms`;
+    }
     syncFkModeUI(draftPrefs.fkMode);
     syncPcModeUI(draftPrefs.pcMode);
     syncSstModeUI(draftPrefs.sstMode);
@@ -12644,6 +12646,8 @@
     document.getElementById('cfg-vm-group-level').classList.toggle('hidden', activeTask !== 'visual');
     document.getElementById('cfg-nm-group-level').classList.toggle('hidden', activeTask !== 'number');
     document.getElementById('cfg-sm-group-level').classList.toggle('hidden', activeTask !== 'sequence');
+    const cfgRtGroup = document.getElementById('cfg-rt-group-delay');
+    if (cfgRtGroup) cfgRtGroup.classList.toggle('hidden', activeTask !== 'reaction');
     document.getElementById('cfg-fk-group-mode').classList.toggle('hidden', activeTask !== 'flanker');
     document.getElementById('cfg-fk-group-pause').classList.toggle('hidden', activeTask !== 'flanker');
     document.getElementById('cfg-pc-group-mode').classList.toggle('hidden', activeTask !== 'posner');
@@ -13370,6 +13374,13 @@
     draftPrefs.fkPauseMs = Number(cfgFkPause.value);
     cfgFkPauseVal.textContent = `${draftPrefs.fkPauseMs} ms`;
   });
+
+  if (cfgRtDelay && cfgRtDelayVal) {
+    cfgRtDelay.addEventListener('input', () => {
+      draftPrefs.rtDelayMs = Number(cfgRtDelay.value);
+      cfgRtDelayVal.textContent = `${draftPrefs.rtDelayMs} ms`;
+    });
+  }
   cfgNbLevel.addEventListener('input', () => {
     draftPrefs.nbLevel = Number(cfgNbLevel.value);
     cfgNbLevelVal.textContent = `${draftPrefs.nbLevel}-Back`;

@@ -656,16 +656,24 @@
 
     <section class="center-screen hidden" id="rt-screen-results" aria-label="Reaction Time Results">
       <div class="record-pill hidden" id="rt-new-record-badge">NEW PERSONAL BEST</div>
-      <div class="stat-kicker">Reaction Time</div>
-      <div class="stat-giant" id="rt-results-score">250 ms</div>
+      <div class="stat-kicker">Reaction Time · Adjusted True Score</div>
+      <div class="stat-giant" id="rt-results-score">213 ms</div>
       <div class="results-meta">
+        <div class="meta-block">
+          <div class="meta-label">On Device</div>
+          <div class="meta-val" id="rt-results-raw">231 ms</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Device Delay</div>
+          <div class="meta-val" id="rt-results-delay">−18 ms</div>
+        </div>
         <div class="meta-block">
           <div class="meta-label">Percentile</div>
           <div class="meta-val" id="rt-results-percentile">50.0%</div>
         </div>
         <div class="meta-block">
           <div class="meta-label">Best</div>
-          <div class="meta-val" id="rt-results-best">250 ms</div>
+          <div class="meta-val" id="rt-results-best">213 ms</div>
         </div>
       </div>
       <div class="cta-row">
@@ -2371,14 +2379,14 @@
   <section class="info-section hidden" id="rt-info-section" aria-label="Reaction Time Statistics and Rules">
     <div class="info-grid">
       <div class="info-card">
-        <h2 class="info-card-title">Statistics (Median RT ms)</h2>
+        <h2 class="info-card-title">Statistics (Adjusted True RT ms)</h2>
         <div class="stats-chart-wrap" id="rt-stats-chart"></div>
       </div>
       <div class="info-card">
         <h2 class="info-card-title">About the test</h2>
         <p>Based on Donders' (1868) simple reaction time paradigm, this test measures baseline <strong>visuomotor processing speed</strong> and phasic alerting without choice-selection interference.</p>
         <p>Detecting the red-to-green onset and executing an immediate response recruits <strong>visual cortex</strong>, <strong>sensorimotor cortex (M1/S1)</strong>, <strong>thalamocortical</strong> and <strong>brainstem (locus coeruleus)</strong> alerting pathways, and <strong>cerebellum</strong> for variable-foreperiod timing.</p>
-        <p>Across 81M+ Human Benchmark trials, median simple RT is <strong>273 ms</strong> (hardware display refresh and input latency also contribute to measured times).</p>
+        <p>Based on Woods et al. (2015, N = 1,469), true physiological simple RT averages <strong>M = 213 ms</strong> (<strong>SD = 28 ms</strong>) after subtracting your device display/input latency delay (default 18 ms, adjustable in Customize).</p>
       </div>
     </div>
   </section>
@@ -2803,6 +2811,15 @@
           <span class="setting-val-tag" id="cfg-sm-start-level-val">1</span>
         </div>
         <input type="range" id="cfg-sm-start-level" class="range-slider" min="1" max="30" value="1" />
+      </div>
+
+      <!-- Reaction Time Device Latency Delay -->
+      <div class="setting-group" id="cfg-rt-group-delay">
+        <div class="setting-label-row">
+          <label for="cfg-rt-delay">Device Latency Delay (ms)</label>
+          <span class="setting-val-tag" id="cfg-rt-delay-val">18 ms</span>
+        </div>
+        <input type="range" id="cfg-rt-delay" class="range-slider" min="0" max="150" step="1" value="18" />
       </div>
 
       <!-- Flanker Task Run Mode -->
