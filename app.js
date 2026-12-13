@@ -829,6 +829,8 @@
 
   const tolState = {
     phase: 'start', // 'start' | 'play' | 'results'
+    mode: '3peg', // '3peg' | '4peg' | '5peg'
+    capacities: [3, 2, 1],
     problems: [],
     problemIndex: 0,
     currentPegs: [[], [], []],
@@ -885,7 +887,9 @@
     soaMs: 160,
     centerType: 'car',
     periphSpoke: 0,
+    periphTargets: [],
     userCenterChoice: null,
+    userPeriphChoices: [],
     reversalSoas: [],
     lastDirection: null,
     consecutiveCorrect: 0,
@@ -1547,6 +1551,8 @@
   const ufovCenterChoiceRow = document.getElementById('ufov-center-choice-row');
   const ufovCarBtn = document.getElementById('ufov-car-btn');
   const ufovTruckBtn = document.getElementById('ufov-truck-btn');
+  const ufovBusBtn = document.getElementById('ufov-bus-btn');
+  const ufovMotoBtn = document.getElementById('ufov-moto-btn');
   const ufovScreenResults = document.getElementById('ufov-screen-results');
   const ufovResThreshold = document.getElementById('ufov-res-threshold');
   const ufovResPercentile = document.getElementById('ufov-res-percentile');
@@ -8098,22 +8104,22 @@
      TOWER OF LONDON IMPLEMENTATION (SHALLICE 1982)
      ========================================================= */
   const TOL_CAPACITIES = [3, 2, 1];
+  const TOL_MODE_CONFIGS = {
+    '3peg': { capacities: [3, 2, 1], balls: ['R', 'G', 'B'], depths: [2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7], ranked: true },
+    '4peg': { capacities: [4, 3, 2, 1], balls: ['R', 'G', 'B', 'Y'], depths: [3, 4, 5, 6, 7, 8], ranked: false },
+    '5peg': { capacities: [4, 3, 2, 2, 1], balls: ['R', 'G', 'B', 'Y', 'P'], depths: [4, 5, 6, 7, 8, 9], ranked: false }
+  };
 
   function cloneTolPegs(pegs) {
-    return [pegs[0].slice(), pegs[1].slice(), pegs[2].slice()];
+    return pegs.map((p) => p.slice());
   }
 
   function serializeTolPegs(pegs) {
-    return `${pegs[0].join('')}|${pegs[1].join('')}|${pegs[2].join('')}`;
+    return pegs.map((p) => p.join('')).join('|');
   }
 
   function deserializeTolPegs(key) {
-    const parts = key.split('|');
-    return [
-      parts[0] ? parts[0].split('') : [],
-      parts[1] ? parts[1].split('') : [],
-      parts[2] ? parts[2].split('') : []
-    ];
+    return key.split('|').map((part) => (part ? part.split('') : []));
   }
 
   function buildAllTowerOfLondonStates() {
@@ -8142,20 +8148,79 @@
     return states;
   }
 
-  function getTolNeighbors(stateKey) {
+  function getTolNeighbors(stateKey, capacities = TOL_CAPACITIES) {
     const pegs = deserializeTolPegs(stateKey);
     const nextKeys = [];
-    for (let from = 0; from < 3; from++) {
+    const n = capacities.length;
+    for (let from = 0; from < n; from++) {
       if (pegs[from].length === 0) continue;
-      for (let to = 0; to < 3; to++) {
+      for (let to = 0; to < n; to++) {
         if (from === to) continue;
-        if (pegs[to].length >= TOL_CAPACITIES[to]) continue;
+        if (pegs[to].length >= capacities[to]) continue;
         const copy = cloneTolPegs(pegs);
         copy[to].push(copy[from].pop());
         nextKeys.push(serializeTolPegs(copy));
       }
     }
     return nextKeys;
+  }
+
+  function generateCustomTolProblemSet(cfg) {
+    const { capacities, balls, depths } = cfg;
+    const problems = [];
+    const usedPairs = new Set();
+
+    const makeRandomState = () => {
+      const pegs = capacities.map(() => []);
+      const shuffled = balls.slice().sort(() => Math.random() - 0.5);
+      for (const b of shuffled) {
+        const open = [];
+        for (let p = 0; p < capacities.length; p++) {
+          if (pegs[p].length < capacities[p]) open.push(p);
+        }
+        pegs[open[Math.floor(Math.random() * open.length)]].push(b);
+      }
+      return serializeTolPegs(pegs);
+    };
+
+    for (const depth of depths) {
+      let chosen = null;
+      for (let attempt = 0; attempt < 25 && !chosen; attempt++) {
+        const startKey = makeRandomState();
+        const dist = new Map([[startKey, 0]]);
+        const queue = [startKey];
+        let head = 0;
+        const matches = [];
+        while (head < queue.length && dist.size < 12000) {
+          const curr = queue[head++];
+          const d = dist.get(curr);
+          if (d === depth) {
+            const pairId = `${startKey}->${curr}`;
+            if (!usedPairs.has(pairId)) matches.push({ startKey, goalKey: curr, pairId });
+            continue;
+          }
+          if (d > depth) break;
+          for (const nxt of getTolNeighbors(curr, capacities)) {
+            if (!dist.has(nxt)) {
+              dist.set(nxt, d + 1);
+              queue.push(nxt);
+            }
+          }
+        }
+        if (matches.length > 0) {
+          chosen = matches[Math.floor(Math.random() * matches.length)];
+        }
+      }
+      if (chosen) {
+        usedPairs.add(chosen.pairId);
+        problems.push({
+          startPegs: deserializeTolPegs(chosen.startKey),
+          goalPegs: deserializeTolPegs(chosen.goalKey),
+          optimalMoves: depth
+        });
+      }
+    }
+    return problems;
   }
 
   function generateTowerOfLondonProblemSet() {
@@ -8223,9 +8288,10 @@
 
   function renderTolPegArena(containerEl, pegsState, isInteractive) {
     containerEl.innerHTML = '';
-    for (let p = 0; p < 3; p++) {
+    const caps = tolState.capacities || TOL_CAPACITIES;
+    for (let p = 0; p < pegsState.length; p++) {
       const col = document.createElement('div');
-      const cap = TOL_CAPACITIES[p];
+      const cap = caps[p] || 3;
       col.className = `tol-peg-col cap-${cap}${isInteractive ? '' : ' readonly'}${isInteractive && tolState.selectedPeg === p ? ' selected-peg' : ''}`;
       if (isInteractive) {
         col.setAttribute('role', 'button');
@@ -8333,7 +8399,8 @@
 
     // Attempt to place lifted ball onto pegIdx
     const fromPeg = tolState.selectedPeg;
-    if (tolState.currentPegs[pegIdx].length >= TOL_CAPACITIES[pegIdx]) {
+    const caps = tolState.capacities || TOL_CAPACITIES;
+    if (tolState.currentPegs[pegIdx].length >= (caps[pegIdx] || 3)) {
       // Peg is at maximum asymmetric capacity (3, 2, or 1)
       playChimpTone('error');
       const targetCol = pegEl || tolUserPegs.children[pegIdx];
@@ -8405,10 +8472,14 @@
       : 0;
     const totalExecSec = tolState.records.reduce((acc, r) => acc + r.totalTimeMs, 0) / 1000;
 
-    const pct = computeLowerIsBetterPercentile(towerOfLondonExcessCounts, totalExcessMoves, 0, 3);
+    const cfg = TOL_MODE_CONFIGS[tolState.mode] || TOL_MODE_CONFIGS['3peg'];
+    const isRanked = cfg.ranked;
+    const pct = isRanked ? computeLowerIsBetterPercentile(towerOfLondonExcessCounts, totalExcessMoves, 0, 3) : 0;
 
     tolResExcess.textContent = String(totalExcessMoves);
-    tolResPercentile.innerHTML = formatPercentileHtml(pct, totalExcessMoves < 3);
+    tolResPercentile.innerHTML = isRanked
+      ? formatPercentileHtml(pct, totalExcessMoves < 3)
+      : '<span style="color:rgba(255,255,255,0.72);font-size:0.85rem;">Unranked (For Fun)</span>';
     tolResOptimal.textContent = `${optimalCount} / ${totalProblems}`;
     tolResTotalMoves.textContent = `${totalMovesTaken} / ${optimalMinSum} min`;
     tolResOptRate.textContent = `${optRatePct.toFixed(1)}%`;
@@ -8416,7 +8487,7 @@
     tolResExecTime.textContent = `${totalExecSec.toFixed(1)} s`;
 
     if (tolDepthBreakdown) {
-      const depths = [2, 3, 4, 5, 6, 7];
+      const depths = [...new Set(tolState.records.map((r) => r.optimalMoves))].sort((a, b) => a - b);
       tolDepthBreakdown.innerHTML = depths.map((d) => {
         const sub = tolState.records.filter((r) => r.optimalMoves === d);
         const excess = sub.reduce((a, r) => a + r.excessMoves, 0);
@@ -8432,14 +8503,18 @@
       }).join('');
     }
 
-    recordTaskScore(
-      'toweroflondon',
-      `+${totalExcessMoves} excess (${optimalCount}/12 opt)`,
-      pct,
-      totalExcessMoves,
-      true
-    );
-    renderTowerOfLondonStatsChart(totalExcessMoves);
+    if (isRanked) {
+      recordTaskScore(
+        'toweroflondon',
+        `+${totalExcessMoves} excess (${optimalCount}/${totalProblems} opt)`,
+        pct,
+        totalExcessMoves,
+        true
+      );
+      renderTowerOfLondonStatsChart(totalExcessMoves);
+    } else {
+      renderTowerOfLondonStatsChart(null);
+    }
 
     hideAllScreens();
     tolScreenResults.classList.remove('hidden');
@@ -8448,7 +8523,9 @@
 
   function startNewTowerOfLondonRun() {
     clearTolTimers();
-    tolState.problems = generateTowerOfLondonProblemSet();
+    const cfg = TOL_MODE_CONFIGS[tolState.mode] || TOL_MODE_CONFIGS['3peg'];
+    tolState.capacities = cfg.capacities.slice();
+    tolState.problems = cfg.ranked ? generateTowerOfLondonProblemSet() : generateCustomTolProblemSet(cfg);
     tolState.records = [];
     loadTolProblem(0);
   }
@@ -9369,10 +9446,14 @@
     }
 
     if (mode === 'flash') {
-      // Same monochrome white color and bounding box so discrimination requires cabin/bed shape recognition
-      const vehicleSvg = ufovState.centerType === 'car'
-        ? `<svg width="38" height="22" viewBox="0 0 38 22" fill="none" stroke="#ffffff" stroke-width="2"><path d="M4 13l5-6h16l6 6h3v4H4v-4z"/><line x1="15" y1="7" x2="15" y2="13"/><circle cx="10" cy="18" r="2.2" fill="#ffffff"/><circle cx="28" cy="18" r="2.2" fill="#ffffff"/></svg>`
-        : `<svg width="38" height="22" viewBox="0 0 38 22" fill="none" stroke="#ffffff" stroke-width="2"><rect x="4" y="6" width="19" height="11"/><path d="M23 9h7l4 4v4H23V9z"/><circle cx="10" cy="18" r="2.2" fill="#ffffff"/><circle cx="28" cy="18" r="2.2" fill="#ffffff"/></svg>`;
+      // Same monochrome white color and bounding box so discrimination requires cabin/bed/body shape recognition
+      const vehicleSvgs = {
+        car: `<svg width="38" height="22" viewBox="0 0 38 22" fill="none" stroke="#ffffff" stroke-width="2"><path d="M4 13l5-6h16l6 6h3v4H4v-4z"/><line x1="15" y1="7" x2="15" y2="13"/><circle cx="10" cy="18" r="2.2" fill="#ffffff"/><circle cx="28" cy="18" r="2.2" fill="#ffffff"/></svg>`,
+        truck: `<svg width="38" height="22" viewBox="0 0 38 22" fill="none" stroke="#ffffff" stroke-width="2"><rect x="4" y="6" width="19" height="11"/><path d="M23 9h7l4 4v4H23V9z"/><circle cx="10" cy="18" r="2.2" fill="#ffffff"/><circle cx="28" cy="18" r="2.2" fill="#ffffff"/></svg>`,
+        bus: `<svg width="38" height="22" viewBox="0 0 38 22" fill="none" stroke="#ffffff" stroke-width="2"><rect x="4" y="5" width="30" height="12" rx="2"/><line x1="11" y1="5" x2="11" y2="11"/><line x1="19" y1="5" x2="19" y2="11"/><line x1="27" y1="5" x2="27" y2="11"/><line x1="4" y1="11" x2="34" y2="11"/><circle cx="10" cy="18" r="2.2" fill="#ffffff"/><circle cx="28" cy="18" r="2.2" fill="#ffffff"/></svg>`,
+        moto: `<svg width="38" height="22" viewBox="0 0 38 22" fill="none" stroke="#ffffff" stroke-width="2"><path d="M10 15l5-6h7l4 3 4 3"/><path d="M20 9l-2-4h4"/><circle cx="9" cy="16.5" r="3.2"/><circle cx="29" cy="16.5" r="3.2"/></svg>`
+      };
+      const vehicleSvg = vehicleSvgs[ufovState.centerType] || vehicleSvgs.car;
 
       let clutterHtml = '';
       if (ufovState.mode === 'clutter') {
@@ -9392,18 +9473,48 @@
             clutterHtml += `<div style="position:absolute;left:${dx.toFixed(1)}%;top:${dy.toFixed(1)}%;transform:translate(-50%,-50%) rotate(${rot}deg);width:20px;height:20px;display:flex;align-items:center;justify-content:center;"><svg width="20" height="20" viewBox="0 0 20 20">${shape}</svg></div>`;
           });
         });
+      } else if (ufovState.mode === 'superhard') {
+        // 4 dense concentric rings of rotated distractors (42 objects)
+        const denseRings = [
+          { r: 15, count: 8, offset: 0 },
+          { r: 23, count: 12, offset: 15 },
+          { r: 31.5, count: 16, offset: 11.25 },
+          { r: 40, count: 8, offset: 0 }
+        ];
+        denseRings.forEach((ring, rIdx) => {
+          for (let sIdx = 0; sIdx < ring.count; sIdx++) {
+            if (rIdx === 3 && ufovState.periphTargets.includes(sIdx)) continue;
+            const deg = (360 / ring.count) * sIdx + ring.offset;
+            const rad = (deg * Math.PI) / 180;
+            const dx = 50 + ring.r * Math.cos(rad);
+            const dy = 50 + ring.r * Math.sin(rad);
+            const rot = (sIdx * 53 + rIdx * 37) % 360;
+            const kind = (sIdx + rIdx) % 3;
+            const shape = kind === 0
+              ? `<polygon points="10,2 18,17 2,17" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="1.8"/>`
+              : kind === 1
+                ? `<rect x="4" y="4" width="12" height="12" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="1.8"/>`
+                : `<polygon points="10,2 17,6 17,14 10,18 3,14 3,6" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="1.7"/>`;
+            clutterHtml += `<div style="position:absolute;left:${dx.toFixed(1)}%;top:${dy.toFixed(1)}%;transform:translate(-50%,-50%) rotate(${rot}deg);width:20px;height:20px;display:flex;align-items:center;justify-content:center;"><svg width="20" height="20" viewBox="0 0 20 20">${shape}</svg></div>`;
+          }
+        });
       }
 
-      const angleRad = (UFOV_SPOKE_ANGLES[ufovState.periphSpoke] * Math.PI) / 180;
-      const radiusPct = 40;
-      const sx = 50 + radiusPct * Math.cos(angleRad);
-      const sy = 50 + radiusPct * Math.sin(angleRad);
+      const targetsToRender = ufovState.periphTargets && ufovState.periphTargets.length > 0
+        ? ufovState.periphTargets
+        : [ufovState.periphSpoke];
       const targetSvg = `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="#ffffff" stroke-width="2"><circle cx="11" cy="11" r="7.5"/><line x1="11" y1="6" x2="11" y2="16"/><line x1="6" y1="11" x2="16" y2="11"/></svg>`;
+      const targetsHtml = targetsToRender.map((spokeIdx) => {
+        const angleRad = (UFOV_SPOKE_ANGLES[spokeIdx] * Math.PI) / 180;
+        const sx = 50 + 40 * Math.cos(angleRad);
+        const sy = 50 + 40 * Math.sin(angleRad);
+        return `<div style="position:absolute;left:${sx.toFixed(1)}%;top:${sy.toFixed(1)}%;transform:translate(-50%,-50%);width:22px;height:22px;display:flex;align-items:center;justify-content:center;">${targetSvg}</div>`;
+      }).join('');
 
       ufovArena.innerHTML += `
         ${clutterHtml}
         <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:54px;height:54px;border:2px solid rgba(255,255,255,0.68);border-radius:8px;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0.45);">${vehicleSvg}</div>
-        <div style="position:absolute;left:${sx.toFixed(1)}%;top:${sy.toFixed(1)}%;transform:translate(-50%,-50%);width:22px;height:22px;display:flex;align-items:center;justify-content:center;">${targetSvg}</div>
+        ${targetsHtml}
       `;
       return;
     }
@@ -9417,8 +9528,11 @@
     }
 
     if (mode === 'spokes') {
+      const centerPrompt = ufovState.mode === 'superhard'
+        ? `TAP 2<br/>(${ufovState.userPeriphChoices.length}/2)`
+        : 'TAP<br/>TARGET';
       ufovArena.innerHTML += `
-        <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:0.75rem;font-weight:700;color:rgba(255,255,255,0.55);text-align:center;">TAP<br/>TARGET</div>
+        <div style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:0.75rem;font-weight:700;color:rgba(255,255,255,0.55);text-align:center;">${centerPrompt}</div>
       `;
       UFOV_SPOKE_ANGLES.forEach((deg, idx) => {
         const rad = (deg * Math.PI) / 180;
@@ -9426,7 +9540,8 @@
         const sy = 50 + 40 * Math.sin(rad);
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'ufov-spoke-btn';
+        const isPicked = ufovState.userPeriphChoices.includes(idx);
+        btn.className = `ufov-spoke-btn${isPicked ? ' selected-spoke' : ''}`;
         btn.style.left = `${sx.toFixed(1)}%`;
         btn.style.top = `${sy.toFixed(1)}%`;
         btn.textContent = String(idx + 1);
@@ -9449,9 +9564,24 @@
     }
 
     ufovState.phase = 'fixation';
-    ufovState.centerType = Math.random() < 0.5 ? 'car' : 'truck';
-    ufovState.periphSpoke = Math.floor(Math.random() * 8);
+    const isSuperHard = ufovState.mode === 'superhard';
+    const vehiclePool = isSuperHard ? ['car', 'truck', 'bus', 'moto'] : ['car', 'truck'];
+    ufovState.centerType = vehiclePool[Math.floor(Math.random() * vehiclePool.length)];
+    const spokeA = Math.floor(Math.random() * 8);
+    let spokeB = Math.floor(Math.random() * 8);
+    if (isSuperHard) {
+      while (spokeB === spokeA) spokeB = Math.floor(Math.random() * 8);
+      ufovState.periphTargets = [spokeA, spokeB];
+    } else {
+      ufovState.periphTargets = [spokeA];
+    }
+    ufovState.periphSpoke = spokeA;
     ufovState.userCenterChoice = null;
+    ufovState.userPeriphChoices = [];
+
+    if (ufovBusBtn) ufovBusBtn.classList.toggle('hidden', !isSuperHard);
+    if (ufovMotoBtn) ufovMotoBtn.classList.toggle('hidden', !isSuperHard);
+    if (ufovCenterChoiceRow) ufovCenterChoiceRow.style.maxWidth = isSuperHard ? '540px' : '340px';
 
     ufovTrialPill.textContent = `Trial ${ufovState.trialIndex + 1} / ${ufovState.totalTrials}`;
     ufovSoaPill.textContent = `${ufovState.soaMs} ms`;
@@ -9491,15 +9621,34 @@
     playChimpTone('pick', 5);
 
     ufovCenterChoiceRow.style.visibility = 'hidden';
-    ufovPromptText.textContent = '2. WHERE DID THE TARGET ⊕ FLASH? (TAP SPOKE OR KEYS 1–8)';
+    ufovPromptText.textContent = ufovState.mode === 'superhard'
+      ? '2. WHERE DID THE 2 TARGETS ⊕ FLASH? (PICK 2 SPOKES OR KEYS 1–8)'
+      : '2. WHERE DID THE TARGET ⊕ FLASH? (TAP SPOKE OR KEYS 1–8)';
     renderUfovArenaContent('spokes');
   }
 
   function handleUfovPeriphChoice(spokeIdx) {
     if (activeTask !== 'ufov' || ufovState.phase !== 'resp_periph') return;
 
+    if (ufovState.mode === 'superhard') {
+      const existing = ufovState.userPeriphChoices.indexOf(spokeIdx);
+      if (existing !== -1) {
+        ufovState.userPeriphChoices.splice(existing, 1);
+        renderUfovArenaContent('spokes');
+        return;
+      }
+      ufovState.userPeriphChoices.push(spokeIdx);
+      playChimpTone('pick', 6);
+      if (ufovState.userPeriphChoices.length < 2) {
+        renderUfovArenaContent('spokes');
+        return;
+      }
+    } else {
+      ufovState.userPeriphChoices = [spokeIdx];
+    }
+
     const centerOk = ufovState.userCenterChoice === ufovState.centerType;
-    const periphOk = spokeIdx === ufovState.periphSpoke;
+    const periphOk = ufovState.periphTargets.every((t) => ufovState.userPeriphChoices.includes(t));
     const bothOk = centerOk && periphOk;
     const currentSoa = ufovState.soaMs;
 
@@ -9557,26 +9706,37 @@
       : ufovState.soaMs;
 
     const isClutter = ufovState.mode === 'clutter';
+    const isSuperHard = ufovState.mode === 'superhard';
     const normCounts = isClutter
       ? buildGaussianCounts(15, 30, 25, 185, 65, 1240)
       : ufovThresholdCounts;
-    const pct = isClutter
-      ? computeLowerIsBetterPercentile(normCounts, thresholdMs, 30, 25)
-      : computeLowerIsBetterPercentile(ufovThresholdCounts, thresholdMs, 20, 20);
+    const pct = isSuperHard
+      ? 0
+      : isClutter
+        ? computeLowerIsBetterPercentile(normCounts, thresholdMs, 30, 25)
+        : computeLowerIsBetterPercentile(ufovThresholdCounts, thresholdMs, 20, 20);
 
     ufovResThreshold.textContent = `${thresholdMs} ms`;
     const isUfovMax = isClutter ? thresholdMs < 55 : thresholdMs < 40;
-    ufovResPercentile.innerHTML = formatPercentileHtml(pct, isUfovMax);
+    ufovResPercentile.innerHTML = isSuperHard
+      ? '<span style="color:rgba(255,255,255,0.72);font-size:0.85rem;">Unranked (For Fun)</span>'
+      : formatPercentileHtml(pct, isUfovMax);
     ufovResAccuracy.textContent = `${dualAcc.toFixed(1)}%`;
     ufovResCenterAcc.textContent = `${centerAcc.toFixed(1)}%`;
     ufovResMinSoa.textContent = `${minSoa} ms`;
     ufovResPeriphAcc.textContent = `${periphAcc.toFixed(1)}%`;
     if (ufovResNormLabel) {
-      ufovResNormLabel.textContent = isClutter ? 'M = 185 ms (Subtest 3)' : 'M = 110 ms (Subtest 2)';
+      ufovResNormLabel.textContent = isSuperHard
+        ? 'Unranked (Super Hard · 4 Vehicles + 2 Targets)'
+        : isClutter ? 'M = 185 ms (Subtest 3)' : 'M = 110 ms (Subtest 2)';
     }
 
-    recordTaskScore('ufov', `${thresholdMs} ms (${isClutter ? 'Subtest 3' : 'Subtest 2'})`, pct, thresholdMs, true);
-    renderUfovStatsChart(thresholdMs);
+    if (!isSuperHard) {
+      recordTaskScore('ufov', `${thresholdMs} ms (${isClutter ? 'Subtest 3' : 'Subtest 2'})`, pct, thresholdMs, true);
+      renderUfovStatsChart(thresholdMs);
+    } else {
+      renderUfovStatsChart(null);
+    }
 
     hideAllScreens();
     ufovScreenResults.classList.remove('hidden');
@@ -12145,15 +12305,10 @@
     if (activeTask === 'toweroflondon') {
       if (e.repeat) return;
       if (tolState.phase === 'play') {
-        if (e.key === '1') {
+        const pegNum = Number(e.key);
+        if (pegNum >= 1 && pegNum <= (tolState.capacities || TOL_CAPACITIES).length) {
           e.preventDefault();
-          handleTolPegTap(0);
-        } else if (e.key === '2') {
-          e.preventDefault();
-          handleTolPegTap(1);
-        } else if (e.key === '3') {
-          e.preventDefault();
-          handleTolPegTap(2);
+          handleTolPegTap(pegNum - 1);
         } else if (e.key === 'r' || e.key === 'R') {
           e.preventDefault();
           resetCurrentTolBoard();
@@ -12228,6 +12383,12 @@
         } else if (keyLower === 't' || e.key === '2') {
           e.preventDefault();
           handleUfovCenterChoice('truck');
+        } else if (ufovState.mode === 'superhard' && (keyLower === 'b' || e.key === '3')) {
+          e.preventDefault();
+          handleUfovCenterChoice('bus');
+        } else if (ufovState.mode === 'superhard' && (keyLower === 'm' || e.key === '4')) {
+          e.preventDefault();
+          handleUfovCenterChoice('moto');
         }
       } else if (ufovState.phase === 'resp_periph') {
         const digit = Number(e.key);
@@ -12655,6 +12816,8 @@
     document.getElementById('cfg-nb-group-level').classList.toggle('hidden', activeTask !== 'nback');
     const cfgTmtGroup = document.getElementById('cfg-tmt-group-mode');
     if (cfgTmtGroup) cfgTmtGroup.classList.toggle('hidden', activeTask !== 'trailmaking');
+    const cfgTolGroup = document.getElementById('cfg-tol-group-mode');
+    if (cfgTolGroup) cfgTolGroup.classList.toggle('hidden', activeTask !== 'toweroflondon');
     const cfgOspanGroup = document.getElementById('cfg-ospan-group-mode');
     if (cfgOspanGroup) cfgOspanGroup.classList.toggle('hidden', activeTask !== 'ospan');
     const cfgUfovGroup = document.getElementById('cfg-ufov-group-mode');
@@ -13204,6 +13367,15 @@
   ospanSubmitRecallBtn.addEventListener('click', submitOspanRecall);
   ospanRunAgainBtn.addEventListener('click', resetOspanToStart);
 
+  document.querySelectorAll('#cfg-tol-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tolState.mode = btn.dataset.tolMode;
+      document.querySelectorAll('#cfg-tol-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
   // UFOV Listeners
   document.querySelectorAll('#ufov-start-mode-group .choice-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -13224,6 +13396,20 @@
     e.preventDefault();
     handleUfovCenterChoice('truck');
   });
+  if (ufovBusBtn) {
+    ufovBusBtn.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      handleUfovCenterChoice('bus');
+    });
+  }
+  if (ufovMotoBtn) {
+    ufovMotoBtn.addEventListener('pointerdown', (e) => {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault();
+      handleUfovCenterChoice('moto');
+    });
+  }
   ufovRunAgainBtn.addEventListener('click', startNewUfovRun);
 
   // Visual Tracking (MOT) Listeners

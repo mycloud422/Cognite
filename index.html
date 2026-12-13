@@ -1944,14 +1944,22 @@
 
       <div id="ufov-response-panel" style="width:100%; max-width:560px; height:108px; flex-shrink:0; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:8px; visibility:hidden;">
         <div class="stat-kicker" id="ufov-prompt-text" style="min-height:32px; display:flex; align-items:center; justify-content:center;">1. SELECT CENTER VEHICLE</div>
-        <div class="fk-touch-row" id="ufov-center-choice-row" style="max-width: 340px;">
-          <button type="button" class="fk-touch-btn" id="ufov-car-btn" style="min-height:54px; font-size:1.05rem;">
+        <div class="fk-touch-row" id="ufov-center-choice-row" style="max-width: 520px;">
+          <button type="button" class="fk-touch-btn" id="ufov-car-btn" style="min-height:54px; font-size:1.0rem;">
             <span>Car (Sedan)</span>
             <span class="fk-touch-sub">Key C / 1</span>
           </button>
-          <button type="button" class="fk-touch-btn" id="ufov-truck-btn" style="min-height:54px; font-size:1.05rem;">
+          <button type="button" class="fk-touch-btn" id="ufov-truck-btn" style="min-height:54px; font-size:1.0rem;">
             <span>Truck (Box)</span>
             <span class="fk-touch-sub">Key T / 2</span>
+          </button>
+          <button type="button" class="fk-touch-btn hidden" id="ufov-bus-btn" style="min-height:54px; font-size:1.0rem;">
+            <span>Bus</span>
+            <span class="fk-touch-sub">Key B / 3</span>
+          </button>
+          <button type="button" class="fk-touch-btn hidden" id="ufov-moto-btn" style="min-height:54px; font-size:1.0rem;">
+            <span>Moto</span>
+            <span class="fk-touch-sub">Key M / 4</span>
           </button>
         </div>
       </div>
@@ -2901,6 +2909,18 @@
         </div>
       </div>
 
+      <!-- Tower of London Peg Mode -->
+      <div class="setting-group" id="cfg-tol-group-mode">
+        <div class="setting-label-row">
+          <span>Tower of London Variant</span>
+        </div>
+        <div class="pill-group" id="cfg-tol-mode-group">
+          <button type="button" class="choice-pill active" data-tol-mode="3peg">Classic 3-Peg (Ranked)</button>
+          <button type="button" class="choice-pill" data-tol-mode="4peg">4-Peg (Unranked)</button>
+          <button type="button" class="choice-pill" data-tol-mode="5peg">5-Peg (Unranked)</button>
+        </div>
+      </div>
+
       <!-- UFOV Subtest -->
       <div class="setting-group" id="cfg-ufov-group-mode">
         <div class="setting-label-row">
@@ -2909,6 +2929,7 @@
         <div class="pill-group" id="ufov-start-mode-group">
           <button type="button" class="choice-pill active" data-ufov-mode="clutter">Subtest 3 (Cluttered)</button>
           <button type="button" class="choice-pill" data-ufov-mode="divided">Subtest 2 (Divided)</button>
+          <button type="button" class="choice-pill" data-ufov-mode="superhard">Super Hard (Chaos · Unranked)</button>
         </div>
       </div>
 

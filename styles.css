@@ -1370,6 +1370,7 @@ body {
   transition: background-color 0.12s ease;
 }
 
+.tol-peg-col.cap-4 { height: 182px; }
 .tol-peg-col.cap-3 { height: 138px; }
 .tol-peg-col.cap-2 { height: 94px; }
 .tol-peg-col.cap-1 { height: 50px; }
@@ -1378,6 +1379,7 @@ body {
   width: 38px;
   cursor: default;
 }
+.tol-panel.goal-panel .tol-peg-col.cap-4 { height: 126px; }
 .tol-panel.goal-panel .tol-peg-col.cap-3 { height: 96px; }
 .tol-panel.goal-panel .tol-peg-col.cap-2 { height: 66px; }
 .tol-panel.goal-panel .tol-peg-col.cap-1 { height: 36px; }
@@ -1433,6 +1435,8 @@ body {
 .tol-ball.R { background: #ef4444; border: 2px solid #fca5a5; }
 .tol-ball.G { background: #22c55e; border: 2px solid #86efac; }
 .tol-ball.B { background: #3b82f6; border: 2px solid #93c5fd; }
+.tol-ball.Y { background: #eab308; border: 2px solid #fde047; }
+.tol-ball.P { background: #a855f7; border: 2px solid #d8b4fe; }
 
 .tol-ball.lifted {
   transform: translateY(-22px) scale(1.07);
@@ -2187,6 +2191,12 @@ body {
   background: rgba(255, 255, 255, 0.2);
   border-color: var(--btn-gold);
   transform: translate(-50%, -50%) scale(1.08);
+}
+
+.ufov-spoke-btn.selected-spoke {
+  background: rgba(255, 209, 84, 0.28);
+  border-color: var(--btn-gold);
+  color: var(--btn-gold);
 }
 
 .mot-arena {
