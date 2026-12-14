@@ -64,9 +64,77 @@
 
   let sessionScores = loadSessionScores();
 
+  function captureTaskResultsDetails(taskId, entry) {
+    if (!entry) return;
+    const screen = document.querySelector('.center-screen[id$="screen-results"]:not(.hidden)');
+    if (!screen) return;
+
+    const details = [];
+    const seen = new Set();
+    const pushDetail = (label, value) => {
+      const l = (label || '').trim();
+      const v = (value || '').trim();
+      if (!l || !v || seen.has(l)) return;
+      seen.add(l);
+      details.push({ label: l, value: v });
+    };
+
+    screen.querySelectorAll('.results-meta .meta-block').forEach((block) => {
+      const lbl = block.querySelector('.meta-label')?.textContent;
+      const val = block.querySelector('.meta-val')?.textContent;
+      if (lbl && lbl.trim().toLowerCase() === 'percentile') return;
+      pushDetail(lbl, val);
+    });
+
+    screen.querySelectorAll('.fk-stat-line').forEach((line) => {
+      const lbl = line.querySelector('span')?.textContent;
+      const val = line.querySelector('strong')?.textContent;
+      pushDetail(lbl, val);
+    });
+
+    const tolBreakdown = screen.querySelector('#tol-depth-breakdown');
+    if (tolBreakdown) {
+      Array.from(tolBreakdown.children).forEach((tile) => {
+        const parts = Array.from(tile.children).map((el) => el.textContent.trim()).filter(Boolean);
+        if (parts.length >= 2) {
+          pushDetail(parts[0], parts.slice(1).join(' · '));
+        }
+      });
+    }
+
+    const trResLog = screen.querySelector('#tr-res-log-list');
+    if (trResLog) {
+      const logRows = Array.from(trResLog.querySelectorAll('.tr-log-row')).map((r) =>
+        Array.from(r.children).map((c) => c.textContent.trim()).join(' ')
+      );
+      if (logRows.length > 0) {
+        pushDetail('Trial Log', logRows.slice().reverse().join(' | '));
+      }
+    }
+
+    const bragCard = screen.querySelector('.brag-rating-card:not(.hidden)');
+    if (bragCard) {
+      const scoreText = bragCard.querySelector('.brag-rating-score')?.textContent;
+      if (scoreText && (entry.rating === null || entry.rating === undefined)) {
+        const parsed = parseFloat(scoreText);
+        if (Number.isFinite(parsed)) entry.rating = Number(parsed.toFixed(1));
+      }
+      const badges = Array.from(bragCard.querySelectorAll('.brag-badge')).map((b) => b.textContent.trim()).filter(Boolean);
+      if (badges.length > 0) {
+        pushDetail('Rating Breakdown', badges.join(' · '));
+      }
+    }
+
+    entry.details = details;
+    try {
+      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+    } catch (e) {}
+  }
+
   function recordTaskScore(taskId, scoreLabel, percentileVal, numericValue = null, lowerIsBetter = false) {
     const prev = sessionScores[taskId] || {};
-    const pctStr = percentileVal !== null && Number.isFinite(percentileVal) ? `${percentileVal.toFixed(1)}%` : '—';
+    const pctNum = percentileVal !== null && Number.isFinite(percentileVal) ? Number(percentileVal.toFixed(1)) : null;
+    const pctStr = pctNum !== null ? `${pctNum.toFixed(1)}%` : '—';
 
     let bestLabel = scoreLabel;
     let bestNumeric = numericValue;
@@ -84,6 +152,16 @@
       bestPct = prev.bestPercentile || prev.percentile || pctStr;
     }
 
+    const prevHistory = Array.isArray(prev.history) ? prev.history.slice(-59) : [];
+    const entry = {
+      ts: Date.now(),
+      score: scoreLabel,
+      percentile: pctNum,
+      rating: null,
+      details: []
+    };
+    prevHistory.push(entry);
+
     sessionScores[taskId] = {
       best: bestLabel,
       bestNumeric,
@@ -92,11 +170,14 @@
       latestPercentile: pctStr,
       bestRating: prev.bestRating ?? null,
       latestRating: prev.latestRating ?? null,
-      completedAt: Date.now()
+      completedAt: entry.ts,
+      history: prevHistory
     };
     try {
       localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
     } catch (e) {}
+
+    queueMicrotask(() => captureTaskResultsDetails(taskId, entry));
   }
 
   function saveTaskRunRating(taskId, rating) {
@@ -107,10 +188,15 @@
       ? Number(prev.bestRating)
       : null;
     const bestRating = prevBest !== null ? Math.max(prevBest, rounded) : rounded;
+    const history = Array.isArray(prev.history) ? prev.history.slice() : [];
+    if (history.length > 0) {
+      history[history.length - 1] = { ...history[history.length - 1], rating: rounded };
+    }
     sessionScores[taskId] = {
       ...prev,
       bestRating,
-      latestRating: rounded
+      latestRating: rounded,
+      history
     };
     try {
       localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
@@ -1431,7 +1517,6 @@
   const nbMatchLabel = document.getElementById('nb-match-label');
   const nbDualControls = document.getElementById('nb-dual-controls');
   const nbQuadControls = document.getElementById('nb-quad-controls');
-  const nbResKicker = document.getElementById('nb-res-kicker');
   const nbResDprime = document.getElementById('nb-res-dprime');
   const nbResPercentile = document.getElementById('nb-res-percentile');
   const nbResHitRate = document.getElementById('nb-res-hit-rate');
@@ -1579,8 +1664,6 @@
   const ospanResPercentile = document.getElementById('ospan-res-percentile');
   const ospanResMathAcc = document.getElementById('ospan-res-math-acc');
   const ospanResMathRt = document.getElementById('ospan-res-math-rt');
-  const ospanResTimeout = document.getElementById('ospan-res-timeout');
-  const ospanResMode = document.getElementById('ospan-res-mode');
   const ospanSetsizeChart = document.getElementById('ospan-setsize-chart');
   const ospanRunAgainBtn = document.getElementById('ospan-run-again-btn');
   const ospanInfoSection = document.getElementById('ospan-info-section');
@@ -1886,7 +1969,9 @@
   const brainMapView = document.getElementById('brain-map-view');
   const scoresTableBody = document.getElementById('scores-table-body');
   const scoresBackBtn = document.getElementById('scores-back-btn');
-  const scoresCompletedFirstToggle = document.getElementById('scores-completed-first-toggle');
+  const scoresSortTaskBtn = document.getElementById('scores-sort-task');
+  const scoresSortScoresBtn = document.getElementById('scores-sort-scores');
+  let scoresSortMode = 'recent'; // 'recent' | 'percentile' | 'default'
   const bmSvgContainer = document.getElementById('bm-svg-container');
   const bmCanvasSubtitle = document.getElementById('bm-canvas-subtitle');
   const bmDetailPanel = document.getElementById('bm-detail-panel');
@@ -3179,18 +3264,17 @@
     }
 
     if (saved && (saved.best || saved.latest || saved.score)) {
-      const hasRating = saved.bestRating !== undefined && saved.bestRating !== null && Number.isFinite(Number(saved.bestRating));
-      const latestRatingStr = saved.latestRating !== undefined && saved.latestRating !== null && Number.isFinite(Number(saved.latestRating))
-        ? `Latest: ${Number(saved.latestRating).toFixed(1)} / 10`
-        : '';
+      const hasBestRating = saved.bestRating !== undefined && saved.bestRating !== null && Number.isFinite(Number(saved.bestRating));
+      const hasLatestRating = saved.latestRating !== undefined && saved.latestRating !== null && Number.isFinite(Number(saved.latestRating));
       return {
         completed: true,
         completedAt: saved.completedAt || 1,
         best: saved.best || saved.score || '—',
         latest: saved.latest || saved.score || '—',
         percentile: saved.bestPercentile || saved.percentile || '—',
-        runRating: hasRating ? `${Number(saved.bestRating).toFixed(1)} / 10` : '—',
-        runRatingTitle: latestRatingStr
+        latestPercentile: saved.latestPercentile || saved.bestPercentile || saved.percentile || '—',
+        bestRating: hasBestRating ? Number(saved.bestRating).toFixed(1) : null,
+        latestRating: hasLatestRating ? Number(saved.latestRating).toFixed(1) : null
       };
     }
 
@@ -3200,8 +3284,8 @@
       best: 'Not played yet',
       latest: '—',
       percentile: '—',
-      runRating: '—',
-      runRatingTitle: ''
+      bestRating: null,
+      latestRating: null
     };
   }
 
@@ -3240,16 +3324,21 @@
     renderScoresTableRows();
   }
 
+  function updateScoresSortButtons() {
+    if (scoresSortTaskBtn) scoresSortTaskBtn.classList.toggle('active', scoresSortMode === 'recent');
+    if (scoresSortScoresBtn) scoresSortScoresBtn.classList.toggle('active', scoresSortMode === 'percentile');
+  }
+
   function renderScoresTableRows() {
     scoresTableBody.innerHTML = '';
-    const completedFirst = scoresCompletedFirstToggle ? scoresCompletedFirstToggle.checked : true;
+    updateScoresSortButtons();
 
     const rows = TASKS_CATALOG.map((task) => ({
       task,
       info: getTaskScoreRowData(task.id)
     }));
 
-    if (completedFirst) {
+    if (scoresSortMode === 'recent') {
       rows.sort((a, b) => {
         if (a.info.completed !== b.info.completed) {
           return a.info.completed ? -1 : 1;
@@ -3259,43 +3348,233 @@
         }
         return a.task.number - b.task.number;
       });
+    } else if (scoresSortMode === 'percentile') {
+      rows.sort((a, b) => {
+        if (a.info.completed !== b.info.completed) {
+          return a.info.completed ? -1 : 1;
+        }
+        const pa = parseFloat(a.info.percentile);
+        const pb = parseFloat(b.info.percentile);
+        const va = Number.isFinite(pa) ? pa : -1;
+        const vb = Number.isFinite(pb) ? pb : -1;
+        if (vb !== va) return vb - va;
+        return a.task.number - b.task.number;
+      });
     }
 
     rows.forEach(({ task, info }) => {
       const tr = document.createElement('tr');
       const deleteBtnHtml = info.completed
-        ? `<button type="button" class="scores-delete-mini" data-delete-task="${task.id}" aria-label="Delete ${task.name} score entry" title="Delete ${task.name} score entry" style="display:inline-flex;align-items:center;justify-content:center;padding:6px 8px;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="3 6 5 6 21 6"></polyline>
-              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-              <path d="M10 11v6"></path>
-              <path d="M14 11v6"></path>
-              <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+        ? `<button type="button" class="scores-delete-mini" data-delete-task="${task.id}" aria-label="Delete ${task.name} score entry" title="Delete ${task.name} score entry">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
             </svg>
           </button>`
         : '';
+      const bestRr = info.bestRating ? ` <span class="scores-rr-tag">(RR: ${info.bestRating})</span>` : '';
+      const latestRr = info.latestRating ? ` <span class="scores-rr-tag">(RR: ${info.latestRating})</span>` : '';
+      const bestPctPill = info.percentile && info.percentile !== '—' ? `<span class="scores-pct-pill">${info.percentile}</span>` : '';
+      const latestPctStr = info.latestPercentile || info.percentile;
+      const latestPctPill = latestPctStr && latestPctStr !== '—' ? `<span class="scores-pct-pill latest">${latestPctStr}</span>` : '';
+      const scoresHtml = !info.completed
+        ? `<span style="color:rgba(255,255,255,0.42);font-weight:600;">Not played yet</span>`
+        : `<div class="scores-stack-cell">
+            <div class="scores-best-line">Best: ${info.best}${bestRr}${bestPctPill}</div>
+            <div class="scores-latest-line">Latest: ${info.latest}${latestRr}${latestPctPill}</div>
+          </div>`;
       tr.innerHTML = `
         <td style="opacity:0.6;font-weight:700;">${formatTaskNum(task.number)}</td>
-        <td style="font-weight:700;color:var(--text-pure);">${task.name}</td>
-        <td style="opacity:0.75;">${task.tag}</td>
-        <td style="font-weight:700;color:${!info.completed ? 'rgba(255,255,255,0.42)' : 'var(--accent-highlight)'};">${info.best}</td>
-        <td style="font-weight:600;color:${!info.completed ? 'rgba(255,255,255,0.38)' : 'var(--text-white)'};">${info.latest}</td>
-        <td style="font-weight:700;">${info.percentile}</td>
-        <td style="font-weight:700;color:${info.runRating && info.runRating !== '—' ? 'var(--accent-highlight)' : 'rgba(255,255,255,0.38)'};" title="${info.runRatingTitle || ''}">${info.runRating || '—'}</td>
         <td>
-          <div style="display:inline-flex;align-items:center;gap:6px;">
-            ${deleteBtnHtml}
+          <div class="scores-task-cell">
+            <span class="scores-task-name">${task.name}</span>
+            <span class="scores-task-domain">${task.tag}</span>
           </div>
         </td>
+        <td>${scoresHtml}${deleteBtnHtml}</td>
       `;
       const delBtn = tr.querySelector('.scores-delete-mini');
       if (delBtn) {
-        delBtn.addEventListener('click', () => {
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
           deleteTaskScoreEntry(task.id);
         });
       }
+      tr.addEventListener('click', (e) => {
+        if (e.target.closest('.scores-delete-mini')) return;
+        openScoreHistoryModal(task.id);
+      });
       scoresTableBody.appendChild(tr);
     });
+  }
+
+  const scoreHistoryModal = document.getElementById('score-history-modal');
+  const shModalTitle = document.getElementById('sh-modal-title');
+  const shModalSubtitle = document.getElementById('sh-modal-subtitle');
+  const shCloseBtn = document.getElementById('sh-close-btn');
+  const shSummaryRow = document.getElementById('sh-summary-row');
+  const shChartWrap = document.getElementById('sh-chart-wrap');
+  const shDetailCard = document.getElementById('sh-detail-card');
+
+  function closeScoreHistoryModal() {
+    if (scoreHistoryModal) scoreHistoryModal.classList.add('hidden');
+  }
+
+  if (shCloseBtn) shCloseBtn.addEventListener('click', closeScoreHistoryModal);
+  if (scoreHistoryModal) {
+    scoreHistoryModal.addEventListener('click', (e) => {
+      if (e.target === scoreHistoryModal) closeScoreHistoryModal();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && scoreHistoryModal && !scoreHistoryModal.classList.contains('hidden')) {
+      closeScoreHistoryModal();
+    }
+  });
+
+  function openScoreHistoryModal(taskId) {
+    if (!scoreHistoryModal) return;
+    const task = TASKS_CATALOG.find((t) => t.id === taskId);
+    if (!task) return;
+
+    const info = getTaskScoreRowData(taskId);
+    const saved = sessionScores[taskId] || {};
+    let history = Array.isArray(saved.history) ? saved.history.slice() : [];
+    if (history.length === 0 && info.completed) {
+      const parsedPct = parseFloat(info.percentile);
+      history = [{
+        ts: info.completedAt || Date.now(),
+        score: info.latest !== '—' ? info.latest : info.best,
+        percentile: Number.isFinite(parsedPct) ? parsedPct : null,
+        rating: info.latestRating ? Number(info.latestRating) : (info.bestRating ? Number(info.bestRating) : null),
+        details: []
+      }];
+    }
+
+    shModalTitle.textContent = `#${formatTaskNum(task.number)} ${task.name}`;
+    shModalSubtitle.textContent = task.tag;
+
+    if (history.length === 0) {
+      shSummaryRow.innerHTML = '';
+      shChartWrap.innerHTML = `<div style="padding:26px 12px;text-align:center;color:rgba(255,255,255,0.52);font-size:0.86rem;">No runs recorded yet. Play this task to track your percentile and results history.</div>`;
+      shDetailCard.innerHTML = `<div style="color:rgba(255,255,255,0.55);font-size:0.84rem;text-align:center;">Complete at least one run to inspect attempt details.</div>`;
+      scoreHistoryModal.classList.remove('hidden');
+      return;
+    }
+
+    shSummaryRow.innerHTML = `
+      <span class="sh-summary-pill">Runs: <strong>${history.length}</strong></span>
+      <span class="sh-summary-pill">Best: <strong>${info.best}</strong></span>
+      <span class="sh-summary-pill">Best Percentile: <strong>${info.percentile}</strong></span>
+      ${info.bestRating ? `<span class="sh-summary-pill">Best RR: <strong>${info.bestRating} / 10</strong></span>` : ''}
+    `;
+
+    const W = 560;
+    const H = 175;
+    const padL = 36;
+    const padR = 18;
+    const padT = 16;
+    const padB = 26;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const coords = history.map((item, idx) => {
+      const x = history.length === 1
+        ? padL + plotW / 2
+        : padL + (idx / (history.length - 1)) * plotW;
+      const pctVal = item.percentile !== null && Number.isFinite(item.percentile)
+        ? Math.max(0, Math.min(100, item.percentile))
+        : 50;
+      const y = padT + (1 - pctVal / 100) * plotH;
+      return { x, y, pctVal, idx, item };
+    });
+
+    const gridSvg = [0, 25, 50, 75, 100].map((v) => {
+      const y = padT + (1 - v / 100) * plotH;
+      return `
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+        <text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="rgba(255,255,255,0.45)" font-size="9.5" font-weight="600">${v}%</text>
+      `;
+    }).join('');
+
+    const polyPts = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+    const areaPts = coords.length > 1
+      ? `${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ${polyPts} ${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`
+      : '';
+
+    const dotsSvg = coords.map((c) => `
+      <g class="sh-dot-group" data-idx="${c.idx}">
+        <circle class="sh-dot-ring" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="rgba(255,209,84,0.22)" opacity="0"/>
+        <circle class="sh-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#ffd154" stroke="#0f172a" stroke-width="1.5"/>
+        <circle class="sh-dot-hit" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="14" fill="transparent"/>
+      </g>
+    `).join('');
+
+    const xLabelsSvg = coords.length <= 12
+      ? coords.map((c) => `<text x="${c.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="rgba(255,255,255,0.45)" font-size="9.5" font-weight="600">#${c.idx + 1}</text>`).join('')
+      : `<text x="${coords[0].x.toFixed(1)}" y="${H - 6}" text-anchor="start" fill="rgba(255,255,255,0.45)" font-size="9.5">#1</text>
+         <text x="${coords[coords.length - 1].x.toFixed(1)}" y="${H - 6}" text-anchor="end" fill="rgba(255,255,255,0.45)" font-size="9.5">#${coords.length}</text>`;
+
+    shChartWrap.innerHTML = `
+      <div class="sh-chart-kicker">Percentile Over Time (Hover Dots for Full Results)</div>
+      <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;overflow:visible;">
+        <defs>
+          <linearGradient id="shAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#ffd154" stop-opacity="0.28"/>
+            <stop offset="100%" stop-color="#ffd154" stop-opacity="0.0"/>
+          </linearGradient>
+        </defs>
+        ${gridSvg}
+        ${areaPts ? `<polygon points="${areaPts}" fill="url(#shAreaGrad)"/>` : ''}
+        ${coords.length > 1 ? `<polyline points="${polyPts}" fill="none" stroke="#ffd154" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+        ${xLabelsSvg}
+        ${dotsSvg}
+      </svg>
+    `;
+
+    const renderAttemptDetail = (idx) => {
+      const entry = history[idx];
+      if (!entry) return;
+      const dateStr = entry.ts ? new Date(entry.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+      const pctStr = entry.percentile !== null && Number.isFinite(entry.percentile) ? `${entry.percentile.toFixed(1)}%` : '—';
+      const rows = [
+        { label: 'Score', value: entry.score || '—' },
+        { label: 'Percentile', value: pctStr }
+      ];
+      if (entry.rating !== null && entry.rating !== undefined && Number.isFinite(Number(entry.rating))) {
+        rows.push({ label: 'Run Rating', value: `${Number(entry.rating).toFixed(1)} / 10` });
+      }
+      if (Array.isArray(entry.details)) {
+        entry.details.forEach((d) => rows.push(d));
+      }
+
+      shDetailCard.innerHTML = `
+        <div class="sh-detail-head">
+          <span class="sh-detail-title">Attempt #${idx + 1} of ${history.length}</span>
+          <span class="sh-detail-time">${dateStr}</span>
+        </div>
+        <div class="sh-detail-grid">
+          ${rows.map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
+        </div>
+      `;
+
+      shChartWrap.querySelectorAll('.sh-dot-group').forEach((g) => {
+        const gIdx = Number(g.getAttribute('data-idx'));
+        const ring = g.querySelector('.sh-dot-ring');
+        const dot = g.querySelector('.sh-dot');
+        if (ring) ring.setAttribute('opacity', gIdx === idx ? '1' : '0');
+        if (dot) dot.setAttribute('r', gIdx === idx ? '5.8' : '4.2');
+      });
+    };
+
+    shChartWrap.querySelectorAll('.sh-dot-group').forEach((g) => {
+      const idx = Number(g.getAttribute('data-idx'));
+      g.addEventListener('mouseenter', () => renderAttemptDetail(idx));
+      g.addEventListener('click', () => renderAttemptDetail(idx));
+    });
+
+    renderAttemptDetail(history.length - 1);
+    scoreHistoryModal.classList.remove('hidden');
   }
 
   function openScoresTableView() {
@@ -7803,7 +8082,6 @@
     const percentile = Math.min(99.9, Math.max(0.1, ((belowCount + 0.5 * atBin) / totalSamples) * 100));
 
     const modTitle = nbState.modality === 'quad' ? 'Quad' : nbState.modality === 'dual' ? 'Dual' : 'Single';
-    nbResKicker.textContent = `${modTitle} ${nbState.n}-Back Updating Summary`;
     nbResDprime.textContent = dPrime.toFixed(2);
     nbResPercentile.textContent = `${percentile.toFixed(1)}%`;
     recordTaskScore('nback', `d′ = ${dPrime.toFixed(2)} (${modTitle} ${nbState.n}-Back)`, percentile, effectiveDForNorm, false);
@@ -9595,8 +9873,6 @@
     ospanResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === ospanPartialPctCounts.length - 1);
     ospanResMathAcc.textContent = `${mathAccPct.toFixed(1)}%`;
     ospanResMathRt.textContent = meanMathRt !== null ? `${Math.round(meanMathRt).toLocaleString()} ms` : 'N/A';
-    ospanResTimeout.textContent = `${ospanState.timeoutMs.toLocaleString()} ms`;
-    ospanResMode.textContent = ospanState.mode === 'full' ? 'Full (15 Sets)' : ospanState.mode === 'quick' ? 'Quick (10 Sets)' : 'Ultra-Quick (3 Sets)';
 
     const activeSizes = ospanState.mode === 'ultra' ? [3, 4, 5] : [3, 4, 5, 6, 7];
     const sizePoints = activeSizes.map((sz) => {
@@ -12674,7 +12950,7 @@
     const out = [];
     for (const h of holes) {
       if (h[0] <= 0.05 || h[0] >= 5.95 || h[1] <= 0.05 || h[1] >= 5.95) continue;
-      if (!out.some((e) => Math.hypot(e[0] - h[0], e[1] - h[1]) < 0.25)) {
+      if (!out.some((e) => Math.hypot(e[0] - h[0], e[1] - h[1]) < 0.45)) {
         out.push([Number(h[0].toFixed(2)), Number(h[1].toFixed(2))]);
       }
     }
@@ -12745,14 +13021,31 @@
     });
   }
 
+  function pfPolygonArea(poly) {
+    if (poly.length < 3) return 0;
+    let sum = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const [x1, y1] = poly[i];
+      const [x2, y2] = poly[(i + 1) % poly.length];
+      sum += x1 * y2 - x2 * y1;
+    }
+    return Math.abs(sum) * 0.5;
+  }
+
   function renderPfSequence(folds, punches) {
     if (!pfSequenceWrap) return;
     const scale = (v) => 10 + (v / 6) * 70;
-    let poly = [[0, 0], [6, 0], [6, 6], [0, 6]];
+    let layers = [[[0, 0], [6, 0], [6, 6], [0, 6]]];
     const stepsHtml = [];
 
+    const renderLayersSvg = (polyLayers) => polyLayers
+      .map((p) => {
+        const ptsStr = p.map(([x, y]) => `${scale(x).toFixed(1)},${scale(y).toFixed(1)}`).join(' ');
+        return `<polygon points="${ptsStr}" fill="rgba(56,189,248,0.16)" stroke="#e2e8f0" stroke-width="1.6" stroke-linejoin="round"/>`;
+      })
+      .join('');
+
     folds.forEach((f, idx) => {
-      const ptsStr = poly.map(([x, y]) => `${scale(x).toFixed(1)},${scale(y).toFixed(1)}`).join(' ');
       const x1 = scale(f.x1), y1 = scale(f.y1), x2 = scale(f.x2), y2 = scale(f.y2);
       const ax = scale(f.ax), ay = scale(f.ay), bx = scale(f.bx), by = scale(f.by);
       const ang = Math.atan2(by - ay, bx - ax);
@@ -12766,7 +13059,7 @@
           <div class="pf-step-label">Fold ${idx + 1}</div>
           <svg width="88" height="88" viewBox="0 0 90 90" aria-hidden="true">
             <rect x="10" y="10" width="70" height="70" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="3 3"/>
-            <polygon points="${ptsStr}" fill="rgba(56,189,248,0.22)" stroke="#e2e8f0" stroke-width="1.8" stroke-linejoin="round"/>
+            ${renderLayersSvg(layers)}
             <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffd154" stroke-width="1.8" stroke-dasharray="4 3"/>
             <line x1="${ax}" y1="${ay}" x2="${bx}" y2="${by}" stroke="#ffd154" stroke-width="1.8" stroke-linecap="round"/>
             <polygon points="${bx},${by} ${hx1.toFixed(1)},${hy1.toFixed(1)} ${hx2.toFixed(1)},${hy2.toFixed(1)}" fill="#ffd154"/>
@@ -12774,10 +13067,20 @@
         </div>
         <div class="pf-step-arrow" aria-hidden="true">→</div>
       `);
-      poly = clipPolygonHalfPlane(poly, f);
+
+      const nextLayers = [];
+      const oppFold = { a: f.a, b: f.b, c: f.c, keepSign: -f.keepSign };
+      for (const layer of layers) {
+        const kept = clipPolygonHalfPlane(layer, f);
+        if (pfPolygonArea(kept) > 0.01) nextLayers.push(kept);
+        const discarded = clipPolygonHalfPlane(layer, oppFold);
+        if (pfPolygonArea(discarded) > 0.01) {
+          nextLayers.push(discarded.map((pt) => reflectPtAcrossLine(pt, f)));
+        }
+      }
+      layers = nextLayers;
     });
 
-    const finalPts = poly.map(([x, y]) => `${scale(x).toFixed(1)},${scale(y).toFixed(1)}`).join(' ');
     const punchSvg = punches.map(([px, py]) =>
       `<circle cx="${scale(px).toFixed(1)}" cy="${scale(py).toFixed(1)}" r="4.5" fill="#0b1120" stroke="#ffd154" stroke-width="1.8"/>`
     ).join('');
@@ -12787,7 +13090,7 @@
         <div class="pf-step-label">Punch</div>
         <svg width="88" height="88" viewBox="0 0 90 90" aria-hidden="true">
           <rect x="10" y="10" width="70" height="70" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.2" stroke-dasharray="3 3"/>
-          <polygon points="${finalPts}" fill="rgba(56,189,248,0.28)" stroke="#e2e8f0" stroke-width="1.8" stroke-linejoin="round"/>
+          ${renderLayersSvg(layers)}
           ${punchSvg}
         </svg>
       </div>
@@ -14200,8 +14503,15 @@
     });
   }
 
-  if (scoresCompletedFirstToggle) {
-    scoresCompletedFirstToggle.addEventListener('change', () => {
+  if (scoresSortTaskBtn) {
+    scoresSortTaskBtn.addEventListener('click', () => {
+      scoresSortMode = scoresSortMode === 'recent' ? 'default' : 'recent';
+      renderScoresTableRows();
+    });
+  }
+  if (scoresSortScoresBtn) {
+    scoresSortScoresBtn.addEventListener('click', () => {
+      scoresSortMode = scoresSortMode === 'percentile' ? 'default' : 'percentile';
       renderScoresTableRows();
     });
   }
@@ -14653,6 +14963,47 @@
   if (pfRunAgainBtn) pfRunAgainBtn.addEventListener('click', startNewPfRun);
   if (trStartBtn) trStartBtn.addEventListener('click', startNewTrRun);
   if (trRunAgainBtn) trRunAgainBtn.addEventListener('click', startNewTrRun);
+
+  const hudSkipResultsBtn = document.getElementById('hud-skip-results-btn');
+  if (hudSkipResultsBtn) {
+    hudSkipResultsBtn.addEventListener('click', () => {
+      const finishMap = {
+        attentionalblink: finishAbRun,
+        bart: finishBartRun,
+        bimanual: finishBmtRun,
+        chimp: () => finishChimpRun(chimpState.currentLevel),
+        nback: finishNBackRun,
+        flanker: finishFlankerRun,
+        gonogo: finishGoNoGoRun,
+        hick: finishHkRun,
+        inspectiontime: finishItRun,
+        melodytap: finishMtRun,
+        mentalrotation: finishMentalRotationRun,
+        objectlocation: finishOlRun,
+        ospan: finishOspanRun,
+        paperfolding: finishPfRun,
+        perspectivetaking: finishPtRun,
+        posner: finishPosnerRun,
+        prl: finishPrlRun,
+        reaction: finishReactionRun,
+        sequence: finishSequenceRun,
+        shepardmetzler: finishSm3Run,
+        stopsignal: finishStopSignalRun,
+        stroop: finishStroopRun,
+        taskswitching: finishTaskSwitchingRun,
+        temporalreproduction: finishTrRun,
+        toweroflondon: finishTowerOfLondonRun,
+        trailmaking: finishTrailMakingRun,
+        ufov: finishUfovRun,
+        verbal: finishVerbalRun,
+        visual: finishVisualRun,
+        visualsearch: finishVisualSearchRun,
+        visualtracking: finishMotRun
+      };
+      const fn = finishMap[activeTask];
+      if (fn) fn();
+    });
+  }
   if (trCueOrb) {
     trCueOrb.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;

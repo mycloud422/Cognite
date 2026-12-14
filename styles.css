@@ -838,9 +838,19 @@ body {
 .fk-stat-line {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
   font-size: 0.94rem;
   margin-bottom: 4px;
   color: var(--text-white);
+}
+
+.fk-stat-line span {
+  text-align: left;
+}
+
+.fk-stat-line strong {
+  text-align: right;
 }
 
 .fk-stat-line:last-child {
@@ -1708,13 +1718,14 @@ body {
 /* All Scores Table View */
 .scores-table-card {
   width: 100%;
+  max-width: 760px;
   background: rgba(0, 0, 0, 0.26);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: var(--ui-radius);
   overflow-x: auto;
   overflow-y: auto;
-  max-height: 360px;
-  margin: 10px 0 18px;
+  max-height: 400px;
+  margin: 10px auto 18px;
 }
 
 .scores-table {
@@ -1725,7 +1736,7 @@ body {
 }
 
 .scores-table th {
-  padding: 11px 12px;
+  padding: 10px 12px;
   background: #16191f;
   font-size: 0.72rem;
   font-weight: 700;
@@ -1740,18 +1751,310 @@ body {
 }
 
 .scores-table td {
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   color: var(--text-white);
   white-space: nowrap;
+  vertical-align: middle;
+  transition: background-color 0.14s ease;
+}
+
+.scores-table th:first-child,
+.scores-table td:first-child {
+  width: 1%;
+  padding: 9px 6px 9px 14px;
+  text-align: center;
+}
+
+.scores-table th:last-child,
+.scores-table td:last-child {
+  padding-right: 38px;
+}
+
+.scores-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  padding: 3px 7px;
+  margin: -3px -7px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: color 0.14s ease, background-color 0.14s ease;
+}
+
+.scores-sort-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-pure);
+}
+
+.scores-sort-btn.active {
+  color: var(--accent-highlight);
+  background: rgba(255, 209, 84, 0.13);
+}
+
+.scores-sort-arrow {
+  font-size: 0.72rem;
+  opacity: 0.55;
+  transition: opacity 0.14s ease;
+}
+
+.scores-sort-btn.active .scores-sort-arrow {
+  opacity: 1;
+}
+
+.scores-task-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  white-space: normal;
+}
+
+.scores-task-name {
+  font-weight: 700;
+  color: var(--text-pure);
+}
+
+.scores-task-domain {
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.scores-stack-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.84rem;
+}
+
+.scores-best-line {
+  font-weight: 700;
+  color: var(--accent-highlight);
+}
+
+.scores-latest-line {
+  font-weight: 600;
+  color: var(--text-white);
+}
+
+.scores-rr-tag {
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.78rem;
+}
+
+.scores-pct-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 0.73rem;
+  font-weight: 800;
+  background: rgba(255, 209, 84, 0.16);
+  color: var(--accent-highlight);
+  font-variant-numeric: tabular-nums;
+}
+
+.scores-pct-pill.latest {
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 .scores-table tr:last-child td {
   border-bottom: none;
 }
 
+.scores-table tbody tr {
+  cursor: pointer;
+}
+
 .scores-table tr:hover td {
   background: rgba(255, 255, 255, 0.05);
+}
+
+#scores-table-view:not(.hidden) {
+  animation: uiSoftEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Score History Modal */
+.sh-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 12, 20, 0.74);
+  backdrop-filter: blur(4px);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.sh-modal-backdrop:not(.hidden) {
+  animation: uiSoftFade 0.18s ease both;
+}
+
+@keyframes uiSoftFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.sh-modal-backdrop.hidden {
+  display: none;
+}
+
+.sh-modal-card {
+  width: 100%;
+  max-width: 640px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background: #141a24;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 16px;
+  padding: 20px 22px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  text-align: left;
+  color: var(--text-white);
+  animation: uiSoftEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sh-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.sh-modal-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--text-pure);
+}
+
+.sh-modal-subtitle {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.62);
+  margin-top: 2px;
+}
+
+.sh-close-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-pure);
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sh-close-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.sh-summary-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.sh-summary-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  padding: 4px 11px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-white);
+}
+
+.sh-summary-pill strong {
+  color: var(--accent-highlight);
+}
+
+.sh-chart-wrap {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 12px 12px 6px;
+  margin-bottom: 14px;
+}
+
+.sh-chart-kicker {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.6);
+  margin-bottom: 6px;
+}
+
+.sh-dot-hit {
+  cursor: pointer;
+}
+
+.sh-detail-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  padding: 13px 15px;
+}
+
+.sh-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sh-detail-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--accent-highlight);
+}
+
+.sh-detail-time {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.56);
+}
+
+.sh-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 7px 16px;
+  margin-top: 10px;
+}
+
+.sh-detail-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.82rem;
+}
+
+.sh-detail-item span {
+  color: rgba(255, 255, 255, 0.68);
+}
+
+.sh-detail-item strong {
+  color: var(--text-pure);
+  text-align: right;
 }
 
 .scores-play-mini {
@@ -1772,23 +2075,45 @@ body {
   border-color: var(--btn-gold);
 }
 
+.scores-table th:last-child,
+.scores-table td:last-child {
+  padding-right: 38px;
+}
+
+.scores-table td:last-child {
+  position: relative;
+}
+
 .scores-delete-mini {
-  background: rgba(239, 68, 68, 0.14);
-  border: 1px solid rgba(239, 68, 68, 0.34);
-  color: #fca5a5;
-  border-radius: var(--ui-radius);
-  padding: 5px 10px;
-  font-family: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: rgba(255, 255, 255, 0.55);
+  border-radius: 6px;
+  padding: 0;
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, background-color 0.12s ease, color 0.12s ease;
+}
+
+.scores-table tr:hover .scores-delete-mini,
+.scores-table tr:focus-within .scores-delete-mini {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .scores-delete-mini:hover {
-  background: #ef4444;
+  background: rgba(239, 68, 68, 0.85);
   color: #ffffff;
-  border-color: #ef4444;
 }
 
 /* =========================================================
@@ -1832,6 +2157,10 @@ body {
   width: 100%;
   text-align: left;
   margin-bottom: 16px;
+}
+
+.bm-workspace:not(.hidden) {
+  animation: uiSoftEnter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .bm-mode-toolbar {
