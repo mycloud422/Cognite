@@ -420,7 +420,9 @@ body {
   left: 0;
   width: 100%;
   max-height: min(460px, calc(100dvh - 80px));
+  overflow-x: hidden;
   overflow-y: auto;
+  touch-action: pan-y;
   background: #18181b;
   border: 1px solid var(--btn-gold);
   border-radius: 0 0 var(--ui-radius) var(--ui-radius);
@@ -476,6 +478,12 @@ body {
   font-family: inherit;
   font-size: 0.84rem;
   font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .task-search-input {
+    font-size: 16px;
+  }
 }
 
 .task-search-input:focus {

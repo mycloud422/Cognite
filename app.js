@@ -14963,47 +14963,6 @@
   if (pfRunAgainBtn) pfRunAgainBtn.addEventListener('click', startNewPfRun);
   if (trStartBtn) trStartBtn.addEventListener('click', startNewTrRun);
   if (trRunAgainBtn) trRunAgainBtn.addEventListener('click', startNewTrRun);
-
-  const hudSkipResultsBtn = document.getElementById('hud-skip-results-btn');
-  if (hudSkipResultsBtn) {
-    hudSkipResultsBtn.addEventListener('click', () => {
-      const finishMap = {
-        attentionalblink: finishAbRun,
-        bart: finishBartRun,
-        bimanual: finishBmtRun,
-        chimp: () => finishChimpRun(chimpState.currentLevel),
-        nback: finishNBackRun,
-        flanker: finishFlankerRun,
-        gonogo: finishGoNoGoRun,
-        hick: finishHkRun,
-        inspectiontime: finishItRun,
-        melodytap: finishMtRun,
-        mentalrotation: finishMentalRotationRun,
-        objectlocation: finishOlRun,
-        ospan: finishOspanRun,
-        paperfolding: finishPfRun,
-        perspectivetaking: finishPtRun,
-        posner: finishPosnerRun,
-        prl: finishPrlRun,
-        reaction: finishReactionRun,
-        sequence: finishSequenceRun,
-        shepardmetzler: finishSm3Run,
-        stopsignal: finishStopSignalRun,
-        stroop: finishStroopRun,
-        taskswitching: finishTaskSwitchingRun,
-        temporalreproduction: finishTrRun,
-        toweroflondon: finishTowerOfLondonRun,
-        trailmaking: finishTrailMakingRun,
-        ufov: finishUfovRun,
-        verbal: finishVerbalRun,
-        visual: finishVisualRun,
-        visualsearch: finishVisualSearchRun,
-        visualtracking: finishMotRun
-      };
-      const fn = finishMap[activeTask];
-      if (fn) fn();
-    });
-  }
   if (trCueOrb) {
     trCueOrb.addEventListener('pointerdown', (e) => {
       if (e.button !== undefined && e.button !== 0) return;
