@@ -64,7 +64,9 @@
 
   let sessionScores = loadSessionScores();
 
-  function captureTaskResultsDetails(taskId, entry) {
+  function captureTaskResultsDetails(taskId) {
+    const arr = sessionScores[taskId]?.history;
+    const entry = arr && arr.length > 0 ? arr[arr.length - 1] : null;
     if (!entry) return;
     const screen = document.querySelector('.center-screen[id$="screen-results"]:not(.hidden)');
     if (!screen) return;
@@ -134,7 +136,7 @@
   function recordTaskScore(taskId, scoreLabel, percentileVal, numericValue = null, lowerIsBetter = false) {
     const prev = sessionScores[taskId] || {};
     const pctNum = percentileVal !== null && Number.isFinite(percentileVal) ? Number(percentileVal.toFixed(1)) : null;
-    const pctStr = pctNum !== null ? `${pctNum.toFixed(1)}%` : '—';
+    const pctStr = pctNum !== null ? `${pctNum.toFixed(1)}%` : 'N/A';
 
     let bestLabel = scoreLabel;
     let bestNumeric = numericValue;
@@ -152,7 +154,17 @@
       bestPct = prev.bestPercentile || prev.percentile || pctStr;
     }
 
-    const prevHistory = Array.isArray(prev.history) ? prev.history.slice(-59) : [];
+    let prevHistory = Array.isArray(prev.history) ? prev.history.slice(-59) : [];
+    if (prevHistory.length === 0 && (prev.best || prev.latest || prev.score)) {
+      const prevPct = parseFloat(prev.latestPercentile || prev.bestPercentile || prev.percentile);
+      prevHistory.push({
+        ts: prev.completedAt || Date.now() - 1000,
+        score: prev.latest || prev.best || prev.score,
+        percentile: Number.isFinite(prevPct) ? prevPct : null,
+        rating: prev.latestRating ?? prev.bestRating ?? null,
+        details: []
+      });
+    }
     const entry = {
       ts: Date.now(),
       score: scoreLabel,
@@ -177,7 +189,7 @@
       localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
     } catch (e) {}
 
-    queueMicrotask(() => captureTaskResultsDetails(taskId, entry));
+    queueMicrotask(() => captureTaskResultsDetails(taskId));
   }
 
   function saveTaskRunRating(taskId, rating) {
@@ -999,6 +1011,7 @@
   };
 
   const motState = {
+    mode: '2d', // '2d' | '2.5d' | '3d'
     phase: 'start', // 'start' | 'cue' | 'move' | 'select' | 'feedback' | 'results'
     trialIndex: 0,
     totalTrials: 8,
@@ -1010,6 +1023,8 @@
     rafId: null,
     moveEndTimestamp: 0,
     lastFrameTimestamp: 0,
+    camYaw: 0,
+    camPitch: 0,
     timers: []
   };
 
@@ -3482,11 +3497,10 @@
       const x = history.length === 1
         ? padL + plotW / 2
         : padL + (idx / (history.length - 1)) * plotW;
-      const pctVal = item.percentile !== null && Number.isFinite(item.percentile)
-        ? Math.max(0, Math.min(100, item.percentile))
-        : 50;
+      const hasPct = item.percentile !== null && Number.isFinite(item.percentile);
+      const pctVal = hasPct ? Math.max(0, Math.min(100, item.percentile)) : 0;
       const y = padT + (1 - pctVal / 100) * plotH;
-      return { x, y, pctVal, idx, item };
+      return { x, y, pctVal, hasPct, idx, item };
     });
 
     const gridSvg = [0, 25, 50, 75, 100].map((v) => {
@@ -3504,8 +3518,8 @@
 
     const dotsSvg = coords.map((c) => `
       <g class="sh-dot-group" data-idx="${c.idx}">
-        <circle class="sh-dot-ring" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="rgba(255,209,84,0.22)" opacity="0"/>
-        <circle class="sh-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#ffd154" stroke="#0f172a" stroke-width="1.5"/>
+        <circle class="sh-dot-ring" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="${c.hasPct ? 'rgba(255,209,84,0.22)' : 'rgba(148,163,184,0.25)'}" opacity="0"/>
+        <circle class="sh-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${c.hasPct ? '#ffd154' : '#94a3b8'}" stroke="#0f172a" stroke-width="1.5"/>
         <circle class="sh-dot-hit" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="14" fill="transparent"/>
       </g>
     `).join('');
@@ -3536,7 +3550,7 @@
       const entry = history[idx];
       if (!entry) return;
       const dateStr = entry.ts ? new Date(entry.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-      const pctStr = entry.percentile !== null && Number.isFinite(entry.percentile) ? `${entry.percentile.toFixed(1)}%` : '—';
+      const pctStr = entry.percentile !== null && Number.isFinite(entry.percentile) ? `${entry.percentile.toFixed(1)}%` : 'N/A';
       const rows = [
         { label: 'Score', value: entry.score || '—' },
         { label: 'Percentile', value: pctStr }
@@ -5241,6 +5255,7 @@
     if (chimpState.currentLevel > chimpState.highestPassed) {
       chimpState.highestPassed = chimpState.currentLevel;
     }
+    chimpState.wonAnyRound = true;
     if (chimpState.currentLevel > chimpState.bestScore) {
       chimpState.bestScore = chimpState.currentLevel;
       saveBest(STORAGE_KEYS.chimpBest, chimpState.bestScore);
@@ -5305,7 +5320,10 @@
     clearChimpTimers();
     chimpState.phase = 'gameover';
 
-    const isNewBest = chimpState.highestPassed > 0 && chimpState.highestPassed >= chimpState.bestScore;
+    if (chimpState.bestScore === 0 && sessionScores.chimp?.bestNumeric > 0) {
+      chimpState.bestScore = Number(sessionScores.chimp.bestNumeric);
+    }
+    const isNewBest = Boolean(chimpState.wonAnyRound) && chimpState.highestPassed > (chimpState.runStartBest || 0);
     const percentile = computeChimpPercentile(finalScore);
     recordTaskScore('chimp', `${finalScore} numbers`, percentile, finalScore, false);
 
@@ -5596,6 +5614,11 @@
     chimpState.currentLevel = clampedStart;
     chimpState.highestPassed = Math.max(0, clampedStart - 1);
     chimpState.strikes = 0;
+    chimpState.wonAnyRound = false;
+    if (chimpState.bestScore === 0 && sessionScores.chimp?.bestNumeric > 0) {
+      chimpState.bestScore = Number(sessionScores.chimp.bestNumeric);
+    }
+    chimpState.runStartBest = chimpState.bestScore;
     startChimpRound(false);
   }
 
@@ -9002,6 +9025,13 @@
       );
       renderTowerOfLondonStatsChart(totalExcessMoves);
     } else {
+      recordTaskScore(
+        'toweroflondon',
+        `+${totalExcessMoves} excess (${optimalCount}/${totalProblems} opt, ${cfg.label})`,
+        null,
+        null,
+        true
+      );
       renderTowerOfLondonStatsChart(null);
     }
 
@@ -10222,6 +10252,7 @@
       recordTaskScore('ufov', `${thresholdMs} ms (${isClutter ? 'Subtest 3' : 'Subtest 2'})`, pct, thresholdMs, true);
       renderUfovStatsChart(thresholdMs);
     } else {
+      recordTaskScore('ufov', `${thresholdMs} ms (Chaos)`, null, null, true);
       renderUfovStatsChart(null);
     }
 
@@ -10262,6 +10293,38 @@
     const minSep = 44;
     const balls = [];
 
+    if (motState.mode === '3d') {
+      const bound = 0.78;
+      const normSpeed = (speedPxPerSec / 180) * 0.95;
+      for (let i = 0; i < totalBalls; i++) {
+        let nx = (Math.random() * 2 - 1) * bound;
+        let ny = (Math.random() * 2 - 1) * bound;
+        let nz = (Math.random() * 2 - 1) * bound;
+        for (let tries = 0; tries < 80; tries++) {
+          const cx = (Math.random() * 2 - 1) * bound;
+          const cy = (Math.random() * 2 - 1) * bound;
+          const cz = (Math.random() * 2 - 1) * bound;
+          if (balls.every((b) => Math.hypot(cx - b.nx, cy - b.ny, cz - b.nz) >= 0.42)) {
+            nx = cx; ny = cy; nz = cz;
+            break;
+          }
+        }
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        balls.push({
+          id: i,
+          isTarget: i < numTargets,
+          nx, ny, nz,
+          vnx: Math.sin(phi) * Math.cos(theta) * normSpeed,
+          vny: Math.sin(phi) * Math.sin(theta) * normSpeed,
+          vnz: Math.cos(phi) * normSpeed,
+          x: 0, y: 0, z: nz,
+          el: null
+        });
+      }
+      return balls;
+    }
+
     for (let i = 0; i < totalBalls; i++) {
       let x = pad + Math.random() * (w - pad * 2);
       let y = pad + Math.random() * (h - pad * 2);
@@ -10280,21 +10343,102 @@
         isTarget: i < numTargets,
         x,
         y,
+        z: motState.mode === '2.5d' ? (Math.random() * 2 - 1) * 0.85 : 0,
         vx: Math.cos(angle) * speedPxPerSec,
         vy: Math.sin(angle) * speedPxPerSec,
+        vz: motState.mode === '2.5d' ? (Math.random() * 2 - 1) * 1.15 : 0,
         el: null
       });
     }
     return balls;
   }
 
+  function projectMot3D(nx, ny, nz, w, h, yaw = motState.camYaw, pitch = motState.camPitch) {
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const x1 = nx * cy + nz * sy;
+    const z1 = -nx * sy + nz * cy;
+    const y2 = ny * cp - z1 * sp;
+    const z2 = ny * sp + z1 * cp;
+    const focal = 2.6;
+    const camDist = 3.25;
+    const p = focal / Math.max(0.8, camDist - z2);
+    return {
+      sx: w / 2 + x1 * (w * 0.35) * p,
+      sy: h / 2 + y2 * (h * 0.37) * p,
+      scale: 0.56 + 0.62 * ((z2 + 1) / 2),
+      depth: z2
+    };
+  }
+
+  function updateMot3DWireframe(svgEl, w, h) {
+    if (!svgEl) return;
+    const corners = [
+      [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+      [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]
+    ].map(([x, y, z]) => projectMot3D(x, y, z, w, h));
+    const edges = [
+      [0, 1], [1, 2], [2, 3], [3, 0],
+      [4, 5], [5, 6], [6, 7], [7, 4],
+      [0, 4], [1, 5], [2, 6], [3, 7]
+    ];
+    svgEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    svgEl.innerHTML = edges.map(([a, b]) => {
+      const isBack = a < 4 && b < 4;
+      const stroke = isBack ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.28)';
+      const dash = isBack ? ' stroke-dasharray="3 3"' : '';
+      return `<line x1="${corners[a].sx.toFixed(1)}" y1="${corners[a].sy.toFixed(1)}" x2="${corners[b].sx.toFixed(1)}" y2="${corners[b].sy.toFixed(1)}" stroke="${stroke}" stroke-width="1.2"${dash}/>`;
+    }).join('');
+  }
+
+  function positionMotBallEl(b, w, h) {
+    if (!b.el) return;
+    if (motState.mode === '3d') {
+      const proj = projectMot3D(b.nx, b.ny, b.nz, w, h);
+      b.x = proj.sx;
+      b.y = proj.sy;
+      b.el.style.left = `${proj.sx.toFixed(1)}px`;
+      b.el.style.top = `${proj.sy.toFixed(1)}px`;
+      b.el.style.setProperty('--mot-scale', proj.scale.toFixed(3));
+      b.el.style.zIndex = String(Math.round((proj.depth + 2) * 100));
+      b.el.style.filter = `brightness(${(0.76 + 0.32 * Math.max(0, Math.min(1, (proj.depth + 1) / 2))).toFixed(2)})`;
+      b.el.style.removeProperty('opacity');
+    } else if (motState.mode === '2.5d') {
+      const t = (b.z + 1) / 2;
+      const scale = 0.65 + 0.52 * t;
+      b.el.style.left = `${b.x.toFixed(1)}px`;
+      b.el.style.top = `${b.y.toFixed(1)}px`;
+      b.el.style.setProperty('--mot-scale', scale.toFixed(3));
+      b.el.style.zIndex = String(Math.round((b.z + 2) * 100));
+      b.el.style.filter = `brightness(${(0.78 + 0.30 * t).toFixed(2)})`;
+      b.el.style.removeProperty('opacity');
+    } else {
+      b.el.style.left = `${b.x.toFixed(1)}px`;
+      b.el.style.top = `${b.y.toFixed(1)}px`;
+      b.el.style.removeProperty('--mot-scale');
+      b.el.style.removeProperty('z-index');
+      b.el.style.removeProperty('filter');
+      b.el.style.removeProperty('opacity');
+    }
+  }
+
   function renderMotArenaDOM() {
     motArena.innerHTML = '';
+    motArena.classList.toggle('mot-depth', motState.mode !== '2d');
+    const w = motArena.clientWidth || 440;
+    const h = motArena.clientHeight || 290;
+    if (motState.mode === '3d') {
+      motState.camYaw = 0;
+      motState.camPitch = 0;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'mot-3d-wireframe');
+      svg.id = 'mot-3d-wireframe';
+      motArena.appendChild(svg);
+      updateMot3DWireframe(svg, w, h);
+    }
     motState.balls.forEach((b) => {
       const orb = document.createElement('div');
       orb.className = 'mot-orb';
-      orb.style.left = `${b.x.toFixed(1)}px`;
-      orb.style.top = `${b.y.toFixed(1)}px`;
       orb.setAttribute('role', 'button');
       orb.setAttribute('aria-label', `Sphere ${b.id + 1}`);
 
@@ -10305,6 +10449,7 @@
       });
 
       b.el = orb;
+      positionMotBallEl(b, w, h);
       motArena.appendChild(orb);
     });
     syncMotOrbStyles();
@@ -10371,51 +10516,112 @@
         const h = motArena.clientHeight || 290;
         const r = 18;
 
-        // Update positions and wall bounces
-        for (const b of motState.balls) {
-          b.x += b.vx * dt;
-          b.y += b.vy * dt;
-          if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx); }
-          if (b.x > w - r) { b.x = w - r; b.vx = -Math.abs(b.vx); }
-          if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy); }
-          if (b.y > h - r) { b.y = h - r; b.vy = -Math.abs(b.vy); }
-        }
+        if (motState.mode === '3d') {
+          const bound = 0.86;
+          const elapsedSec = Math.max(0, (now - (motState.moveEndTimestamp - durationMs)) / 1000);
+          motState.camYaw = Math.sin(elapsedSec * 0.65) * 0.24;
+          motState.camPitch = Math.cos(elapsedSec * 0.45) * 0.12;
 
-        // Elastic sphere-sphere collisions so targets never overlap or hide behind distractors
-        for (let i = 0; i < motState.balls.length; i++) {
-          for (let j = i + 1; j < motState.balls.length; j++) {
-            const a = motState.balls[i];
-            const b = motState.balls[j];
-            const dx = b.x - a.x;
-            const dy = b.y - a.y;
-            const dist = Math.hypot(dx, dy);
-            const minDist = r * 2.05;
-            if (dist > 0 && dist < minDist) {
-              const nx = dx / dist;
-              const ny = dy / dist;
-              const overlap = (minDist - dist) * 0.5;
-              a.x -= nx * overlap;
-              a.y -= ny * overlap;
-              b.x += nx * overlap;
-              b.y += ny * overlap;
+          for (const b of motState.balls) {
+            b.nx += b.vnx * dt;
+            b.ny += b.vny * dt;
+            b.nz += b.vnz * dt;
+            if (b.nx < -bound) { b.nx = -bound; b.vnx = Math.abs(b.vnx); }
+            if (b.nx > bound) { b.nx = bound; b.vnx = -Math.abs(b.vnx); }
+            if (b.ny < -bound) { b.ny = -bound; b.vny = Math.abs(b.vny); }
+            if (b.ny > bound) { b.ny = bound; b.vny = -Math.abs(b.vny); }
+            if (b.nz < -bound) { b.nz = -bound; b.vnz = Math.abs(b.vnz); }
+            if (b.nz > bound) { b.nz = bound; b.vnz = -Math.abs(b.vnz); }
+          }
 
-              const dvx = b.vx - a.vx;
-              const dvy = b.vy - a.vy;
-              const dot = dvx * nx + dvy * ny;
-              if (dot < 0) {
-                a.vx += dot * nx;
-                a.vy += dot * ny;
-                b.vx -= dot * nx;
-                b.vy -= dot * ny;
+          const minDist3D = 0.24;
+          for (let i = 0; i < motState.balls.length; i++) {
+            for (let j = i + 1; j < motState.balls.length; j++) {
+              const a = motState.balls[i];
+              const b = motState.balls[j];
+              const dx = b.nx - a.nx;
+              const dy = b.ny - a.ny;
+              const dz = b.nz - a.nz;
+              const dist = Math.hypot(dx, dy, dz);
+              if (dist > 0 && dist < minDist3D) {
+                const nx = dx / dist, ny = dy / dist, nz = dz / dist;
+                const overlap = (minDist3D - dist) * 0.5;
+                a.nx -= nx * overlap; a.ny -= ny * overlap; a.nz -= nz * overlap;
+                b.nx += nx * overlap; b.ny += ny * overlap; b.nz += nz * overlap;
+                const dvx = b.vnx - a.vnx, dvy = b.vny - a.vny, dvz = b.vnz - a.vnz;
+                const dot = dvx * nx + dvy * ny + dvz * nz;
+                if (dot < 0) {
+                  a.vnx += dot * nx; a.vny += dot * ny; a.vnz += dot * nz;
+                  b.vnx -= dot * nx; b.vny -= dot * ny; b.vnz -= dot * nz;
+                }
               }
             }
           }
-        }
+          const wireSvg = document.getElementById('mot-3d-wireframe');
+          if (wireSvg) updateMot3DWireframe(wireSvg, w, h);
+          for (const b of motState.balls) {
+            positionMotBallEl(b, w, h);
+          }
+        } else {
+          // Update positions and wall bounces (2D & 2.5D)
+          for (const b of motState.balls) {
+            b.x += b.vx * dt;
+            b.y += b.vy * dt;
+            if (b.x < r) { b.x = r; b.vx = Math.abs(b.vx); }
+            if (b.x > w - r) { b.x = w - r; b.vx = -Math.abs(b.vx); }
+            if (b.y < r) { b.y = r; b.vy = Math.abs(b.vy); }
+            if (b.y > h - r) { b.y = h - r; b.vy = -Math.abs(b.vy); }
+            if (motState.mode === '2.5d') {
+              b.z += b.vz * dt;
+              if (b.z < -0.92) { b.z = -0.92; b.vz = Math.abs(b.vz); }
+              if (b.z > 0.92) { b.z = 0.92; b.vz = -Math.abs(b.vz); }
+            }
+          }
 
-        for (const b of motState.balls) {
-          if (b.el) {
-            b.el.style.left = `${b.x.toFixed(1)}px`;
-            b.el.style.top = `${b.y.toFixed(1)}px`;
+          // Elastic sphere-sphere collisions
+          for (let i = 0; i < motState.balls.length; i++) {
+            for (let j = i + 1; j < motState.balls.length; j++) {
+              const a = motState.balls[i];
+              const b = motState.balls[j];
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const dz = motState.mode === '2.5d' ? (b.z - a.z) * 55 : 0;
+              const dist = Math.hypot(dx, dy, dz);
+              const minDist = r * 2.05;
+              if (dist > 0 && dist < minDist) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+                const nz = dz / dist;
+                const overlap = (minDist - dist) * 0.5;
+                a.x -= nx * overlap;
+                a.y -= ny * overlap;
+                b.x += nx * overlap;
+                b.y += ny * overlap;
+                if (motState.mode === '2.5d') {
+                  a.z -= (nz * overlap) / 55;
+                  b.z += (nz * overlap) / 55;
+                }
+
+                const dvx = b.vx - a.vx;
+                const dvy = b.vy - a.vy;
+                const dvz = motState.mode === '2.5d' ? (b.vz - a.vz) * 55 : 0;
+                const dot = dvx * nx + dvy * ny + dvz * nz;
+                if (dot < 0) {
+                  a.vx += dot * nx;
+                  a.vy += dot * ny;
+                  b.vx -= dot * nx;
+                  b.vy -= dot * ny;
+                  if (motState.mode === '2.5d') {
+                    a.vz += (dot * nz) / 55;
+                    b.vz -= (dot * nz) / 55;
+                  }
+                }
+              }
+            }
+          }
+
+          for (const b of motState.balls) {
+            positionMotBallEl(b, w, h);
           }
         }
 
@@ -10508,17 +10714,19 @@
     const topSlice = sortedK.slice(0, Math.max(1, Math.ceil(sortedK.length / 2)));
     const meanK = topSlice.reduce((a, b) => a + b, 0) / topSlice.length;
 
+    const isRanked = motState.mode === '2d';
     const binIndex = Math.max(0, Math.min(motCapacityCounts.length - 1, Math.floor((meanK - 1.5) / 0.35)));
-    const pct = computePercentileFromCounts(motCapacityCounts, binIndex);
+    const pct = isRanked ? computePercentileFromCounts(motCapacityCounts, binIndex) : null;
 
     motResCapacity.textContent = `${meanK.toFixed(1)} targets`;
-    motResPercentile.textContent = `${pct.toFixed(1)}%`;
+    motResPercentile.textContent = isRanked ? `${pct.toFixed(1)}%` : 'N/A';
     motResAccuracy.textContent = `${accPct.toFixed(1)}%`;
     motResHits.textContent = `${totalHits} / ${totalTargets}`;
     motResPeak.textContent = `${peakLoad} targets`;
 
-    recordTaskScore('visualtracking', `${meanK.toFixed(1)} targets (${accPct.toFixed(0)}%)`, pct, meanK, false);
-    renderMotStatsChart(meanK);
+    const modeSuffix = isRanked ? '' : `, ${motState.mode.toUpperCase()}`;
+    recordTaskScore('visualtracking', `${meanK.toFixed(1)} targets (${accPct.toFixed(0)}%${modeSuffix})`, pct, isRanked ? meanK : null, false);
+    renderMotStatsChart(isRanked ? meanK : null);
 
     hideAllScreens();
     motScreenResults.classList.remove('hidden');
@@ -14308,6 +14516,8 @@
     if (cfgOspanGroup) cfgOspanGroup.classList.toggle('hidden', activeTask !== 'ospan');
     const cfgUfovGroup = document.getElementById('cfg-ufov-group-mode');
     if (cfgUfovGroup) cfgUfovGroup.classList.toggle('hidden', activeTask !== 'ufov');
+    const cfgMotGroup = document.getElementById('cfg-mot-group-mode');
+    if (cfgMotGroup) cfgMotGroup.classList.toggle('hidden', activeTask !== 'visualtracking');
 
     document.querySelectorAll('#cfg-strikes-group .choice-pill').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.strikes) === draftPrefs.maxStrikes);
@@ -14909,6 +15119,14 @@
   ufovRunAgainBtn.addEventListener('click', startNewUfovRun);
 
   // Visual Tracking (MOT) Listeners
+  document.querySelectorAll('#cfg-mot-mode-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      motState.mode = btn.dataset.motMode || '2d';
+      document.querySelectorAll('#cfg-mot-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
   motStartBtn.addEventListener('click', startNewMotRun);
   motSubmitBtn.addEventListener('click', submitMotSelection);
   motRunAgainBtn.addEventListener('click', startNewMotRun);

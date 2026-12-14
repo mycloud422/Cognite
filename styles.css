@@ -2548,12 +2548,21 @@ body {
   touch-action: manipulation;
 }
 
+.mot-3d-wireframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
 .mot-orb {
   position: absolute;
   width: 34px;
   height: 34px;
   border-radius: 999px;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, -50%) scale(var(--mot-scale, 1));
   background: rgba(255, 255, 255, 0.24);
   border: 2.5px solid rgba(255, 255, 255, 0.72);
   cursor: pointer;
@@ -2580,6 +2589,37 @@ body {
 .mot-orb.reveal-miss {
   background: #ef4444;
   border-color: #fecaca;
+}
+
+.mot-arena.mot-depth .mot-orb {
+  border-width: 1.5px;
+  border-color: rgba(255, 255, 255, 0.45);
+  background: radial-gradient(circle at 32% 28%, #f1f5f9 0%, #94a3b8 52%, #334155 100%);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55), inset -3px -4px 8px rgba(0, 0, 0, 0.35);
+}
+
+.mot-arena.mot-depth .mot-orb.target-cue {
+  border-color: #fef08a;
+  background: radial-gradient(circle at 32% 28%, #fef9c3 0%, #ffd154 48%, #b45309 100%);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.58), 0 0 18px rgba(255, 209, 84, 0.65);
+}
+
+.mot-arena.mot-depth .mot-orb.picked {
+  border-color: #bae6fd;
+  background: radial-gradient(circle at 32% 28%, #e0f2fe 0%, #38bdf8 50%, #0369a1 100%);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.58), 0 0 16px rgba(56, 189, 248, 0.6);
+}
+
+.mot-arena.mot-depth .mot-orb.reveal-hit {
+  border-color: #bbf7d0;
+  background: radial-gradient(circle at 32% 28%, #dcfce7 0%, #22c55e 50%, #15803d 100%);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55);
+}
+
+.mot-arena.mot-depth .mot-orb.reveal-miss {
+  border-color: #fecaca;
+  background: radial-gradient(circle at 32% 28%, #fee2e2 0%, #ef4444 50%, #991b1b 100%);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.55);
 }
 
 /* Left-Hand Melody & Rhythm Pads */
