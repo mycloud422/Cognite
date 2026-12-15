@@ -8269,7 +8269,7 @@
         : (Math.random() < 0.5 ? 2 : 3);
 
       const expectedSide = rule === 'letter'
-        ? (isVowel ? 'left' : 'right')
+        ? (isVowel ? 'right' : 'left')
         : (isOdd ? 'left' : 'right');
 
       return {
