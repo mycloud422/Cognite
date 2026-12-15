@@ -221,6 +221,8 @@
     startLevel: 1,
     vmStartLevel: 1,
     nmStartLevel: 1,
+    nmTimeScale: 1,
+    nmMajorPractice: false,
     smStartLevel: 1,
     rtDelayMs: 18,
     fkMode: 'quick',
@@ -693,6 +695,15 @@
       merged.startLevel = Math.max(1, Math.min(maxCells, Number(merged.startLevel) || 1));
       merged.vmStartLevel = Math.max(1, Math.min(50, Number(merged.vmStartLevel) || 1));
       merged.nmStartLevel = Math.max(1, Math.min(40, Number(merged.nmStartLevel) || 1));
+      const parsedNmTimeScale = Number(merged.nmTimeScale);
+      if (parsedNmTimeScale === 0) {
+        merged.nmTimeScale = 0;
+      } else if (Number.isFinite(parsedNmTimeScale) && parsedNmTimeScale >= 0.25 && parsedNmTimeScale <= 3) {
+        merged.nmTimeScale = Math.round(parsedNmTimeScale * 4) / 4;
+      } else {
+        merged.nmTimeScale = 1;
+      }
+      merged.nmMajorPractice = Boolean(merged.nmMajorPractice);
       merged.smStartLevel = Math.max(1, Math.min(50, Number(merged.smStartLevel) || 1));
       merged.rtDelayMs = Math.max(0, Math.min(150, Number(merged.rtDelayMs) ?? 18));
       merged.fkMode = merged.fkMode === 'full' ? 'full' : 'quick';
@@ -1284,7 +1295,10 @@
   const nmIncStartLevelBtn = document.getElementById('nm-inc-start-level');
   const nmStartBtn = document.getElementById('nm-start-btn');
   const nmDisplayNumber = document.getElementById('nm-display-number');
+  const nmPracticeKicker = document.getElementById('nm-practice-kicker');
+  const nmMajorGuide = document.getElementById('nm-major-guide');
   const nmProgressFill = document.getElementById('nm-progress-fill');
+  const nmStudyTimer = document.getElementById('nm-study-timer');
   const nmSkipRevealBtn = document.getElementById('nm-skip-reveal-btn');
   const nmRecallForm = document.getElementById('nm-recall-form');
   const nmAnswerInput = document.getElementById('nm-answer-input');
@@ -2009,6 +2023,8 @@
   const cfgVmStartLevelVal = document.getElementById('cfg-vm-start-level-val');
   const cfgNmStartLevel = document.getElementById('cfg-nm-start-level');
   const cfgNmStartLevelVal = document.getElementById('cfg-nm-start-level-val');
+  const cfgNmTimeScale = document.getElementById('cfg-nm-time-scale');
+  const cfgNmTimeScaleVal = document.getElementById('cfg-nm-time-scale-val');
   const cfgSmStartLevel = document.getElementById('cfg-sm-start-level');
   const cfgSmStartLevelVal = document.getElementById('cfg-sm-start-level-val');
   const cfgFkPause = document.getElementById('cfg-fk-pause');
@@ -2419,9 +2435,31 @@
     return id;
   }
 
+  let nmStudyInterval = null;
+  let nmTimerHidden = false;
+  let nmTimerLastText = '0.0s';
+
+  function updateNmStudyTimerText(text) {
+    nmTimerLastText = text;
+    if (!nmStudyTimer) return;
+    nmStudyTimer.textContent = nmTimerHidden ? 'Timer Hidden' : text;
+    nmStudyTimer.classList.toggle('is-hidden-timer', nmTimerHidden);
+  }
+
+  if (nmStudyTimer) {
+    nmStudyTimer.addEventListener('click', () => {
+      nmTimerHidden = !nmTimerHidden;
+      updateNmStudyTimerText(nmTimerLastText);
+    });
+  }
+
   function clearNumberTimers() {
     while (nmState.timers.length > 0) {
       clearTimeout(nmState.timers.pop());
+    }
+    if (nmStudyInterval !== null) {
+      clearInterval(nmStudyInterval);
+      nmStudyInterval = null;
     }
   }
 
@@ -5985,11 +6023,52 @@
     updateNumberHud();
   }
 
+  const MAJOR_SYSTEM_MAP = {
+    '0': ['S', 'Z'],
+    '1': ['T', 'D'],
+    '2': ['N'],
+    '3': ['M'],
+    '4': ['R'],
+    '5': ['L'],
+    '6': ['J', 'SH', 'CH'],
+    '7': ['K', 'G'],
+    '8': ['F', 'V'],
+    '9': ['P', 'B']
+  };
+
+  function renderNumberMajorGuide(targetStr) {
+    if (!nmMajorGuide) return;
+    nmMajorGuide.innerHTML = '';
+    for (const ch of targetStr) {
+      const pair = document.createElement('div');
+      pair.className = 'nm-major-pair';
+
+      const digitEl = document.createElement('span');
+      digitEl.className = 'nm-major-digit-big';
+      digitEl.textContent = ch;
+
+      const chip = document.createElement('div');
+      chip.className = 'nm-major-chip';
+      const sounds = MAJOR_SYSTEM_MAP[ch] || ['?'];
+      for (const s of sounds) {
+        const line = document.createElement('span');
+        line.textContent = s;
+        chip.appendChild(line);
+      }
+
+      pair.appendChild(digitEl);
+      pair.appendChild(chip);
+      nmMajorGuide.appendChild(pair);
+    }
+  }
+
   function startNumberRound() {
     clearNumberTimers();
     const digitsCount = nmState.level;
     const target = generateRandomDigits(digitsCount);
-    const revealDurationMs = 1000 + 800 * digitsCount;
+    const timeScale = Number.isFinite(prefs.nmTimeScale) ? prefs.nmTimeScale : 1;
+    const isUnlimited = timeScale === 0;
+    const revealDurationMs = Math.round((1000 + 800 * digitsCount) * timeScale);
 
     nmState.phase = 'reveal';
     nmState.targetNumber = target;
@@ -5997,7 +6076,43 @@
     nmState.buttonsReady = false;
 
     nmDisplayNumber.textContent = target;
+    const showMajor = Boolean(prefs.nmMajorPractice);
+    if (nmPracticeKicker) nmPracticeKicker.classList.toggle('hidden', !showMajor);
+    if (nmDisplayNumber) nmDisplayNumber.classList.toggle('hidden', showMajor);
+    if (nmMajorGuide) {
+      nmMajorGuide.classList.toggle('hidden', !showMajor);
+      if (showMajor) {
+        renderNumberMajorGuide(target);
+      } else {
+        nmMajorGuide.innerHTML = '';
+      }
+    }
     showNumberScreen('reveal');
+
+    const progressTrack = nmProgressFill ? nmProgressFill.parentElement : null;
+    const studyStartMs = performance.now();
+    if (isUnlimited) {
+      if (progressTrack) progressTrack.classList.add('hidden');
+      if (nmSkipRevealBtn) nmSkipRevealBtn.textContent = 'Continue';
+      if (nmStudyTimer) {
+        updateNmStudyTimerText('0.0s');
+        nmStudyInterval = setInterval(() => {
+          const elapsedSec = (performance.now() - studyStartMs) / 1000;
+          updateNmStudyTimerText(`${elapsedSec.toFixed(1)}s`);
+        }, 100);
+      }
+      return;
+    }
+
+    if (progressTrack) progressTrack.classList.remove('hidden');
+    if (nmSkipRevealBtn) nmSkipRevealBtn.textContent = 'Skip Timer';
+    if (nmStudyTimer) {
+      updateNmStudyTimerText(`${(revealDurationMs / 1000).toFixed(1)}s`);
+      nmStudyInterval = setInterval(() => {
+        const remainingSec = Math.max(0, (revealDurationMs - (performance.now() - studyStartMs)) / 1000);
+        updateNmStudyTimerText(`${remainingSec.toFixed(1)}s`);
+      }, 100);
+    }
 
     nmProgressFill.style.transition = 'none';
     nmProgressFill.style.transform = 'scaleX(1)';
@@ -6059,7 +6174,7 @@
 
     if (isExactMatch) {
       playChimpTone('win');
-      if (nmState.level > nmState.bestScore) {
+      if (!prefs.nmMajorPractice && nmState.level > nmState.bestScore) {
         nmState.bestScore = nmState.level;
         saveBest(STORAGE_KEYS.nmBest, nmState.bestScore);
       }
@@ -6072,7 +6187,7 @@
       playChimpTone('error');
       const recordedScore = nmState.level;
       const percentile = computeNumberMemoryPercentile(recordedScore);
-      const isNewBest = recordedScore > nmState.bestScore;
+      const isNewBest = !prefs.nmMajorPractice && recordedScore > nmState.bestScore;
       if (isNewBest) {
         nmState.bestScore = recordedScore;
         saveBest(STORAGE_KEYS.nmBest, nmState.bestScore);
@@ -6082,7 +6197,9 @@
       nmFailMeta.classList.remove('hidden');
       nmResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
       nmResultsBest.textContent = `Level ${nmState.bestScore}`;
-      recordTaskScore('number', `Level ${recordedScore}`, percentile, recordedScore, false);
+      if (!prefs.nmMajorPractice) {
+        recordTaskScore('number', `Level ${recordedScore}`, percentile, recordedScore, false);
+      }
       renderNumberStatsChart(recordedScore);
 
       nmNextBtn.classList.add('hidden');
@@ -14991,6 +15108,11 @@
 
     cfgNmStartLevel.value = String(Math.min(25, draftPrefs.nmStartLevel));
     cfgNmStartLevelVal.textContent = String(draftPrefs.nmStartLevel);
+    if (cfgNmTimeScale && cfgNmTimeScaleVal) {
+      const sliderVal = draftPrefs.nmTimeScale === 0 ? 3.25 : draftPrefs.nmTimeScale;
+      cfgNmTimeScale.value = String(sliderVal);
+      cfgNmTimeScaleVal.textContent = formatNmTimeScaleLabel(draftPrefs.nmTimeScale);
+    }
 
     cfgSmStartLevel.value = String(Math.min(30, draftPrefs.smStartLevel));
     cfgSmStartLevelVal.textContent = String(draftPrefs.smStartLevel);
@@ -15012,6 +15134,8 @@
     document.getElementById('cfg-chimp-group-grid').classList.toggle('hidden', activeTask !== 'chimp');
     document.getElementById('cfg-vm-group-level').classList.toggle('hidden', activeTask !== 'visual');
     document.getElementById('cfg-nm-group-level').classList.toggle('hidden', activeTask !== 'number');
+    document.getElementById('cfg-nm-group-time').classList.toggle('hidden', activeTask !== 'number');
+    document.getElementById('cfg-nm-group-practice').classList.toggle('hidden', activeTask !== 'number');
     document.getElementById('cfg-sm-group-level').classList.toggle('hidden', activeTask !== 'sequence');
     const cfgRtGroup = document.getElementById('cfg-rt-group-delay');
     if (cfgRtGroup) cfgRtGroup.classList.toggle('hidden', activeTask !== 'reaction');
@@ -15035,6 +15159,10 @@
     const cfgMotSpeedGroup = document.getElementById('cfg-mot-group-speed');
     if (cfgMotSpeedGroup) cfgMotSpeedGroup.classList.toggle('hidden', activeTask !== 'visualtracking');
 
+    document.querySelectorAll('#cfg-nm-practice-group .choice-pill').forEach((btn) => {
+      const isOn = btn.dataset.nmPractice === 'on';
+      btn.classList.toggle('active', isOn === Boolean(draftPrefs.nmMajorPractice));
+    });
     document.querySelectorAll('#cfg-strikes-group .choice-pill').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.strikes) === draftPrefs.maxStrikes);
     });
@@ -15819,10 +15947,24 @@
     draftPrefs.vmStartLevel = Number(cfgVmStartLevel.value);
     cfgVmStartLevelVal.textContent = String(draftPrefs.vmStartLevel);
   });
+  function formatNmTimeScaleLabel(scale) {
+    if (scale === 0 || scale > 3) return 'Unlimited';
+    if (scale === 1) return 'Default (1×)';
+    return `${scale}×`;
+  }
+
   cfgNmStartLevel.addEventListener('input', () => {
     draftPrefs.nmStartLevel = Number(cfgNmStartLevel.value);
     cfgNmStartLevelVal.textContent = String(draftPrefs.nmStartLevel);
   });
+
+  if (cfgNmTimeScale && cfgNmTimeScaleVal) {
+    cfgNmTimeScale.addEventListener('input', () => {
+      const raw = Number(cfgNmTimeScale.value);
+      draftPrefs.nmTimeScale = raw > 3 ? 0 : raw;
+      cfgNmTimeScaleVal.textContent = formatNmTimeScaleLabel(draftPrefs.nmTimeScale);
+    });
+  }
   cfgSmStartLevel.addEventListener('input', () => {
     draftPrefs.smStartLevel = Number(cfgSmStartLevel.value);
     cfgSmStartLevelVal.textContent = String(draftPrefs.smStartLevel);
@@ -15874,6 +16016,15 @@
     btn.addEventListener('click', () => {
       draftPrefs.sstMode = btn.dataset.sstMode;
       document.querySelectorAll('#cfg-sst-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  document.querySelectorAll('#cfg-nm-practice-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.nmMajorPractice = btn.dataset.nmPractice === 'on';
+      document.querySelectorAll('#cfg-nm-practice-group .choice-pill').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
     });
