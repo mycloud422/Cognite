@@ -382,7 +382,7 @@
       <div class="hero-icon-chimp" aria-hidden="true">
         <span>1</span><span>2</span><span>3</span><span>4</span>
       </div>
-      <h1 class="hero-title">Are You Smarter Than a Chimpanzee?</h1>
+      <h1 class="hero-title">Chimp Test</h1>
       <p class="hero-sub">Study the numbered squares, then click <strong>1</strong> to hide the rest and tap them in ascending order (<strong>1 → 2 → 3 → …</strong>). Passing adds a digit; 3 strikes ends the run.</p>
       <button type="button" class="btn-cta" id="start-test-btn">Start Test</button>
     </section>
@@ -2203,8 +2203,8 @@
       <button type="button" class="btn-cta" id="mot-start-btn">Start Test</button>
     </section>
 
-    <section class="center-screen hidden" id="mot-screen-play" style="max-width: 660px;" aria-label="Visual Tracking Trial">
-      <div class="tmt-topbar" style="max-width: 460px; margin-bottom: 6px;">
+    <section class="center-screen hidden" id="mot-screen-play" style="max-width: 960px;" aria-label="Visual Tracking Trial">
+      <div class="tmt-topbar" style="max-width: 860px; margin-bottom: 8px;">
         <span class="tmt-pill" id="mot-trial-pill">Trial 1 / 8</span>
         <span class="tmt-pill" id="mot-load-pill">Track 3 / 8</span>
         <span class="tmt-pill" id="mot-phase-pill" style="color:var(--accent-highlight);">Memorize Targets</span>
@@ -3169,6 +3169,34 @@
           <button type="button" class="choice-pill active" data-mot-mode="2d">2D</button>
           <button type="button" class="choice-pill" data-mot-mode="2.5d">2.5D (Unranked)</button>
           <button type="button" class="choice-pill" data-mot-mode="3d">3D (Unranked)</button>
+        </div>
+      </div>
+
+      <!-- MOT Target Count -->
+      <div class="setting-group" id="cfg-mot-group-targets">
+        <div class="setting-label-row">
+          <span>Target Balls</span>
+        </div>
+        <div class="pill-group" id="cfg-mot-targets-group" style="flex-wrap: wrap;">
+          <button type="button" class="choice-pill active" data-mot-targets="auto">Auto</button>
+          <button type="button" class="choice-pill" data-mot-targets="2">2</button>
+          <button type="button" class="choice-pill" data-mot-targets="3">3</button>
+          <button type="button" class="choice-pill" data-mot-targets="4">4</button>
+          <button type="button" class="choice-pill" data-mot-targets="5">5</button>
+          <button type="button" class="choice-pill" data-mot-targets="6">6</button>
+        </div>
+      </div>
+
+      <!-- MOT Ball Speed -->
+      <div class="setting-group" id="cfg-mot-group-speed">
+        <div class="setting-label-row">
+          <span>Ball Speed</span>
+        </div>
+        <div class="pill-group" id="cfg-mot-speed-group" style="flex-wrap: wrap;">
+          <button type="button" class="choice-pill" data-mot-speed="slow">Slow</button>
+          <button type="button" class="choice-pill active" data-mot-speed="normal">Normal</button>
+          <button type="button" class="choice-pill" data-mot-speed="fast">Fast</button>
+          <button type="button" class="choice-pill" data-mot-speed="insane">Insane</button>
         </div>
       </div>
 

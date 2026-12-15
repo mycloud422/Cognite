@@ -169,6 +169,8 @@
       ts: Date.now(),
       score: scoreLabel,
       percentile: pctNum,
+      numericValue: numericValue !== null && Number.isFinite(numericValue) ? numericValue : null,
+      lowerIsBetter: Boolean(lowerIsBetter),
       rating: null,
       details: []
     };
@@ -1012,6 +1014,8 @@
 
   const motState = {
     mode: '2d', // '2d' | '2.5d' | '3d'
+    targetSetting: 'auto', // 'auto' | '2' | '3' | '4' | '5' | '6'
+    speedSetting: 'normal', // 'slow' | 'normal' | 'fast' | 'insane'
     phase: 'start', // 'start' | 'cue' | 'move' | 'select' | 'feedback' | 'results'
     trialIndex: 0,
     totalTrials: 8,
@@ -3379,25 +3383,11 @@
 
     rows.forEach(({ task, info }) => {
       const tr = document.createElement('tr');
-      const deleteBtnHtml = info.completed
-        ? `<button type="button" class="scores-delete-mini" data-delete-task="${task.id}" aria-label="Delete ${task.name} score entry" title="Delete ${task.name} score entry">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <line x1="18" y1="6" x2="6" y2="18"></line>
-              <line x1="6" y1="6" x2="18" y2="18"></line>
-            </svg>
-          </button>`
-        : '';
       const bestRr = info.bestRating ? ` <span class="scores-rr-tag">(RR: ${info.bestRating})</span>` : '';
-      const latestRr = info.latestRating ? ` <span class="scores-rr-tag">(RR: ${info.latestRating})</span>` : '';
       const bestPctPill = info.percentile && info.percentile !== '—' ? `<span class="scores-pct-pill">${info.percentile}</span>` : '';
-      const latestPctStr = info.latestPercentile || info.percentile;
-      const latestPctPill = latestPctStr && latestPctStr !== '—' ? `<span class="scores-pct-pill latest">${latestPctStr}</span>` : '';
       const scoresHtml = !info.completed
         ? `<span style="color:rgba(255,255,255,0.42);font-weight:600;">Not played yet</span>`
-        : `<div class="scores-stack-cell">
-            <div class="scores-best-line">Best: ${info.best}${bestRr}${bestPctPill}</div>
-            <div class="scores-latest-line">Latest: ${info.latest}${latestRr}${latestPctPill}</div>
-          </div>`;
+        : `<div class="scores-best-line">Best: ${info.best}${bestRr}${bestPctPill}</div>`;
       tr.innerHTML = `
         <td style="opacity:0.6;font-weight:700;">${formatTaskNum(task.number)}</td>
         <td>
@@ -3406,21 +3396,101 @@
             <span class="scores-task-domain">${task.tag}</span>
           </div>
         </td>
-        <td>${scoresHtml}${deleteBtnHtml}</td>
+        <td>${scoresHtml}</td>
       `;
-      const delBtn = tr.querySelector('.scores-delete-mini');
-      if (delBtn) {
-        delBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          deleteTaskScoreEntry(task.id);
-        });
-      }
-      tr.addEventListener('click', (e) => {
-        if (e.target.closest('.scores-delete-mini')) return;
+      tr.addEventListener('click', () => {
         openScoreHistoryModal(task.id);
       });
       scoresTableBody.appendChild(tr);
     });
+  }
+
+  function deleteScoreHistoryEntry(taskId, idx) {
+    const saved = sessionScores[taskId];
+    const history = Array.isArray(saved?.history) ? saved.history.slice() : [];
+    if (history.length === 0 || idx < 0 || idx >= history.length) {
+      deleteTaskScoreEntry(taskId);
+      closeScoreHistoryModal();
+      return;
+    }
+
+    history.splice(idx, 1);
+    if (history.length === 0) {
+      deleteTaskScoreEntry(taskId);
+      closeScoreHistoryModal();
+      return;
+    }
+
+    const latestItem = history[history.length - 1];
+    let bestItem = history[0];
+    for (const item of history) {
+      if (item.numericValue !== null && item.numericValue !== undefined && Number.isFinite(item.numericValue) &&
+          bestItem.numericValue !== null && bestItem.numericValue !== undefined && Number.isFinite(bestItem.numericValue)) {
+        const isBetter = item.lowerIsBetter
+          ? item.numericValue < bestItem.numericValue
+          : item.numericValue > bestItem.numericValue;
+        if (isBetter) bestItem = item;
+      } else if (item.percentile !== null && Number.isFinite(item.percentile)) {
+        if (bestItem.percentile === null || !Number.isFinite(bestItem.percentile) || item.percentile > bestItem.percentile) {
+          bestItem = item;
+        }
+      }
+    }
+
+    const ratings = history
+      .map((h) => (h.rating !== null && h.rating !== undefined && Number.isFinite(Number(h.rating)) ? Number(h.rating) : null))
+      .filter((r) => r !== null);
+    const bestRating = ratings.length > 0 ? Math.max(...ratings) : null;
+    const latestRating = latestItem.rating !== null && latestItem.rating !== undefined && Number.isFinite(Number(latestItem.rating))
+      ? Number(latestItem.rating)
+      : null;
+
+    const fmtPct = (v) => (v !== null && v !== undefined && Number.isFinite(v) ? `${Number(v).toFixed(1)}%` : 'N/A');
+
+    sessionScores[taskId] = {
+      best: bestItem.score || '—',
+      bestNumeric: bestItem.numericValue ?? null,
+      bestPercentile: fmtPct(bestItem.percentile),
+      latest: latestItem.score || '—',
+      latestPercentile: fmtPct(latestItem.percentile),
+      bestRating,
+      latestRating,
+      completedAt: latestItem.ts || Date.now(),
+      history
+    };
+
+    if (taskId === 'chimp') {
+      chimpState.bestScore = Number(bestItem.numericValue) || 0;
+      saveBest(STORAGE_KEYS.chimpBest, chimpState.bestScore);
+      updateChimpHud();
+    } else if (taskId === 'visual') {
+      vmState.bestLevel = Number(bestItem.numericValue) || 0;
+      saveBest(STORAGE_KEYS.vmBest, vmState.bestLevel);
+      updateVisualHud();
+    } else if (taskId === 'number') {
+      nmState.bestScore = Number(bestItem.numericValue) || 0;
+      saveBest(STORAGE_KEYS.nmBest, nmState.bestScore);
+      updateNumberHud();
+    } else if (taskId === 'sequence') {
+      smState.bestScore = Number(bestItem.numericValue) || 0;
+      saveBest(STORAGE_KEYS.smBest, smState.bestScore);
+      updateSequenceHud();
+    } else if (taskId === 'verbal') {
+      vbmState.bestScore = Number(bestItem.numericValue) || 0;
+      saveBest(STORAGE_KEYS.vbmBest, vbmState.bestScore);
+      updateVerbalHud();
+    } else if (taskId === 'reaction') {
+      rtState.bestMean = Number(bestItem.numericValue) || 0;
+      saveBest(STORAGE_KEYS.rtBest, rtState.bestMean);
+      updateReactionHud();
+    }
+
+    try {
+      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+    } catch (e) {}
+
+    renderScoresTableRows();
+    openScoreHistoryModal(taskId);
   }
 
   const scoreHistoryModal = document.getElementById('score-history-modal');
@@ -3565,12 +3635,25 @@
       shDetailCard.innerHTML = `
         <div class="sh-detail-head">
           <span class="sh-detail-title">Attempt #${idx + 1} of ${history.length}</span>
-          <span class="sh-detail-time">${dateStr}</span>
+          <div class="sh-detail-actions">
+            <span class="sh-detail-time">${dateStr}</span>
+            <button type="button" class="sh-delete-run-btn" title="Delete this attempt" aria-label="Delete this attempt">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+              </svg>
+            </button>
+          </div>
         </div>
         <div class="sh-detail-grid">
           ${rows.map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
         </div>
       `;
+
+      const delRunBtn = shDetailCard.querySelector('.sh-delete-run-btn');
+      if (delRunBtn) {
+        delRunBtn.addEventListener('click', () => deleteScoreHistoryEntry(taskId, idx));
+      }
 
       shChartWrap.querySelectorAll('.sh-dot-group').forEach((g) => {
         const gIdx = Number(g.getAttribute('data-idx'));
@@ -10289,8 +10372,8 @@
   function spawnMotBalls(totalBalls, numTargets, speedPxPerSec) {
     const w = motArena.clientWidth || 440;
     const h = motArena.clientHeight || 290;
-    const pad = 26;
-    const minSep = 44;
+    const pad = Math.max(28, Math.round(Math.min(w, h) * 0.08));
+    const minSep = Math.max(48, Math.round(Math.min(w, h) * 0.14));
     const balls = [];
 
     if (motState.mode === '3d') {
@@ -10318,6 +10401,8 @@
           vnx: Math.sin(phi) * Math.cos(theta) * normSpeed,
           vny: Math.sin(phi) * Math.sin(theta) * normSpeed,
           vnz: Math.cos(phi) * normSpeed,
+          rotX: Math.random() * Math.PI * 2,
+          rotY: Math.random() * Math.PI * 2,
           x: 0, y: 0, z: nz,
           el: null
         });
@@ -10383,7 +10468,11 @@
       [0, 4], [1, 5], [2, 6], [3, 7]
     ];
     svgEl.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    svgEl.innerHTML = edges.map(([a, b]) => {
+    const floorPts = [corners[3], corners[2], corners[6], corners[7]]
+      .map((c) => `${c.sx.toFixed(1)},${c.sy.toFixed(1)}`)
+      .join(' ');
+    const floorPoly = `<polygon points="${floorPts}" fill="rgba(0,0,0,0.22)"/>`;
+    svgEl.innerHTML = floorPoly + edges.map(([a, b]) => {
       const isBack = a < 4 && b < 4;
       const stroke = isBack ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.28)';
       const dash = isBack ? ' stroke-dasharray="3 3"' : '';
@@ -10400,18 +10489,38 @@
       b.el.style.left = `${proj.sx.toFixed(1)}px`;
       b.el.style.top = `${proj.sy.toFixed(1)}px`;
       b.el.style.setProperty('--mot-scale', proj.scale.toFixed(3));
-      b.el.style.zIndex = String(Math.round((proj.depth + 2) * 100));
+      b.el.style.zIndex = String(Math.round((proj.depth + 2) * 100) + 10);
       b.el.style.filter = `brightness(${(0.76 + 0.32 * Math.max(0, Math.min(1, (proj.depth + 1) / 2))).toFixed(2)})`;
       b.el.style.removeProperty('opacity');
+
+      if (b.shadowEl) {
+        const sProj = projectMot3D(b.nx, 0.98, b.nz, w, h);
+        const heightNorm = Math.max(0, Math.min(1, (0.98 - b.ny) / 1.96)); // 0 on floor, 1 at ceiling
+        const sScale = sProj.scale * (1.12 - 0.52 * heightNorm);
+        b.shadowEl.style.left = `${sProj.sx.toFixed(1)}px`;
+        b.shadowEl.style.top = `${sProj.sy.toFixed(1)}px`;
+        b.shadowEl.style.setProperty('--mot-shadow-scale', sScale.toFixed(3));
+        b.shadowEl.style.opacity = (0.78 - 0.48 * heightNorm).toFixed(2);
+      }
     } else if (motState.mode === '2.5d') {
       const t = (b.z + 1) / 2;
       const scale = 0.65 + 0.52 * t;
       b.el.style.left = `${b.x.toFixed(1)}px`;
       b.el.style.top = `${b.y.toFixed(1)}px`;
       b.el.style.setProperty('--mot-scale', scale.toFixed(3));
-      b.el.style.zIndex = String(Math.round((b.z + 2) * 100));
+      b.el.style.zIndex = String(Math.round((b.z + 2) * 100) + 10);
       b.el.style.filter = `brightness(${(0.78 + 0.30 * t).toFixed(2)})`;
       b.el.style.removeProperty('opacity');
+
+      if (b.shadowEl) {
+        const floorY = h - 10 - (1 - t) * 20;
+        const heightNorm = Math.max(0, Math.min(1, (floorY - b.y) / Math.max(1, h)));
+        const sScale = scale * (1.1 - 0.45 * heightNorm);
+        b.shadowEl.style.left = `${b.x.toFixed(1)}px`;
+        b.shadowEl.style.top = `${floorY.toFixed(1)}px`;
+        b.shadowEl.style.setProperty('--mot-shadow-scale', sScale.toFixed(3));
+        b.shadowEl.style.opacity = (0.74 - 0.42 * heightNorm).toFixed(2);
+      }
     } else {
       b.el.style.left = `${b.x.toFixed(1)}px`;
       b.el.style.top = `${b.y.toFixed(1)}px`;
@@ -10422,6 +10531,381 @@
     }
   }
 
+  /* =========================================================
+     REAL WEBGL 3D MOT RENDERER
+     ========================================================= */
+  let motGlState = null;
+
+  function mat4Perspective(fovyRad, aspect, near, far) {
+    const f = 1 / Math.tan(fovyRad / 2);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+
+  function mat4Multiply(a, b) {
+    const out = new Float32Array(16);
+    for (let c = 0; c < 4; c++) {
+      for (let r = 0; r < 4; r++) {
+        out[c * 4 + r] =
+          a[0 * 4 + r] * b[c * 4 + 0] +
+          a[1 * 4 + r] * b[c * 4 + 1] +
+          a[2 * 4 + r] * b[c * 4 + 2] +
+          a[3 * 4 + r] * b[c * 4 + 3];
+      }
+    }
+    return out;
+  }
+
+  function mat4LookAt(eye, center, up) {
+    let zx = eye[0] - center[0], zy = eye[1] - center[1], zz = eye[2] - center[2];
+    let len = Math.hypot(zx, zy, zz) || 1;
+    zx /= len; zy /= len; zz /= len;
+    let xx = up[1] * zz - up[2] * zy;
+    let xy = up[2] * zx - up[0] * zz;
+    let xz = up[0] * zy - up[1] * zx;
+    len = Math.hypot(xx, xy, xz) || 1;
+    xx /= len; xy /= len; xz /= len;
+    const yx = zy * xz - zz * xy;
+    const yy = zz * xx - zx * xz;
+    const yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+      -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+      -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+      1
+    ]);
+  }
+
+  function buildMotSphereMesh(latBands = 18, lonBands = 24) {
+    const verts = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+    for (let lat = 0; lat <= latBands; lat++) {
+      const theta = (lat * Math.PI) / latBands;
+      const sinT = Math.sin(theta), cosT = Math.cos(theta);
+      for (let lon = 0; lon <= lonBands; lon++) {
+        const phi = (lon * 2 * Math.PI) / lonBands;
+        const sinP = Math.sin(phi), cosP = Math.cos(phi);
+        const x = cosP * sinT;
+        const y = cosT;
+        const z = sinP * sinT;
+        verts.push(x, y, z);
+        normals.push(x, y, z);
+        uvs.push(lon / lonBands, lat / latBands);
+      }
+    }
+    for (let lat = 0; lat < latBands; lat++) {
+      for (let lon = 0; lon < lonBands; lon++) {
+        const first = lat * (lonBands + 1) + lon;
+        const second = first + lonBands + 1;
+        indices.push(first, second, first + 1, second, second + 1, first + 1);
+      }
+    }
+    return {
+      verts: new Float32Array(verts),
+      normals: new Float32Array(normals),
+      uvs: new Float32Array(uvs),
+      indices: new Uint16Array(indices)
+    };
+  }
+
+  function initMotWebGL(canvas) {
+    const gl = canvas.getContext('webgl', { antialias: true, alpha: true });
+    if (!gl) return null;
+
+    const vsSrc = `
+      attribute vec3 aPos;
+      attribute vec3 aNorm;
+      attribute vec2 aUv;
+      uniform mat4 uMVP;
+      uniform mat4 uModel;
+      varying vec3 vWorldPos;
+      varying vec3 vNorm;
+      varying vec2 vUv;
+      varying vec3 vLocalPos;
+      void main() {
+        vec4 wp = uModel * vec4(aPos, 1.0);
+        vWorldPos = wp.xyz;
+        vNorm = normalize(mat3(uModel) * aNorm);
+        vUv = aUv;
+        vLocalPos = aPos;
+        gl_Position = uMVP * wp;
+      }
+    `;
+    const fsSrc = `
+      precision mediump float;
+      varying vec3 vWorldPos;
+      varying vec3 vNorm;
+      varying vec2 vUv;
+      varying vec3 vLocalPos;
+      uniform vec3 uBaseColor;
+      uniform vec3 uAccentColor;
+      uniform vec3 uCamPos;
+      uniform int uMode; // 0 = sphere, 1 = shadow, 2 = floor, 3 = wireframe
+      uniform float uAlpha;
+      void main() {
+        if (uMode == 3) {
+          gl_FragColor = vec4(uBaseColor, uAlpha);
+          return;
+        }
+        if (uMode == 1) {
+          float d = length(vLocalPos.xz);
+          float soft = smoothstep(1.0, 0.15, d);
+          gl_FragColor = vec4(0.0, 0.0, 0.0, soft * uAlpha);
+          return;
+        }
+        if (uMode == 2) {
+          vec2 g = abs(fract(vWorldPos.xz * 2.5 - 0.5) - 0.5) / 0.04;
+          float line = 1.0 - min(min(g.x, g.y), 1.0);
+          float distFade = clamp(1.0 - length(vWorldPos.xz) * 0.42, 0.2, 1.0);
+          vec3 col = mix(vec3(0.04, 0.07, 0.13), vec3(0.18, 0.28, 0.42), line * 0.45) * distFade;
+          gl_FragColor = vec4(col, 0.72);
+          return;
+        }
+        // Real 3D sphere shading with procedural 3D band/seam pattern so rotation is visible
+        vec3 N = normalize(vNorm);
+        vec3 L = normalize(vec3(0.25, 2.4, 0.8) - vWorldPos);
+        vec3 V = normalize(uCamPos - vWorldPos);
+        vec3 H = normalize(L + V);
+
+        float band = smoothstep(0.07, 0.11, abs(vLocalPos.y));
+        float stripe = smoothstep(0.06, 0.10, abs(vLocalPos.x));
+        float pattern = mix(0.76, 1.0, band * (0.85 + 0.15 * stripe));
+        vec3 albedo = mix(uAccentColor, uBaseColor, pattern);
+
+        float diff = max(dot(N, L), 0.0);
+        float sky = 0.5 + 0.5 * N.y;
+        float spec = pow(max(dot(N, H), 0.0), 42.0);
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 2.5);
+
+        vec3 ambient = albedo * mix(0.22, 0.46, sky);
+        vec3 color = ambient + albedo * diff * 0.78 + vec3(1.0) * spec * 0.65 + uBaseColor * rim * 0.22;
+        gl_FragColor = vec4(color, 1.0);
+      }
+    `;
+
+    const compile = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return s;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, compile(gl.VERTEX_SHADER, vsSrc));
+    gl.attachShader(prog, compile(gl.FRAGMENT_SHADER, fsSrc));
+    gl.linkProgram(prog);
+    gl.useProgram(prog);
+
+    const sphere = buildMotSphereMesh(18, 24);
+    const makeBuf = (target, data) => {
+      const b = gl.createBuffer();
+      gl.bindBuffer(target, b);
+      gl.bufferData(target, data, gl.STATIC_DRAW);
+      return b;
+    };
+    const posBuf = makeBuf(gl.ARRAY_BUFFER, sphere.verts);
+    const normBuf = makeBuf(gl.ARRAY_BUFFER, sphere.normals);
+    const uvBuf = makeBuf(gl.ARRAY_BUFFER, sphere.uvs);
+    const idxBuf = makeBuf(gl.ELEMENT_ARRAY_BUFFER, sphere.indices);
+
+    // Flat quad for floor & shadows (in XZ plane)
+    const quadVerts = new Float32Array([-1, 0, -1, 1, 0, -1, 1, 0, 1, -1, 0, 1]);
+    const quadNorms = new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]);
+    const quadIdx = new Uint16Array([0, 1, 2, 0, 2, 3]);
+    const qPosBuf = makeBuf(gl.ARRAY_BUFFER, quadVerts);
+    const qNormBuf = makeBuf(gl.ARRAY_BUFFER, quadNorms);
+    const qIdxBuf = makeBuf(gl.ELEMENT_ARRAY_BUFFER, quadIdx);
+
+    // Wireframe cube lines [-1, 1]^3
+    const boxLines = new Float32Array([
+      -1,-1,-1,  1,-1,-1,   1,-1,-1,  1, 1,-1,   1, 1,-1, -1, 1,-1,  -1, 1,-1, -1,-1,-1,
+      -1,-1, 1,  1,-1, 1,   1,-1, 1,  1, 1, 1,   1, 1, 1, -1, 1, 1,  -1, 1, 1, -1,-1, 1,
+      -1,-1,-1, -1,-1, 1,   1,-1,-1,  1,-1, 1,   1, 1,-1,  1, 1, 1,  -1, 1,-1, -1, 1, 1
+    ]);
+    const boxBuf = makeBuf(gl.ARRAY_BUFFER, boxLines);
+
+    return {
+      gl, prog, canvas,
+      aPos: gl.getAttribLocation(prog, 'aPos'),
+      aNorm: gl.getAttribLocation(prog, 'aNorm'),
+      aUv: gl.getAttribLocation(prog, 'aUv'),
+      uMVP: gl.getUniformLocation(prog, 'uMVP'),
+      uModel: gl.getUniformLocation(prog, 'uModel'),
+      uBaseColor: gl.getUniformLocation(prog, 'uBaseColor'),
+      uAccentColor: gl.getUniformLocation(prog, 'uAccentColor'),
+      uCamPos: gl.getUniformLocation(prog, 'uCamPos'),
+      uMode: gl.getUniformLocation(prog, 'uMode'),
+      uAlpha: gl.getUniformLocation(prog, 'uAlpha'),
+      sphereCount: sphere.indices.length,
+      posBuf, normBuf, uvBuf, idxBuf,
+      qPosBuf, qNormBuf, qIdxBuf, boxBuf
+    };
+  }
+
+  function getMot3DCamPos() {
+    const dist = 3.10;
+    const yaw = motState.camYaw || 0;
+    const pitch = (motState.camPitch || 0) + 0.24;
+    return [
+      Math.sin(yaw) * Math.cos(pitch) * dist,
+      Math.sin(pitch) * dist,
+      Math.cos(yaw) * Math.cos(pitch) * dist
+    ];
+  }
+
+  function renderMot3DFrame() {
+    if (!motGlState || motState.mode !== '3d') return;
+    const s = motGlState;
+    const { gl, canvas } = s;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const rectW = canvas.clientWidth || 440;
+    const rectH = canvas.clientHeight || 290;
+    if (canvas.width !== Math.round(rectW * dpr) || canvas.height !== Math.round(rectH * dpr)) {
+      canvas.width = Math.round(rectW * dpr);
+      canvas.height = Math.round(rectH * dpr);
+    }
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(s.prog);
+
+    const camPos = getMot3DCamPos();
+    const view = mat4LookAt(camPos, [0, 0, 0], [0, 1, 0]);
+    const proj = mat4Perspective((46 * Math.PI) / 180, rectW / Math.max(1, rectH), 0.1, 20);
+    const vp = mat4Multiply(proj, view);
+    s.lastVP = vp;
+    s.lastCamPos = camPos;
+
+    gl.uniformMatrix4fv(s.uMVP, false, vp);
+    gl.uniform3fv(s.uCamPos, camPos);
+
+    // 1. Draw floor plane at y = -1
+    const floorModel = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-1,0,1]);
+    gl.uniformMatrix4fv(s.uModel, false, floorModel);
+    gl.uniform1i(s.uMode, 2);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.qPosBuf);
+    gl.enableVertexAttribArray(s.aPos);
+    gl.vertexAttribPointer(s.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.qNormBuf);
+    gl.enableVertexAttribArray(s.aNorm);
+    gl.vertexAttribPointer(s.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.disableVertexAttribArray(s.aUv);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.qIdxBuf);
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+
+    // 2. Draw wireframe cube
+    const idMat = new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
+    gl.uniformMatrix4fv(s.uModel, false, idMat);
+    gl.uniform1i(s.uMode, 3);
+    gl.uniform3f(s.uBaseColor, 0.78, 0.86, 0.96);
+    gl.uniform1f(s.uAlpha, 0.25);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.boxBuf);
+    gl.vertexAttribPointer(s.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.LINES, 0, 24);
+
+    // 3. Draw projected floor shadows
+    gl.depthMask(false);
+    gl.uniform1i(s.uMode, 1);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.qPosBuf);
+    gl.vertexAttribPointer(s.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.qNormBuf);
+    gl.vertexAttribPointer(s.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.qIdxBuf);
+    for (const b of motState.balls) {
+      const hNorm = Math.max(0, Math.min(1, (b.ny + 1) / 2)); // 0 floor, 1 ceiling
+      const sr = 0.17 * (1.25 - 0.55 * hNorm);
+      const alpha = 0.68 - 0.42 * hNorm;
+      const shModel = new Float32Array([sr,0,0,0, 0,1,0,0, 0,0,sr,0, b.nx,-0.994,b.nz,1]);
+      gl.uniformMatrix4fv(s.uModel, false, shModel);
+      gl.uniform1f(s.uAlpha, alpha);
+      gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    }
+    gl.depthMask(true);
+
+    // 4. Draw real 3D spheres
+    gl.uniform1i(s.uMode, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.posBuf);
+    gl.vertexAttribPointer(s.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.normBuf);
+    gl.vertexAttribPointer(s.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.uvBuf);
+    gl.enableVertexAttribArray(s.aUv);
+    gl.vertexAttribPointer(s.aUv, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.idxBuf);
+
+    const r = 0.165;
+    for (const b of motState.balls) {
+      let base = [0.76, 0.82, 0.90];
+      let accent = [0.35, 0.44, 0.56];
+      if (motState.phase === 'cue' && b.isTarget) {
+        base = [1.0, 0.82, 0.30];
+        accent = [0.85, 0.52, 0.08];
+      } else if (motState.phase === 'select' && motState.selectedIds.has(b.id)) {
+        base = [0.22, 0.74, 0.97];
+        accent = [0.05, 0.40, 0.72];
+      } else if (motState.phase === 'feedback') {
+        if (b.isTarget && motState.selectedIds.has(b.id)) {
+          base = [0.16, 0.82, 0.40];
+          accent = [0.06, 0.50, 0.22];
+        } else if (b.isTarget || motState.selectedIds.has(b.id)) {
+          base = [0.95, 0.28, 0.28];
+          accent = [0.62, 0.10, 0.10];
+        }
+      }
+
+      const cx = Math.cos(b.rotX || 0), sx = Math.sin(b.rotX || 0);
+      const cy = Math.cos(b.rotY || 0), sy = Math.sin(b.rotY || 0);
+      const model = new Float32Array([
+        r * cy,      r * sx * sy,  r * cx * sy, 0,
+        0,           r * cx,      -r * sx,      0,
+        -r * sy,     r * sx * cy,  r * cx * cy, 0,
+        b.nx,        b.ny,         b.nz,        1
+      ]);
+      gl.uniformMatrix4fv(s.uModel, false, model);
+      gl.uniform3fv(s.uBaseColor, base);
+      gl.uniform3fv(s.uAccentColor, accent);
+      gl.drawElements(gl.TRIANGLES, s.sphereCount, gl.UNSIGNED_SHORT, 0);
+    }
+  }
+
+  function handleMot3DPointerDown(e, canvas) {
+    if (activeTask !== 'visualtracking' || motState.phase !== 'select' || !motGlState?.lastVP) return;
+    const rect = canvas.getBoundingClientRect();
+    const ndcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ndcY = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+    const vp = motGlState.lastVP;
+    let bestId = null;
+    let bestDepth = Infinity;
+    for (const b of motState.balls) {
+      const cx = vp[0] * b.nx + vp[4] * b.ny + vp[8] * b.nz + vp[12];
+      const cy = vp[1] * b.nx + vp[5] * b.ny + vp[9] * b.nz + vp[13];
+      const cz = vp[2] * b.nx + vp[6] * b.ny + vp[10] * b.nz + vp[14];
+      const cw = vp[3] * b.nx + vp[7] * b.ny + vp[11] * b.nz + vp[15];
+      if (cw <= 0.01) continue;
+      const sx = cx / cw;
+      const sy = cy / cw;
+      const radNdc = (0.22 * vp[5]) / cw;
+      const d = Math.hypot((ndcX - sx) * (rect.width / rect.height), ndcY - sy);
+      if (d <= radNdc && cz / cw < bestDepth) {
+        bestDepth = cz / cw;
+        bestId = b.id;
+      }
+    }
+    if (bestId !== null) handleMotOrbTap(bestId);
+  }
+
   function renderMotArenaDOM() {
     motArena.innerHTML = '';
     motArena.classList.toggle('mot-depth', motState.mode !== '2d');
@@ -10430,13 +10914,30 @@
     if (motState.mode === '3d') {
       motState.camYaw = 0;
       motState.camPitch = 0;
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svg.setAttribute('class', 'mot-3d-wireframe');
-      svg.id = 'mot-3d-wireframe';
-      motArena.appendChild(svg);
-      updateMot3DWireframe(svg, w, h);
+      const canvas = document.createElement('canvas');
+      canvas.className = 'mot-3d-canvas';
+      canvas.id = 'mot-3d-canvas';
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.button !== undefined && e.button !== 0) return;
+        e.preventDefault();
+        handleMot3DPointerDown(e, canvas);
+      });
+      motArena.appendChild(canvas);
+      motGlState = initMotWebGL(canvas);
+      renderMot3DFrame();
+      return;
     }
+    motGlState = null;
     motState.balls.forEach((b) => {
+      if (motState.mode !== '2d') {
+        const sh = document.createElement('div');
+        sh.className = 'mot-floor-shadow';
+        b.shadowEl = sh;
+        motArena.appendChild(sh);
+      } else {
+        b.shadowEl = null;
+      }
+
       const orb = document.createElement('div');
       orb.className = 'mot-orb';
       orb.setAttribute('role', 'button');
@@ -10456,6 +10957,10 @@
   }
 
   function syncMotOrbStyles() {
+    if (motState.mode === '3d') {
+      renderMot3DFrame();
+      return;
+    }
     motState.balls.forEach((b) => {
       if (!b.el) return;
       b.el.classList.remove('target-cue', 'picked', 'reveal-hit', 'reveal-miss');
@@ -10480,6 +10985,9 @@
       return;
     }
 
+    if (motState.targetSetting !== 'auto') {
+      motState.numTargets = Number(motState.targetSetting) || 3;
+    }
     const totalBalls = Math.max(8, motState.numTargets * 2 + 2);
     motState.totalBalls = totalBalls;
     motState.selectedIds.clear();
@@ -10493,7 +11001,11 @@
     hideAllScreens();
     motScreenPlay.classList.remove('hidden');
 
-    const speed = 115 + (motState.numTargets - 2) * 14;
+    const speedMult = motState.speedSetting === 'slow' ? 0.7
+      : motState.speedSetting === 'fast' ? 1.4
+      : motState.speedSetting === 'insane' ? 1.9
+      : 1.0;
+    const speed = (155 + (motState.numTargets - 2) * 18) * speedMult;
     motState.balls = spawnMotBalls(totalBalls, motState.numTargets, speed);
     renderMotArenaDOM();
 
@@ -10514,10 +11026,10 @@
 
         const w = motArena.clientWidth || 440;
         const h = motArena.clientHeight || 290;
-        const r = 18;
+        const r = Math.max(20, Math.min(28, Math.round(Math.min(w, h) * 0.055)));
 
         if (motState.mode === '3d') {
-          const bound = 0.86;
+          const bound = 0.82;
           const elapsedSec = Math.max(0, (now - (motState.moveEndTimestamp - durationMs)) / 1000);
           motState.camYaw = Math.sin(elapsedSec * 0.65) * 0.24;
           motState.camPitch = Math.cos(elapsedSec * 0.45) * 0.12;
@@ -10526,6 +11038,8 @@
             b.nx += b.vnx * dt;
             b.ny += b.vny * dt;
             b.nz += b.vnz * dt;
+            b.rotY = (b.rotY || 0) + b.vnx * dt * 2.4;
+            b.rotX = (b.rotX || 0) + b.vnz * dt * 2.4;
             if (b.nx < -bound) { b.nx = -bound; b.vnx = Math.abs(b.vnx); }
             if (b.nx > bound) { b.nx = bound; b.vnx = -Math.abs(b.vnx); }
             if (b.ny < -bound) { b.ny = -bound; b.vny = Math.abs(b.vny); }
@@ -10534,7 +11048,7 @@
             if (b.nz > bound) { b.nz = bound; b.vnz = -Math.abs(b.vnz); }
           }
 
-          const minDist3D = 0.24;
+          const minDist3D = 0.34;
           for (let i = 0; i < motState.balls.length; i++) {
             for (let j = i + 1; j < motState.balls.length; j++) {
               const a = motState.balls[i];
@@ -10557,11 +11071,7 @@
               }
             }
           }
-          const wireSvg = document.getElementById('mot-3d-wireframe');
-          if (wireSvg) updateMot3DWireframe(wireSvg, w, h);
-          for (const b of motState.balls) {
-            positionMotBallEl(b, w, h);
-          }
+          renderMot3DFrame();
         } else {
           // Update positions and wall bounces (2D & 2.5D)
           for (const b of motState.balls) {
@@ -10687,10 +11197,12 @@
     syncMotOrbStyles();
 
     // Adapt load up on 100% hit, down if >=2 targets missed
-    if (perfect) {
-      motState.numTargets = Math.min(6, motState.numTargets + 1);
-    } else if (hits <= motState.numTargets - 2) {
-      motState.numTargets = Math.max(2, motState.numTargets - 1);
+    if (motState.targetSetting === 'auto') {
+      if (perfect) {
+        motState.numTargets = Math.min(6, motState.numTargets + 1);
+      } else if (hits <= motState.numTargets - 2) {
+        motState.numTargets = Math.max(2, motState.numTargets - 1);
+      }
     }
 
     scheduleMotTimer(() => {
@@ -10714,7 +11226,7 @@
     const topSlice = sortedK.slice(0, Math.max(1, Math.ceil(sortedK.length / 2)));
     const meanK = topSlice.reduce((a, b) => a + b, 0) / topSlice.length;
 
-    const isRanked = motState.mode === '2d';
+    const isRanked = motState.mode === '2d' && motState.targetSetting === 'auto' && motState.speedSetting === 'normal';
     const binIndex = Math.max(0, Math.min(motCapacityCounts.length - 1, Math.floor((meanK - 1.5) / 0.35)));
     const pct = isRanked ? computePercentileFromCounts(motCapacityCounts, binIndex) : null;
 
@@ -14518,6 +15030,10 @@
     if (cfgUfovGroup) cfgUfovGroup.classList.toggle('hidden', activeTask !== 'ufov');
     const cfgMotGroup = document.getElementById('cfg-mot-group-mode');
     if (cfgMotGroup) cfgMotGroup.classList.toggle('hidden', activeTask !== 'visualtracking');
+    const cfgMotTargetsGroup = document.getElementById('cfg-mot-group-targets');
+    if (cfgMotTargetsGroup) cfgMotTargetsGroup.classList.toggle('hidden', activeTask !== 'visualtracking');
+    const cfgMotSpeedGroup = document.getElementById('cfg-mot-group-speed');
+    if (cfgMotSpeedGroup) cfgMotSpeedGroup.classList.toggle('hidden', activeTask !== 'visualtracking');
 
     document.querySelectorAll('#cfg-strikes-group .choice-pill').forEach((btn) => {
       btn.classList.toggle('active', Number(btn.dataset.strikes) === draftPrefs.maxStrikes);
@@ -15123,6 +15639,22 @@
     btn.addEventListener('click', () => {
       motState.mode = btn.dataset.motMode || '2d';
       document.querySelectorAll('#cfg-mot-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+  document.querySelectorAll('#cfg-mot-targets-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      motState.targetSetting = btn.dataset.motTargets || 'auto';
+      document.querySelectorAll('#cfg-mot-targets-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+  document.querySelectorAll('#cfg-mot-speed-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      motState.speedSetting = btn.dataset.motSpeed || 'normal';
+      document.querySelectorAll('#cfg-mot-speed-group .choice-pill').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
     });
