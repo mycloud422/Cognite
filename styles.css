@@ -649,7 +649,6 @@ body {
   background: var(--btn-gold);
   border-color: var(--btn-gold);
   color: var(--btn-gold-text);
-  box-shadow: 0 0 12px rgba(255, 209, 84, 0.24);
 }
 
 .hud-btn.is-active:hover {
