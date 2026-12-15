@@ -3574,7 +3574,7 @@
       }];
     }
 
-    shModalTitle.textContent = `#${formatTaskNum(task.number)} ${task.name}`;
+    shModalTitle.textContent = `${formatTaskNum(task.number)} ${task.name}`;
     shModalSubtitle.textContent = task.tag;
 
     if (history.length === 0) {
@@ -3624,10 +3624,12 @@
       ? `${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ${polyPts} ${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`
       : '';
 
+    const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-highlight').trim() || '#ffd154';
+
     const dotsSvg = coords.map((c) => `
       <g class="sh-dot-group" data-idx="${c.idx}">
-        <circle class="sh-dot-ring" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="${c.hasPct ? 'rgba(255,209,84,0.22)' : 'rgba(148,163,184,0.25)'}" opacity="0"/>
-        <circle class="sh-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${c.hasPct ? '#ffd154' : '#94a3b8'}" stroke="#0f172a" stroke-width="1.5"/>
+        <circle class="sh-dot-ring" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="${c.hasPct ? accentColor : '#94a3b8'}" fill-opacity="0.22" opacity="0"/>
+        <circle class="sh-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${c.hasPct ? accentColor : '#94a3b8'}" stroke="#0f172a" stroke-width="1.5"/>
         <circle class="sh-dot-hit" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="14" fill="transparent"/>
       </g>
     `).join('');
@@ -3642,13 +3644,13 @@
       <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;overflow:visible;">
         <defs>
           <linearGradient id="shAreaGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#ffd154" stop-opacity="0.28"/>
-            <stop offset="100%" stop-color="#ffd154" stop-opacity="0.0"/>
+            <stop offset="0%" stop-color="${accentColor}" stop-opacity="0.28"/>
+            <stop offset="100%" stop-color="${accentColor}" stop-opacity="0.0"/>
           </linearGradient>
         </defs>
         ${gridSvg}
         ${areaPts ? `<polygon points="${areaPts}" fill="url(#shAreaGrad)"/>` : ''}
-        ${coords.length > 1 ? `<polyline points="${polyPts}" fill="none" stroke="#ffd154" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+        ${coords.length > 1 ? `<polyline points="${polyPts}" fill="none" stroke="${accentColor}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
         ${xLabelsSvg}
         ${dotsSvg}
       </svg>
