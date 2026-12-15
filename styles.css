@@ -3630,6 +3630,8 @@ body[data-theme="emerald"] .sm-cell {
 
 .nm-study-timer-btn {
   margin-bottom: 14px;
+  color: var(--text-pure);
+  font-family: inherit;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.16);
