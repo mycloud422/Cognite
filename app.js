@@ -15481,6 +15481,8 @@
   // Reaction Time Listeners
   stageEl.addEventListener('pointerdown', (e) => {
     if (activeTask !== 'reaction') return;
+    if (scoresScreen && !scoresScreen.classList.contains('hidden')) return;
+    if (rtScreenStart.classList.contains('hidden') && rtScreenPlay.classList.contains('hidden')) return;
     if (rtState.phase === 'gameover') return;
     if (e.target.closest('button')) return;
     if (e.button !== undefined && e.button !== 0) return;
