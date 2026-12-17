@@ -4753,3 +4753,31 @@ body[data-theme="emerald"] .sm-cell {
   white-space: nowrap;
   font-size: 0.76rem;
 }
+
+.aim-field {
+  position: relative;
+  width: min(680px, 94vw);
+  height: 360px;
+  border-radius: 14px;
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.aim-target {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--btn-gold);
+  border: 2px solid #ffffff;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.aim-target.hidden {
+  display: none;
+}

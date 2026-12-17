@@ -11,6 +11,7 @@
     smBest: 'cognitive_tasks_sm_best_v1',
     vbmBest: 'cognitive_tasks_vbm_best_v1',
     rtBest: 'cognitive_tasks_rt_best_v1',
+    aimBest: 'cognitive_tasks_aim_best_v1',
     sessionScores: 'cognitive_tasks_session_scores_v1',
     sound: 'cognitive_tasks_sound_v1',
     prefs: 'cognitive_tasks_chimp_prefs_v1',
@@ -44,6 +45,7 @@
     { id: 'stroop', name: 'Stroop Test', tag: 'Cognitive Interference Control' },
     { id: 'taskswitching', name: 'Task-Switching', tag: 'Cognitive Flexibility' },
     { id: 'temporalreproduction', name: 'Temporal Reproduction', tag: 'Interval Timing & Internal Clock' },
+    { id: 'aim', name: 'Aim Trainer', tag: 'Visuomotor Speed' },
     { id: 'toweroflondon', name: 'Tower of London', tag: 'Strategic Executive Function' },
     { id: 'trailmaking', name: 'Trail Making A & B', tag: 'Visuomotor Flexibility' },
     { id: 'ufov', name: 'Useful Field of View (UFOV)', tag: 'Divided Visual Attention' },
@@ -325,6 +327,8 @@
   const perspectiveTakingAccCounts = buildGaussianCounts(15, 25, 5, 74, 16, 1240);
   const paperFoldingAccCounts = buildGaussianCounts(15, 25, 5, 68, 18, 1220);
   const temporalReproErrorCounts = buildGaussianCounts(16, 0, 3.5, 24.0, 8.5, 1240);
+  // Estimated from public Human Benchmark Aim Trainer profiles (P50 ~ 459 ms, P90 ~ 345 ms; lower is better)
+  const aimTrainerCounts = buildGaussianCounts(15, 220, 35, 459, 95, 1240);
 
   function computeLowerIsBetterPercentile(countsArray, value, binStart, binStep) {
     const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
@@ -2010,6 +2014,31 @@
   const trResBias = document.getElementById('tr-res-bias');
   const trRunAgainBtn = document.getElementById('tr-run-again-btn');
   const trInfoSection = document.getElementById('tr-info-section');
+  const aimScreenStart = document.getElementById('aim-screen-start');
+  const aimScreenPlay = document.getElementById('aim-screen-play');
+  const aimScreenResults = document.getElementById('aim-screen-results');
+  const aimStartBtn = document.getElementById('aim-start-btn');
+  const aimField = document.getElementById('aim-field');
+  const aimTarget = document.getElementById('aim-target');
+  const aimRemainingPill = document.getElementById('aim-remaining-pill');
+  const aimMissesPill = document.getElementById('aim-misses-pill');
+  const aimNewRecordBadge = document.getElementById('aim-new-record-badge');
+  const aimResultsScore = document.getElementById('aim-results-score');
+  const aimResultsPercentile = document.getElementById('aim-results-percentile');
+  const aimResultsMisses = document.getElementById('aim-results-misses');
+  const aimResultsBest = document.getElementById('aim-results-best');
+  const aimPlayAgainBtn = document.getElementById('aim-play-again-btn');
+  const aimInfoSection = document.getElementById('aim-info-section');
+  const aimStatsChart = document.getElementById('aim-stats-chart');
+
+  const aimState = {
+    phase: 'start',
+    hits: 0,
+    totalHits: 30,
+    misses: 0,
+    startedAt: 0,
+    bestMs: loadBest(STORAGE_KEYS.aimBest)
+  };
   const trStatsChart = document.getElementById('tr-stats-chart');
 
   // All Scores Table Elements
@@ -3107,6 +3136,9 @@
     if (trScreenStart) trScreenStart.classList.add('hidden');
     if (trScreenPlay) trScreenPlay.classList.add('hidden');
     if (trScreenResults) trScreenResults.classList.add('hidden');
+    if (aimScreenStart) aimScreenStart.classList.add('hidden');
+    if (aimScreenPlay) aimScreenPlay.classList.add('hidden');
+    if (aimScreenResults) aimScreenResults.classList.add('hidden');
     scoresScreen.classList.add('hidden');
     stageEl.classList.remove('rt-wait', 'rt-go', 'rt-interactive');
   }
@@ -3198,6 +3230,7 @@
     if (ptInfoSection) ptInfoSection.classList.toggle('hidden', mode !== 'perspectivetaking');
     if (pfInfoSection) pfInfoSection.classList.toggle('hidden', mode !== 'paperfolding');
     if (trInfoSection) trInfoSection.classList.toggle('hidden', mode !== 'temporalreproduction');
+    if (aimInfoSection) aimInfoSection.classList.toggle('hidden', mode !== 'aim');
 
     if (mode !== 'chimp') {
       hudRetryBtn.classList.add('hidden');
@@ -3267,6 +3300,8 @@
       resetPfToStart();
     } else if (mode === 'temporalreproduction') {
       resetTrToStart();
+    } else if (mode === 'aim') {
+      resetAimToStart();
     } else {
       resetBmtToStart();
     }
@@ -4271,6 +4306,16 @@
         { regionId: 'insula', weight: 0.40, hemisphere: 'bilateral', source: 'Craig (2009)', rationale: 'Anterior insula integrates subjective bodily time awareness during reproduction (w = 0.40).' }
       ]
     },
+    aim: {
+      comparisonGroup: 'Estimated from public Human Benchmark profiles (P50 ≈ 459 ms, P90 ≈ 345 ms)',
+      metricLabel: 'Mean time per target (ms/target) across 30 hits',
+      skills: ['visuomotor_speed', 'hand_eye_coordination'],
+      regions: [
+        { regionId: 'cerebellum', weight: 0.90, hemisphere: 'bilateral', source: 'Miall & Wolpert (1996)', rationale: 'Cerebellar forward models calibrate rapid ballistic endpoints and correct visuomotor aiming errors (w = 0.90).' },
+        { regionId: 'ppc', weight: 0.85, hemisphere: 'bilateral', source: 'Andersen & Buneo (2002)', rationale: 'Posterior parietal cortex transforms retinal target coordinates into hand-centered reaching plans (w = 0.85).' },
+        { regionId: 'basal_ganglia', weight: 0.65, hemisphere: 'bilateral', source: 'Turner & Desmurget (2010)', rationale: 'Basal ganglia regulate movement vigor and speed-accuracy scaling across repeated ballistic clicks (w = 0.65).' }
+      ]
+    },
     toweroflondon: {
       comparisonGroup: 'Adult ToL norms (Culbertson & Zillmer, 2001)',
       metricLabel: 'Planning accuracy / excess moves',
@@ -5239,6 +5284,7 @@
       perspectivetaking: (v) => computeHigherIsBetterPercentile(perspectiveTakingAccCounts, v, 25, 5),
       paperfolding: (v) => computeHigherIsBetterPercentile(paperFoldingAccCounts, v, 25, 5),
       temporalrepro: (v) => computeLowerIsBetterPercentile(temporalReproErrorCounts, v, 0, 3.5),
+      aim: (v) => computeLowerIsBetterPercentile(aimTrainerCounts, v, 220, 35),
       verbal: (v) => computeVerbalMemoryPercentile(v)
     };
     let changed = false;
@@ -5270,6 +5316,88 @@
       } catch (e) {}
     }
   }
+  /* =========================================================
+     AIM TRAINER IMPLEMENTATION
+     ========================================================= */
+  function moveAimTarget() {
+    if (!aimField || !aimTarget) return;
+    const maxX = Math.max(0, aimField.clientWidth - aimTarget.offsetWidth);
+    const maxY = Math.max(0, aimField.clientHeight - aimTarget.offsetHeight);
+    aimTarget.style.left = `${Math.random() * maxX}px`;
+    aimTarget.style.top = `${Math.random() * maxY}px`;
+  }
+
+  function startAimRun() {
+    aimState.phase = 'play';
+    aimState.hits = 0;
+    aimState.misses = 0;
+    if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits}`;
+    if (aimMissesPill) aimMissesPill.textContent = 'Misses: 0';
+    hideAllScreens();
+    if (aimScreenPlay) aimScreenPlay.classList.remove('hidden');
+    if (aimTarget) aimTarget.classList.remove('hidden');
+    moveAimTarget();
+    aimState.startedAt = performance.now();
+  }
+
+  function finishAimRun() {
+    const msPerTarget = (performance.now() - aimState.startedAt) / aimState.totalHits;
+    const roundedMs = Math.round(msPerTarget);
+    aimState.phase = 'results';
+    if (aimTarget) aimTarget.classList.add('hidden');
+
+    const pct = computeLowerIsBetterPercentile(aimTrainerCounts, msPerTarget, 220, 35);
+    const isNewBest = aimState.bestMs === 0 || msPerTarget < aimState.bestMs;
+    if (isNewBest) {
+      aimState.bestMs = msPerTarget;
+      saveBest(STORAGE_KEYS.aimBest, msPerTarget);
+    }
+
+    if (aimNewRecordBadge) aimNewRecordBadge.classList.toggle('hidden', !isNewBest);
+    if (aimResultsScore) aimResultsScore.textContent = `${msPerTarget.toFixed(1)} ms`;
+    if (aimResultsPercentile) aimResultsPercentile.textContent = `${pct.toFixed(1)}%`;
+    if (aimResultsMisses) aimResultsMisses.textContent = String(aimState.misses);
+    if (aimResultsBest) aimResultsBest.textContent = `${Math.round(aimState.bestMs)} ms`;
+
+    recordTaskScore('aim', `${msPerTarget.toFixed(1)} ms (${aimState.misses} miss)`, pct, msPerTarget, true);
+    renderAimStatsChart(roundedMs);
+    hideAllScreens();
+    if (aimScreenResults) aimScreenResults.classList.remove('hidden');
+    if (aimPlayAgainBtn) aimPlayAgainBtn.focus();
+  }
+
+  function resetAimToStart() {
+    aimState.phase = 'start';
+    if (aimTarget) aimTarget.classList.add('hidden');
+    hideAllScreens();
+    if (aimScreenStart) aimScreenStart.classList.remove('hidden');
+  }
+
+  if (aimStartBtn) aimStartBtn.addEventListener('click', startAimRun);
+  if (aimPlayAgainBtn) aimPlayAgainBtn.addEventListener('click', startAimRun);
+  if (aimField) {
+    aimField.addEventListener('pointerdown', (e) => {
+      if (activeTask !== 'aim' || aimState.phase !== 'play') return;
+      if (!e.isPrimary || e.button !== 0) return;
+      if (e.target !== aimTarget) {
+        aimState.misses += 1;
+        if (aimMissesPill) aimMissesPill.textContent = `Misses: ${aimState.misses}`;
+        playChimpTone('error');
+        return;
+      }
+      playChimpTone('pick', 7);
+      aimState.hits += 1;
+      if (aimState.hits < aimState.totalHits) {
+        if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits - aimState.hits}`;
+        moveAimTarget();
+        return;
+      }
+      playChimpTone('win');
+      finishAimRun();
+    });
+  }
+
+  renderAimStatsChart();
   recalculateSavedPercentiles();
 
   updateChimpBoardDimensions();
@@ -5811,6 +5939,11 @@
     renderDistributionChart(trStatsChart, temporalReproErrorCounts, 1240, bin, 'trAreaGrad', 'Temporal Reproduction Mean Error Distribution Chart', 15, 1.1, 3.5, 0, (v) => `${v}%`);
   }
 
+  function renderAimStatsChart(highlightMs = null) {
+    const bin = highlightMs === null ? null : Math.max(0, Math.min(14, (highlightMs - 220) / 35));
+    renderDistributionChart(aimStatsChart, aimTrainerCounts, 1240, bin, 'aimAreaGrad', 'Aim Trainer Time Per Target Distribution Chart', 14, 1.1, 35, 220, (v) => `${v}`);
+  }
+
   function startNewChimpRun() {
     clearChimpTimers();
     const maxCells = prefs.cols * prefs.rows;
@@ -5888,11 +6021,6 @@
       path.setAttribute('d', 'M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z');
       svg.appendChild(path);
       vmHearts.appendChild(svg);
-    }
-
-    if (activeTask === 'visual') {
-      const showRetry = vmState.phase === 'blank' || vmState.phase === 'reveal' || vmState.phase === 'recall' || vmState.phase === 'feedback';
-      if (hudRetryBtn) hudRetryBtn.classList.toggle('hidden', !showRetry);
     }
   }
 
@@ -15069,6 +15197,7 @@
       perspectivetaking: (v) => computeHigherIsBetterPercentile(perspectiveTakingAccCounts, v, 25, 5),
       paperfolding: (v) => computeHigherIsBetterPercentile(paperFoldingAccCounts, v, 25, 5),
       temporalrepro: (v) => computeLowerIsBetterPercentile(temporalReproErrorCounts, v, 0, 3.5),
+      aim: (v) => computeLowerIsBetterPercentile(aimTrainerCounts, v, 220, 35),
       verbal: (v) => computeVerbalMemoryPercentile(v)
     };
     let changed = false;
@@ -15100,6 +15229,88 @@
       } catch (e) {}
     }
   }
+  /* =========================================================
+     AIM TRAINER IMPLEMENTATION
+     ========================================================= */
+  function moveAimTarget() {
+    if (!aimField || !aimTarget) return;
+    const maxX = Math.max(0, aimField.clientWidth - aimTarget.offsetWidth);
+    const maxY = Math.max(0, aimField.clientHeight - aimTarget.offsetHeight);
+    aimTarget.style.left = `${Math.random() * maxX}px`;
+    aimTarget.style.top = `${Math.random() * maxY}px`;
+  }
+
+  function startAimRun() {
+    aimState.phase = 'play';
+    aimState.hits = 0;
+    aimState.misses = 0;
+    if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits}`;
+    if (aimMissesPill) aimMissesPill.textContent = 'Misses: 0';
+    hideAllScreens();
+    if (aimScreenPlay) aimScreenPlay.classList.remove('hidden');
+    if (aimTarget) aimTarget.classList.remove('hidden');
+    moveAimTarget();
+    aimState.startedAt = performance.now();
+  }
+
+  function finishAimRun() {
+    const msPerTarget = (performance.now() - aimState.startedAt) / aimState.totalHits;
+    const roundedMs = Math.round(msPerTarget);
+    aimState.phase = 'results';
+    if (aimTarget) aimTarget.classList.add('hidden');
+
+    const pct = computeLowerIsBetterPercentile(aimTrainerCounts, msPerTarget, 220, 35);
+    const isNewBest = aimState.bestMs === 0 || msPerTarget < aimState.bestMs;
+    if (isNewBest) {
+      aimState.bestMs = msPerTarget;
+      saveBest(STORAGE_KEYS.aimBest, msPerTarget);
+    }
+
+    if (aimNewRecordBadge) aimNewRecordBadge.classList.toggle('hidden', !isNewBest);
+    if (aimResultsScore) aimResultsScore.textContent = `${msPerTarget.toFixed(1)} ms`;
+    if (aimResultsPercentile) aimResultsPercentile.textContent = `${pct.toFixed(1)}%`;
+    if (aimResultsMisses) aimResultsMisses.textContent = String(aimState.misses);
+    if (aimResultsBest) aimResultsBest.textContent = `${Math.round(aimState.bestMs)} ms`;
+
+    recordTaskScore('aim', `${msPerTarget.toFixed(1)} ms (${aimState.misses} miss)`, pct, msPerTarget, true);
+    renderAimStatsChart(roundedMs);
+    hideAllScreens();
+    if (aimScreenResults) aimScreenResults.classList.remove('hidden');
+    if (aimPlayAgainBtn) aimPlayAgainBtn.focus();
+  }
+
+  function resetAimToStart() {
+    aimState.phase = 'start';
+    if (aimTarget) aimTarget.classList.add('hidden');
+    hideAllScreens();
+    if (aimScreenStart) aimScreenStart.classList.remove('hidden');
+  }
+
+  if (aimStartBtn) aimStartBtn.addEventListener('click', startAimRun);
+  if (aimPlayAgainBtn) aimPlayAgainBtn.addEventListener('click', startAimRun);
+  if (aimField) {
+    aimField.addEventListener('pointerdown', (e) => {
+      if (activeTask !== 'aim' || aimState.phase !== 'play') return;
+      if (!e.isPrimary || e.button !== 0) return;
+      if (e.target !== aimTarget) {
+        aimState.misses += 1;
+        if (aimMissesPill) aimMissesPill.textContent = `Misses: ${aimState.misses}`;
+        playChimpTone('error');
+        return;
+      }
+      playChimpTone('pick', 7);
+      aimState.hits += 1;
+      if (aimState.hits < aimState.totalHits) {
+        if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits - aimState.hits}`;
+        moveAimTarget();
+        return;
+      }
+      playChimpTone('win');
+      finishAimRun();
+    });
+  }
+
+  renderAimStatsChart();
   recalculateSavedPercentiles();
 
   updateChimpBoardDimensions();
@@ -15442,6 +15653,7 @@
     else if (activeTask === 'perspectivetaking') resetPtToStart();
     else if (activeTask === 'paperfolding') resetPfToStart();
     else if (activeTask === 'temporalreproduction') resetTrToStart();
+    else if (activeTask === 'aim') resetAimToStart();
     else resetBmtToStart();
   }
 
@@ -15463,10 +15675,6 @@
   });
 
   hudRetryBtn.addEventListener('click', () => {
-    if (activeTask === 'visual') {
-      startVisualRound();
-      return;
-    }
     retryCurrentChimpLevel();
   });
 
@@ -16286,6 +16494,7 @@
       perspectivetaking: (v) => computeHigherIsBetterPercentile(perspectiveTakingAccCounts, v, 25, 5),
       paperfolding: (v) => computeHigherIsBetterPercentile(paperFoldingAccCounts, v, 25, 5),
       temporalrepro: (v) => computeLowerIsBetterPercentile(temporalReproErrorCounts, v, 0, 3.5),
+      aim: (v) => computeLowerIsBetterPercentile(aimTrainerCounts, v, 220, 35),
       verbal: (v) => computeVerbalMemoryPercentile(v)
     };
     let changed = false;
@@ -16317,6 +16526,88 @@
       } catch (e) {}
     }
   }
+  /* =========================================================
+     AIM TRAINER IMPLEMENTATION
+     ========================================================= */
+  function moveAimTarget() {
+    if (!aimField || !aimTarget) return;
+    const maxX = Math.max(0, aimField.clientWidth - aimTarget.offsetWidth);
+    const maxY = Math.max(0, aimField.clientHeight - aimTarget.offsetHeight);
+    aimTarget.style.left = `${Math.random() * maxX}px`;
+    aimTarget.style.top = `${Math.random() * maxY}px`;
+  }
+
+  function startAimRun() {
+    aimState.phase = 'play';
+    aimState.hits = 0;
+    aimState.misses = 0;
+    if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits}`;
+    if (aimMissesPill) aimMissesPill.textContent = 'Misses: 0';
+    hideAllScreens();
+    if (aimScreenPlay) aimScreenPlay.classList.remove('hidden');
+    if (aimTarget) aimTarget.classList.remove('hidden');
+    moveAimTarget();
+    aimState.startedAt = performance.now();
+  }
+
+  function finishAimRun() {
+    const msPerTarget = (performance.now() - aimState.startedAt) / aimState.totalHits;
+    const roundedMs = Math.round(msPerTarget);
+    aimState.phase = 'results';
+    if (aimTarget) aimTarget.classList.add('hidden');
+
+    const pct = computeLowerIsBetterPercentile(aimTrainerCounts, msPerTarget, 220, 35);
+    const isNewBest = aimState.bestMs === 0 || msPerTarget < aimState.bestMs;
+    if (isNewBest) {
+      aimState.bestMs = msPerTarget;
+      saveBest(STORAGE_KEYS.aimBest, msPerTarget);
+    }
+
+    if (aimNewRecordBadge) aimNewRecordBadge.classList.toggle('hidden', !isNewBest);
+    if (aimResultsScore) aimResultsScore.textContent = `${msPerTarget.toFixed(1)} ms`;
+    if (aimResultsPercentile) aimResultsPercentile.textContent = `${pct.toFixed(1)}%`;
+    if (aimResultsMisses) aimResultsMisses.textContent = String(aimState.misses);
+    if (aimResultsBest) aimResultsBest.textContent = `${Math.round(aimState.bestMs)} ms`;
+
+    recordTaskScore('aim', `${msPerTarget.toFixed(1)} ms (${aimState.misses} miss)`, pct, msPerTarget, true);
+    renderAimStatsChart(roundedMs);
+    hideAllScreens();
+    if (aimScreenResults) aimScreenResults.classList.remove('hidden');
+    if (aimPlayAgainBtn) aimPlayAgainBtn.focus();
+  }
+
+  function resetAimToStart() {
+    aimState.phase = 'start';
+    if (aimTarget) aimTarget.classList.add('hidden');
+    hideAllScreens();
+    if (aimScreenStart) aimScreenStart.classList.remove('hidden');
+  }
+
+  if (aimStartBtn) aimStartBtn.addEventListener('click', startAimRun);
+  if (aimPlayAgainBtn) aimPlayAgainBtn.addEventListener('click', startAimRun);
+  if (aimField) {
+    aimField.addEventListener('pointerdown', (e) => {
+      if (activeTask !== 'aim' || aimState.phase !== 'play') return;
+      if (!e.isPrimary || e.button !== 0) return;
+      if (e.target !== aimTarget) {
+        aimState.misses += 1;
+        if (aimMissesPill) aimMissesPill.textContent = `Misses: ${aimState.misses}`;
+        playChimpTone('error');
+        return;
+      }
+      playChimpTone('pick', 7);
+      aimState.hits += 1;
+      if (aimState.hits < aimState.totalHits) {
+        if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits - aimState.hits}`;
+        moveAimTarget();
+        return;
+      }
+      playChimpTone('win');
+      finishAimRun();
+    });
+  }
+
+  renderAimStatsChart();
   recalculateSavedPercentiles();
 
   updateChimpBoardDimensions();
@@ -16429,6 +16720,7 @@
       perspectivetaking: (v) => computeHigherIsBetterPercentile(perspectiveTakingAccCounts, v, 25, 5),
       paperfolding: (v) => computeHigherIsBetterPercentile(paperFoldingAccCounts, v, 25, 5),
       temporalrepro: (v) => computeLowerIsBetterPercentile(temporalReproErrorCounts, v, 0, 3.5),
+      aim: (v) => computeLowerIsBetterPercentile(aimTrainerCounts, v, 220, 35),
       verbal: (v) => computeVerbalMemoryPercentile(v)
     };
     let changed = false;
@@ -16460,6 +16752,88 @@
       } catch (e) {}
     }
   }
+  /* =========================================================
+     AIM TRAINER IMPLEMENTATION
+     ========================================================= */
+  function moveAimTarget() {
+    if (!aimField || !aimTarget) return;
+    const maxX = Math.max(0, aimField.clientWidth - aimTarget.offsetWidth);
+    const maxY = Math.max(0, aimField.clientHeight - aimTarget.offsetHeight);
+    aimTarget.style.left = `${Math.random() * maxX}px`;
+    aimTarget.style.top = `${Math.random() * maxY}px`;
+  }
+
+  function startAimRun() {
+    aimState.phase = 'play';
+    aimState.hits = 0;
+    aimState.misses = 0;
+    if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits}`;
+    if (aimMissesPill) aimMissesPill.textContent = 'Misses: 0';
+    hideAllScreens();
+    if (aimScreenPlay) aimScreenPlay.classList.remove('hidden');
+    if (aimTarget) aimTarget.classList.remove('hidden');
+    moveAimTarget();
+    aimState.startedAt = performance.now();
+  }
+
+  function finishAimRun() {
+    const msPerTarget = (performance.now() - aimState.startedAt) / aimState.totalHits;
+    const roundedMs = Math.round(msPerTarget);
+    aimState.phase = 'results';
+    if (aimTarget) aimTarget.classList.add('hidden');
+
+    const pct = computeLowerIsBetterPercentile(aimTrainerCounts, msPerTarget, 220, 35);
+    const isNewBest = aimState.bestMs === 0 || msPerTarget < aimState.bestMs;
+    if (isNewBest) {
+      aimState.bestMs = msPerTarget;
+      saveBest(STORAGE_KEYS.aimBest, msPerTarget);
+    }
+
+    if (aimNewRecordBadge) aimNewRecordBadge.classList.toggle('hidden', !isNewBest);
+    if (aimResultsScore) aimResultsScore.textContent = `${msPerTarget.toFixed(1)} ms`;
+    if (aimResultsPercentile) aimResultsPercentile.textContent = `${pct.toFixed(1)}%`;
+    if (aimResultsMisses) aimResultsMisses.textContent = String(aimState.misses);
+    if (aimResultsBest) aimResultsBest.textContent = `${Math.round(aimState.bestMs)} ms`;
+
+    recordTaskScore('aim', `${msPerTarget.toFixed(1)} ms (${aimState.misses} miss)`, pct, msPerTarget, true);
+    renderAimStatsChart(roundedMs);
+    hideAllScreens();
+    if (aimScreenResults) aimScreenResults.classList.remove('hidden');
+    if (aimPlayAgainBtn) aimPlayAgainBtn.focus();
+  }
+
+  function resetAimToStart() {
+    aimState.phase = 'start';
+    if (aimTarget) aimTarget.classList.add('hidden');
+    hideAllScreens();
+    if (aimScreenStart) aimScreenStart.classList.remove('hidden');
+  }
+
+  if (aimStartBtn) aimStartBtn.addEventListener('click', startAimRun);
+  if (aimPlayAgainBtn) aimPlayAgainBtn.addEventListener('click', startAimRun);
+  if (aimField) {
+    aimField.addEventListener('pointerdown', (e) => {
+      if (activeTask !== 'aim' || aimState.phase !== 'play') return;
+      if (!e.isPrimary || e.button !== 0) return;
+      if (e.target !== aimTarget) {
+        aimState.misses += 1;
+        if (aimMissesPill) aimMissesPill.textContent = `Misses: ${aimState.misses}`;
+        playChimpTone('error');
+        return;
+      }
+      playChimpTone('pick', 7);
+      aimState.hits += 1;
+      if (aimState.hits < aimState.totalHits) {
+        if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits - aimState.hits}`;
+        moveAimTarget();
+        return;
+      }
+      playChimpTone('win');
+      finishAimRun();
+    });
+  }
+
+  renderAimStatsChart();
   recalculateSavedPercentiles();
 
   updateChimpBoardDimensions();

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261217k" />
+  <link rel="stylesheet" href="styles.css?v=20261217l" />
 </head>
 <body>
 
@@ -25,7 +25,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.0.7</span>
+        <span class="app-version-corner">v4.1.0</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -1751,6 +1751,48 @@
     </section>
 
     <!-- =========================================================
+         AIM TRAINER SCREENS
+         ========================================================= -->
+    <section class="center-screen hidden" id="aim-screen-start" aria-label="Aim Trainer Start Screen">
+      <div class="hero-icon-number" aria-hidden="true" style="font-size:2.6rem;">◎</div>
+      <h1 class="hero-title">Aim Trainer</h1>
+      <p class="hero-sub">Hit <strong>30 targets</strong> as quickly as you can. Your score is average time per target (ms/target); missed clicks cost time naturally.</p>
+      <button type="button" class="btn-cta" id="aim-start-btn">Start</button>
+    </section>
+
+    <section class="center-screen hidden" id="aim-screen-play" style="max-width: 780px; width: 100%;" aria-label="Aim Trainer Arena">
+      <div class="tmt-topbar" style="max-width: 680px; margin-bottom: 12px;">
+        <span class="tmt-pill" id="aim-remaining-pill">Remaining: 30</span>
+        <span class="tmt-pill" id="aim-misses-pill">Misses: 0</span>
+      </div>
+      <div class="aim-field" id="aim-field">
+        <div class="aim-target hidden" id="aim-target" role="button" aria-label="Aim Target"></div>
+      </div>
+    </section>
+
+    <section class="center-screen hidden" id="aim-screen-results" style="max-width: 640px;" aria-label="Aim Trainer Results">
+      <div class="record-pill hidden" id="aim-new-record-badge">NEW PERSONAL BEST</div>
+      <div class="stat-giant" id="aim-results-score">412 ms</div>
+      <div class="results-meta">
+        <div class="meta-block">
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="aim-results-percentile">68.5%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Misses</div>
+          <div class="meta-val" id="aim-results-misses">0</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Best</div>
+          <div class="meta-val" id="aim-results-best">412 ms</div>
+        </div>
+      </div>
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="aim-play-again-btn">Play Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
          INSPECTION TIME (IT) SCREENS
          ========================================================= -->
     <section class="center-screen hidden" id="it-screen-start" style="max-width: 660px;" aria-label="Inspection Time Start Screen">
@@ -3008,6 +3050,21 @@
     </svg>
   </button>
 
+  <section class="info-section hidden" id="aim-info-section" aria-label="Aim Trainer Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (ms / target)</h2>
+        <div class="chart-wrap" id="aim-stats-chart"></div>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p>The <strong>Aim Trainer</strong> measures rapid visuomotor target acquisition and hand-eye coordination across 30 consecutive 48 px targets.</p>
+        <p>Your score is total elapsed time divided by 30 (ms/target), so missed clicks naturally add time. Lower ms/target reflects faster ballistic aiming and endpoint calibration.</p>
+        <p><strong>Norm Estimates:</strong> Derived from public Human Benchmark profile anchors (P50 ≈ 459 ms, P90 ≈ 345 ms; lower is better). Treat as reference estimates until Cognite norms accumulate.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- Customization Modal / Drawer -->
   <div class="drawer-backdrop hidden" id="customize-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
     <div class="drawer-card">
@@ -3312,6 +3369,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261217k"></script>
+  <script src="app.js?v=20261217l"></script>
 </body>
 </html>
