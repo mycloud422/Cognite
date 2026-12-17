@@ -296,6 +296,12 @@ body {
   filter: drop-shadow(0 2px 6px rgba(255, 209, 84, 0.28));
 }
 
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
 .brand-row {
   display: inline-flex;
   align-items: center;
@@ -3930,7 +3936,13 @@ body[data-theme="emerald"] .sm-cell {
   .brand {
     padding-right: 0;
   }
-  .brand-row {
+  .brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.brand-row {
   display: inline-flex;
   align-items: center;
   gap: 8px;
