@@ -296,10 +296,10 @@ body {
   filter: drop-shadow(0 2px 6px rgba(255, 209, 84, 0.28));
 }
 
-.brand-text-wrap {
+.brand-row {
   display: inline-flex;
-  flex-direction: column;
-  line-height: 1.05;
+  align-items: center;
+  gap: 8px;
 }
 
 .brand-version {
@@ -308,6 +308,7 @@ body {
   color: var(--text-muted);
   letter-spacing: 0.04em;
   margin-top: 2px;
+  line-height: 1;
 }
 
 .brand-text {
@@ -3929,10 +3930,10 @@ body[data-theme="emerald"] .sm-cell {
   .brand {
     padding-right: 0;
   }
-  .brand-text-wrap {
+  .brand-row {
   display: inline-flex;
-  flex-direction: column;
-  line-height: 1.05;
+  align-items: center;
+  gap: 8px;
 }
 
 .brand-version {
@@ -3941,6 +3942,7 @@ body[data-theme="emerald"] .sm-cell {
   color: var(--text-muted);
   letter-spacing: 0.04em;
   margin-top: 2px;
+  line-height: 1;
 }
 
 .brand-text {
