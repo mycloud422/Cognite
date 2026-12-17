@@ -6703,7 +6703,7 @@
     const delayMs = Math.max(0, Number(prefs.rtDelayMs) || 0);
     const adjustedTrueMean = Math.max(1, rawMean - delayMs);
     const adjustedRounded = Math.round(adjustedTrueMean);
-    const percentile = computeReactionTimePercentile(adjustedTrueMean);
+    const percentile = computeReactionTimePercentile(adjustedRounded);
 
     const isNewBest = rtState.bestMean === 0 || adjustedTrueMean < rtState.bestMean;
     if (isNewBest) {
@@ -6718,7 +6718,7 @@
     rtResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
     rtResultsBest.textContent = `${Math.round(rtState.bestMean)} ms`;
     recordTaskScore('reaction', `${adjustedRounded} ms (${rawRounded} ms)`, percentile, adjustedTrueMean, true);
-    renderReactionStatsChart(adjustedTrueMean);
+    renderReactionStatsChart(adjustedRounded);
     showReactionScreen('results');
     rtPlayAgainBtn.focus();
   }
