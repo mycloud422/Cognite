@@ -3643,7 +3643,7 @@
       ? `${coords[0].x.toFixed(1)},${(padT + plotH).toFixed(1)} ${polyPts} ${coords[coords.length - 1].x.toFixed(1)},${(padT + plotH).toFixed(1)}`
       : '';
 
-    const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-highlight').trim() || '#ffd154';
+    const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--chart-line').trim() || '#38bdf8';
 
     const dotsSvg = coords.map((c) => `
       <g class="sh-dot-group" data-idx="${c.idx}">
