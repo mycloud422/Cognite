@@ -2641,8 +2641,8 @@ body {
 }
 
 .mot-orb.reveal-miss {
-  background: #ef4444;
-  border-color: #fecaca;
+  background: #eab308;
+  border-color: #fef08a;
 }
 
 .mot-floor-shadow {
@@ -2682,8 +2682,8 @@ body {
 }
 
 .mot-arena.mot-depth .mot-orb.reveal-miss {
-  border-color: #fecaca;
-  background: radial-gradient(circle at 42% 22%, #fee2e2 0%, #ef4444 52%, #991b1b 100%);
+  border-color: #fef08a;
+  background: radial-gradient(circle at 42% 22%, #fef9c3 0%, #eab308 52%, #a16207 100%);
   box-shadow: inset 0 -5px 9px rgba(0, 0, 0, 0.35);
 }
 
