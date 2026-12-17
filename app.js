@@ -329,14 +329,34 @@
   function computeLowerIsBetterPercentile(countsArray, value, binStart, binStep) {
     const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
     if (totalSamples <= 0 || value === null || !Number.isFinite(value)) return null;
-    const rawBin = Math.floor((value - binStart) / binStep + 1e-9);
-    const binIndex = Math.max(0, Math.min(countsArray.length - 1, rawBin));
+    const pos = (value - binStart) / binStep;
+    if (pos <= 0) return 99.9;
+    if (pos >= countsArray.length) return 0.1;
+    const binIndex = Math.min(countsArray.length - 1, Math.floor(pos));
+    const frac = pos - binIndex;
     let slowerCount = 0;
     for (let i = binIndex + 1; i < countsArray.length; i++) {
       slowerCount += countsArray[i];
     }
     const atBinCount = countsArray[binIndex] || 0;
-    const percentile = ((slowerCount + 0.5 * atBinCount) / totalSamples) * 100;
+    const percentile = ((slowerCount + (1 - frac) * atBinCount) / totalSamples) * 100;
+    return Math.min(99.9, Math.max(0.1, percentile));
+  }
+
+  function computeHigherIsBetterPercentile(countsArray, value, binStart, binStep) {
+    const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
+    if (totalSamples <= 0 || value === null || !Number.isFinite(value)) return null;
+    const pos = (value - binStart) / binStep;
+    if (pos <= 0) return 0.1;
+    if (pos >= countsArray.length) return 99.9;
+    const binIndex = Math.min(countsArray.length - 1, Math.floor(pos));
+    const frac = pos - binIndex;
+    let belowCount = 0;
+    for (let i = 0; i < binIndex; i++) {
+      belowCount += countsArray[i];
+    }
+    const atBinCount = countsArray[binIndex] || 0;
+    const percentile = ((belowCount + frac * atBinCount) / totalSamples) * 100;
     return Math.min(99.9, Math.max(0.1, percentile));
   }
 
@@ -568,8 +588,7 @@
   }
 
   function computeVerbalMemoryPercentile(score) {
-    const binIndex = Math.min(verbalMemoryCounts.length - 1, Math.floor(Math.max(0, score) / 10 + 1e-9));
-    return computePercentileFromCounts(verbalMemoryCounts, binIndex);
+    return computeHigherIsBetterPercentile(verbalMemoryCounts, Math.max(0, score), 0, 10);
   }
 
   function computeReactionTimePercentile(meanMs) {
@@ -8299,12 +8318,7 @@
     const modalityBonus = nbState.modality === 'quad' ? 0.95 : nbState.modality === 'dual' ? 0.45 : 0;
     const effectiveDForNorm = dPrime + modalityBonus + (nbState.n - 2) * 0.35;
 
-    const totalSamples = nBackDPrimeCounts.reduce((acc, c) => acc + c, 0);
-    const binIndex = Math.max(0, Math.min(nBackDPrimeCounts.length - 1, Math.floor(effectiveDForNorm / 0.3 + 1e-9)));
-    let belowCount = 0;
-    for (let i = 0; i < binIndex; i++) belowCount += nBackDPrimeCounts[i];
-    const atBin = nBackDPrimeCounts[binIndex] || 0;
-    const percentile = Math.min(99.9, Math.max(0.1, ((belowCount + 0.5 * atBin) / totalSamples) * 100));
+    const percentile = computeHigherIsBetterPercentile(nBackDPrimeCounts, effectiveDForNorm, 0, 0.3);
 
     const modTitle = nbState.modality === 'quad' ? 'Quad' : nbState.modality === 'dual' ? 'Dual' : 'Single';
     nbResDprime.textContent = dPrime.toFixed(2);
@@ -10096,8 +10110,7 @@
       ? ospanState.mathRts.reduce((a, b) => a + b, 0) / ospanState.mathRts.length
       : null;
 
-    const binIndex = Math.max(0, Math.min(ospanPartialPctCounts.length - 1, Math.floor((partialPct - 30) / 5 + 1e-9)));
-    const pct = computePercentileFromCounts(ospanPartialPctCounts, binIndex);
+    const pct = computeHigherIsBetterPercentile(ospanPartialPctCounts, partialPct, 30, 5);
 
     ospanValidityBadge.classList.toggle('hidden', mathAccPct >= 85);
     ospanResPartial.textContent = `${partialScore} / ${maxPossible}`;
@@ -11347,8 +11360,7 @@
 
     const isRanked = motState.mode === '2d' && motState.targetSetting === 'auto' && motState.speedSetting === 'normal';
     const displayK = Math.round(meanK * 10) / 10;
-    const binIndex = Math.max(0, Math.min(motCapacityCounts.length - 1, Math.floor((displayK - 1.5) / 0.35 + 1e-9)));
-    const pct = isRanked ? computePercentileFromCounts(motCapacityCounts, binIndex) : null;
+    const pct = isRanked ? computeHigherIsBetterPercentile(motCapacityCounts, displayK, 1.5, 0.35) : null;
 
     motResCapacity.textContent = `${meanK.toFixed(1)} targets`;
     motResPercentile.textContent = isRanked ? `${pct.toFixed(1)}%` : 'N/A';
@@ -11572,8 +11584,7 @@
       ? mtState.records.reduce((a, r) => a + r.trialComposite, 0) / mtState.records.length
       : 0;
 
-    const binIndex = Math.max(0, Math.min(melodyTapScoreCounts.length - 1, Math.floor((compositeScore - 25) / 5 + 1e-9)));
-    const pct = computePercentileFromCounts(melodyTapScoreCounts, binIndex);
+    const pct = computeHigherIsBetterPercentile(melodyTapScoreCounts, compositeScore, 25, 5);
 
     mtResScore.textContent = `${Math.round(compositeScore)} / 100`;
     mtResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === melodyTapScoreCounts.length - 1);
@@ -11767,8 +11778,7 @@
     const perfectGrids = olState.records.filter((r) => r.perfect).length;
     const peakLoad = Math.max(...olState.records.map((r) => (r.perfect ? r.load : r.correctCount)), 0);
 
-    const binIndex = Math.max(0, Math.min(objectLocationAccCounts.length - 1, Math.floor((accPct - 30) / 5 + 1e-9)));
-    const pct = computePercentileFromCounts(objectLocationAccCounts, binIndex);
+    const pct = computeHigherIsBetterPercentile(objectLocationAccCounts, accPct, 30, 5);
 
     olResScore.textContent = `${accPct.toFixed(1)}%`;
     olResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === objectLocationAccCounts.length - 1);
@@ -12021,8 +12031,7 @@
     const leftPct = (totLeft / totFrames) * 100;
     const rightPct = (totRight / totFrames) * 100;
 
-    const binIndex = Math.max(0, Math.min(bimanualLockCounts.length - 1, Math.floor((dualLockPct - 20) / 5 + 1e-9)));
-    const pct = computePercentileFromCounts(bimanualLockCounts, binIndex);
+    const pct = computeHigherIsBetterPercentile(bimanualLockCounts, dualLockPct, 20, 5);
 
     bmtResLock.textContent = `${dualLockPct.toFixed(1)}%`;
     bmtResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === bimanualLockCounts.length - 1);
@@ -12193,8 +12202,7 @@
     const optBonus = Math.max(0, Math.min(20, ((optPct - 50) / 35) * 20));
     const flexScore = Math.round(Math.max(0, Math.min(100, reversalScore + persevScore + optBonus)));
 
-    const binIndex = Math.max(0, Math.min(prlOptCounts.length - 1, Math.floor((flexScore - 25) / 5 + 1e-9)));
-    const pct = computePercentileFromCounts(prlOptCounts, binIndex);
+    const pct = computeHigherIsBetterPercentile(prlOptCounts, flexScore, 25, 5);
 
     prlResOpt.textContent = `${flexScore} / 100`;
     prlResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === prlOptCounts.length - 1);
@@ -12585,8 +12593,7 @@
     const recovPct = recovRecs.length > 0 ? (recovRecs.filter((r) => r.t2Ok).length / recovRecs.length) * 100 : t2GivenT1Pct;
     const blinkMag = Math.max(0, recovPct - blinkPct);
 
-    const binIndex = Math.max(0, Math.min(abConsolidationCounts.length - 1, Math.floor((t2GivenT1Pct - 30) / 5 + 1e-9)));
-    const pct = computePercentileFromCounts(abConsolidationCounts, binIndex);
+    const pct = computeHigherIsBetterPercentile(abConsolidationCounts, t2GivenT1Pct, 30, 5);
 
     abResT2.textContent = `${t2GivenT1Pct.toFixed(1)}%`;
     abResPercentile.textContent = `${pct.toFixed(1)}%`;
@@ -12958,8 +12965,7 @@
       ? cashedRecs.reduce((a, r) => a + r.pumps, 0) / cashedRecs.length
       : 0;
 
-    const binIndex = Math.max(0, Math.min(bartBankedCounts.length - 1, Math.floor((bartState.bankedPts - 180) / 60 + 1e-9)));
-    const pct = computePercentileFromCounts(bartBankedCounts, binIndex);
+    const pct = computeHigherIsBetterPercentile(bartBankedCounts, bartState.bankedPts, 180, 60);
 
     bartResBanked.textContent = `${bartState.bankedPts} pts`;
     bartResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === bartBankedCounts.length - 1);
@@ -13636,8 +13642,7 @@
     const meanRt = total > 0
       ? Math.round(ptState.records.reduce((a, r) => a + r.rtMs, 0) / total)
       : 0;
-    const binIdx = Math.max(0, Math.min(perspectiveTakingAccCounts.length - 1, Math.floor((accPct - 25) / 5 + 1e-9)));
-    const pct = computePercentileFromCounts(perspectiveTakingAccCounts, binIdx);
+    const pct = computeHigherIsBetterPercentile(perspectiveTakingAccCounts, accPct, 25, 5);
 
     ptResAcc.textContent = `${accPct.toFixed(1)}%`;
     ptResPercentile.innerHTML = formatPercentileHtml(pct, accPct >= 99.9);
@@ -14012,8 +14017,7 @@
     const meanRt = total > 0
       ? Math.round(pfState.records.reduce((a, r) => a + r.rtMs, 0) / total)
       : 0;
-    const binIdx = Math.max(0, Math.min(paperFoldingAccCounts.length - 1, Math.floor((accPct - 25) / 5 + 1e-9)));
-    const pct = computePercentileFromCounts(paperFoldingAccCounts, binIdx);
+    const pct = computeHigherIsBetterPercentile(paperFoldingAccCounts, accPct, 25, 5);
 
     pfResAcc.textContent = `${accPct.toFixed(1)}%`;
     pfResPercentile.innerHTML = formatPercentileHtml(pct, accPct >= 99.9);
