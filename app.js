@@ -15464,9 +15464,7 @@
 
   hudRetryBtn.addEventListener('click', () => {
     if (activeTask === 'visual') {
-      if (vmState.phase === 'blank' || vmState.phase === 'reveal' || vmState.phase === 'recall' || vmState.phase === 'feedback') {
-        startVisualRound();
-      }
+      startVisualRound();
       return;
     }
     retryCurrentChimpLevel();
