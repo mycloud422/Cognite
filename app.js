@@ -5211,7 +5211,68 @@
     if (name === 'start') screenStart.classList.remove('hidden');
     if (name === 'board') {
       screenBoard.classList.remove('hidden');
-      updateChimpBoardDimensions();
+      function recalculateSavedPercentiles() {
+    const calcByTask = {
+      reaction: (v) => computeReactionTimePercentile(Math.round(v)),
+      flanker: (v) => computeLowerIsBetterPercentile(flankerEffectCounts, v, 0, 10),
+      posner: (v) => computeLowerIsBetterPercentile(posnerEffectCounts, v, -20, 15),
+      stopsignal: (v) => computeLowerIsBetterPercentile(stopSignalSsrtCounts, v, 100, 20),
+      gonogo: (v) => computeLowerIsBetterPercentile(goNoGoRtCounts, v, 200, 25),
+      visualsearch: (v) => computeLowerIsBetterPercentile(visualSearchSlopeCounts, v, 0, 4),
+      mentalrotation: (v) => computeLowerIsBetterPercentile(mentalRotationSlopeCounts, v, 0, 0.4),
+      nback: (v) => computeHigherIsBetterPercentile(nBackDPrimeCounts, v, 0, 0.3),
+      taskswitching: (v) => computeLowerIsBetterPercentile(taskSwitchCostCounts, v, 0, 50),
+      stroop: (v) => computeLowerIsBetterPercentile(stroopInterferenceCounts, v, 0, 25),
+      toweroflondon: (v) => computeLowerIsBetterPercentile(towerOfLondonExcessCounts, v, 0, 3),
+      trailmaking: (v) => computeLowerIsBetterPercentile(trailMakingDiffCounts, v, 5, 5),
+      ospan: (v) => computeHigherIsBetterPercentile(ospanPartialPctCounts, v, 30, 5),
+      visualtracking: (v) => computeHigherIsBetterPercentile(motCapacityCounts, Math.round(v * 10) / 10, 1.5, 0.35),
+      melodytap: (v) => computeHigherIsBetterPercentile(melodyTapScoreCounts, v, 25, 5),
+      objectlocation: (v) => computeHigherIsBetterPercentile(objectLocationAccCounts, v, 30, 5),
+      bimanual: (v) => computeHigherIsBetterPercentile(bimanualLockCounts, v, 20, 5),
+      prl: (v) => computeHigherIsBetterPercentile(prlOptCounts, v, 25, 5),
+      inspectiontime: (v) => computeLowerIsBetterPercentile(inspectionTimeCounts, v, 15, 8),
+      attentionalblink: (v) => computeHigherIsBetterPercentile(abConsolidationCounts, v, 30, 5),
+      hickslaw: (v) => computeLowerIsBetterPercentile(hkSlopeCounts, v, 20, 15),
+      bart: (v) => computeHigherIsBetterPercentile(bartBankedCounts, v, 180, 60),
+      shepard3d: (v) => computeLowerIsBetterPercentile(sm3SlopeCounts, v, 0, 1.0),
+      perspectivetaking: (v) => computeHigherIsBetterPercentile(perspectiveTakingAccCounts, v, 25, 5),
+      paperfolding: (v) => computeHigherIsBetterPercentile(paperFoldingAccCounts, v, 25, 5),
+      temporalrepro: (v) => computeLowerIsBetterPercentile(temporalReproErrorCounts, v, 0, 3.5),
+      verbal: (v) => computeVerbalMemoryPercentile(v)
+    };
+    let changed = false;
+    for (const [taskId, fn] of Object.entries(calcByTask)) {
+      const saved = sessionScores[taskId];
+      if (!saved) continue;
+      if (Array.isArray(saved.history)) {
+        for (const entry of saved.history) {
+          if (entry && entry.percentile !== null && Number.isFinite(entry.numericValue)) {
+            const nextPct = Number(fn(entry.numericValue).toFixed(1));
+            if (entry.percentile !== nextPct) {
+              entry.percentile = nextPct;
+              changed = true;
+            }
+          }
+        }
+      }
+      if (saved.percentile && saved.percentile !== 'N/A' && Number.isFinite(saved.bestNumeric)) {
+        const nextBestPct = `${fn(saved.bestNumeric).toFixed(1)}%`;
+        if (saved.percentile !== nextBestPct) {
+          saved.percentile = nextBestPct;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+      } catch (e) {}
+    }
+  }
+  recalculateSavedPercentiles();
+
+  updateChimpBoardDimensions();
     }
     if (name === 'intermission') screenIntermission.classList.remove('hidden');
     if (name === 'results') screenResults.classList.remove('hidden');
@@ -14967,7 +15028,68 @@
   });
 
   window.addEventListener('resize', () => {
-    updateChimpBoardDimensions();
+    function recalculateSavedPercentiles() {
+    const calcByTask = {
+      reaction: (v) => computeReactionTimePercentile(Math.round(v)),
+      flanker: (v) => computeLowerIsBetterPercentile(flankerEffectCounts, v, 0, 10),
+      posner: (v) => computeLowerIsBetterPercentile(posnerEffectCounts, v, -20, 15),
+      stopsignal: (v) => computeLowerIsBetterPercentile(stopSignalSsrtCounts, v, 100, 20),
+      gonogo: (v) => computeLowerIsBetterPercentile(goNoGoRtCounts, v, 200, 25),
+      visualsearch: (v) => computeLowerIsBetterPercentile(visualSearchSlopeCounts, v, 0, 4),
+      mentalrotation: (v) => computeLowerIsBetterPercentile(mentalRotationSlopeCounts, v, 0, 0.4),
+      nback: (v) => computeHigherIsBetterPercentile(nBackDPrimeCounts, v, 0, 0.3),
+      taskswitching: (v) => computeLowerIsBetterPercentile(taskSwitchCostCounts, v, 0, 50),
+      stroop: (v) => computeLowerIsBetterPercentile(stroopInterferenceCounts, v, 0, 25),
+      toweroflondon: (v) => computeLowerIsBetterPercentile(towerOfLondonExcessCounts, v, 0, 3),
+      trailmaking: (v) => computeLowerIsBetterPercentile(trailMakingDiffCounts, v, 5, 5),
+      ospan: (v) => computeHigherIsBetterPercentile(ospanPartialPctCounts, v, 30, 5),
+      visualtracking: (v) => computeHigherIsBetterPercentile(motCapacityCounts, Math.round(v * 10) / 10, 1.5, 0.35),
+      melodytap: (v) => computeHigherIsBetterPercentile(melodyTapScoreCounts, v, 25, 5),
+      objectlocation: (v) => computeHigherIsBetterPercentile(objectLocationAccCounts, v, 30, 5),
+      bimanual: (v) => computeHigherIsBetterPercentile(bimanualLockCounts, v, 20, 5),
+      prl: (v) => computeHigherIsBetterPercentile(prlOptCounts, v, 25, 5),
+      inspectiontime: (v) => computeLowerIsBetterPercentile(inspectionTimeCounts, v, 15, 8),
+      attentionalblink: (v) => computeHigherIsBetterPercentile(abConsolidationCounts, v, 30, 5),
+      hickslaw: (v) => computeLowerIsBetterPercentile(hkSlopeCounts, v, 20, 15),
+      bart: (v) => computeHigherIsBetterPercentile(bartBankedCounts, v, 180, 60),
+      shepard3d: (v) => computeLowerIsBetterPercentile(sm3SlopeCounts, v, 0, 1.0),
+      perspectivetaking: (v) => computeHigherIsBetterPercentile(perspectiveTakingAccCounts, v, 25, 5),
+      paperfolding: (v) => computeHigherIsBetterPercentile(paperFoldingAccCounts, v, 25, 5),
+      temporalrepro: (v) => computeLowerIsBetterPercentile(temporalReproErrorCounts, v, 0, 3.5),
+      verbal: (v) => computeVerbalMemoryPercentile(v)
+    };
+    let changed = false;
+    for (const [taskId, fn] of Object.entries(calcByTask)) {
+      const saved = sessionScores[taskId];
+      if (!saved) continue;
+      if (Array.isArray(saved.history)) {
+        for (const entry of saved.history) {
+          if (entry && entry.percentile !== null && Number.isFinite(entry.numericValue)) {
+            const nextPct = Number(fn(entry.numericValue).toFixed(1));
+            if (entry.percentile !== nextPct) {
+              entry.percentile = nextPct;
+              changed = true;
+            }
+          }
+        }
+      }
+      if (saved.percentile && saved.percentile !== 'N/A' && Number.isFinite(saved.bestNumeric)) {
+        const nextBestPct = `${fn(saved.bestNumeric).toFixed(1)}%`;
+        if (saved.percentile !== nextBestPct) {
+          saved.percentile = nextBestPct;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+      } catch (e) {}
+    }
+  }
+  recalculateSavedPercentiles();
+
+  updateChimpBoardDimensions();
     updateVisualBoardDimensions();
     updateSequenceBoardDimensions();
   });
@@ -16119,7 +16241,68 @@
     syncPcModeUI(prefs.pcMode);
     syncSstModeUI(prefs.sstMode);
     syncNbLevelUI(prefs.nbLevel, prefs.nbModality);
-    updateChimpBoardDimensions();
+    function recalculateSavedPercentiles() {
+    const calcByTask = {
+      reaction: (v) => computeReactionTimePercentile(Math.round(v)),
+      flanker: (v) => computeLowerIsBetterPercentile(flankerEffectCounts, v, 0, 10),
+      posner: (v) => computeLowerIsBetterPercentile(posnerEffectCounts, v, -20, 15),
+      stopsignal: (v) => computeLowerIsBetterPercentile(stopSignalSsrtCounts, v, 100, 20),
+      gonogo: (v) => computeLowerIsBetterPercentile(goNoGoRtCounts, v, 200, 25),
+      visualsearch: (v) => computeLowerIsBetterPercentile(visualSearchSlopeCounts, v, 0, 4),
+      mentalrotation: (v) => computeLowerIsBetterPercentile(mentalRotationSlopeCounts, v, 0, 0.4),
+      nback: (v) => computeHigherIsBetterPercentile(nBackDPrimeCounts, v, 0, 0.3),
+      taskswitching: (v) => computeLowerIsBetterPercentile(taskSwitchCostCounts, v, 0, 50),
+      stroop: (v) => computeLowerIsBetterPercentile(stroopInterferenceCounts, v, 0, 25),
+      toweroflondon: (v) => computeLowerIsBetterPercentile(towerOfLondonExcessCounts, v, 0, 3),
+      trailmaking: (v) => computeLowerIsBetterPercentile(trailMakingDiffCounts, v, 5, 5),
+      ospan: (v) => computeHigherIsBetterPercentile(ospanPartialPctCounts, v, 30, 5),
+      visualtracking: (v) => computeHigherIsBetterPercentile(motCapacityCounts, Math.round(v * 10) / 10, 1.5, 0.35),
+      melodytap: (v) => computeHigherIsBetterPercentile(melodyTapScoreCounts, v, 25, 5),
+      objectlocation: (v) => computeHigherIsBetterPercentile(objectLocationAccCounts, v, 30, 5),
+      bimanual: (v) => computeHigherIsBetterPercentile(bimanualLockCounts, v, 20, 5),
+      prl: (v) => computeHigherIsBetterPercentile(prlOptCounts, v, 25, 5),
+      inspectiontime: (v) => computeLowerIsBetterPercentile(inspectionTimeCounts, v, 15, 8),
+      attentionalblink: (v) => computeHigherIsBetterPercentile(abConsolidationCounts, v, 30, 5),
+      hickslaw: (v) => computeLowerIsBetterPercentile(hkSlopeCounts, v, 20, 15),
+      bart: (v) => computeHigherIsBetterPercentile(bartBankedCounts, v, 180, 60),
+      shepard3d: (v) => computeLowerIsBetterPercentile(sm3SlopeCounts, v, 0, 1.0),
+      perspectivetaking: (v) => computeHigherIsBetterPercentile(perspectiveTakingAccCounts, v, 25, 5),
+      paperfolding: (v) => computeHigherIsBetterPercentile(paperFoldingAccCounts, v, 25, 5),
+      temporalrepro: (v) => computeLowerIsBetterPercentile(temporalReproErrorCounts, v, 0, 3.5),
+      verbal: (v) => computeVerbalMemoryPercentile(v)
+    };
+    let changed = false;
+    for (const [taskId, fn] of Object.entries(calcByTask)) {
+      const saved = sessionScores[taskId];
+      if (!saved) continue;
+      if (Array.isArray(saved.history)) {
+        for (const entry of saved.history) {
+          if (entry && entry.percentile !== null && Number.isFinite(entry.numericValue)) {
+            const nextPct = Number(fn(entry.numericValue).toFixed(1));
+            if (entry.percentile !== nextPct) {
+              entry.percentile = nextPct;
+              changed = true;
+            }
+          }
+        }
+      }
+      if (saved.percentile && saved.percentile !== 'N/A' && Number.isFinite(saved.bestNumeric)) {
+        const nextBestPct = `${fn(saved.bestNumeric).toFixed(1)}%`;
+        if (saved.percentile !== nextBestPct) {
+          saved.percentile = nextBestPct;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+      } catch (e) {}
+    }
+  }
+  recalculateSavedPercentiles();
+
+  updateChimpBoardDimensions();
     updateChimpHud();
     updateFlankerHud();
     updatePosnerHud();
@@ -16201,6 +16384,67 @@
   renderPtStatsChart();
   renderPfStatsChart();
   renderTrStatsChart();
+  function recalculateSavedPercentiles() {
+    const calcByTask = {
+      reaction: (v) => computeReactionTimePercentile(Math.round(v)),
+      flanker: (v) => computeLowerIsBetterPercentile(flankerEffectCounts, v, 0, 10),
+      posner: (v) => computeLowerIsBetterPercentile(posnerEffectCounts, v, -20, 15),
+      stopsignal: (v) => computeLowerIsBetterPercentile(stopSignalSsrtCounts, v, 100, 20),
+      gonogo: (v) => computeLowerIsBetterPercentile(goNoGoRtCounts, v, 200, 25),
+      visualsearch: (v) => computeLowerIsBetterPercentile(visualSearchSlopeCounts, v, 0, 4),
+      mentalrotation: (v) => computeLowerIsBetterPercentile(mentalRotationSlopeCounts, v, 0, 0.4),
+      nback: (v) => computeHigherIsBetterPercentile(nBackDPrimeCounts, v, 0, 0.3),
+      taskswitching: (v) => computeLowerIsBetterPercentile(taskSwitchCostCounts, v, 0, 50),
+      stroop: (v) => computeLowerIsBetterPercentile(stroopInterferenceCounts, v, 0, 25),
+      toweroflondon: (v) => computeLowerIsBetterPercentile(towerOfLondonExcessCounts, v, 0, 3),
+      trailmaking: (v) => computeLowerIsBetterPercentile(trailMakingDiffCounts, v, 5, 5),
+      ospan: (v) => computeHigherIsBetterPercentile(ospanPartialPctCounts, v, 30, 5),
+      visualtracking: (v) => computeHigherIsBetterPercentile(motCapacityCounts, Math.round(v * 10) / 10, 1.5, 0.35),
+      melodytap: (v) => computeHigherIsBetterPercentile(melodyTapScoreCounts, v, 25, 5),
+      objectlocation: (v) => computeHigherIsBetterPercentile(objectLocationAccCounts, v, 30, 5),
+      bimanual: (v) => computeHigherIsBetterPercentile(bimanualLockCounts, v, 20, 5),
+      prl: (v) => computeHigherIsBetterPercentile(prlOptCounts, v, 25, 5),
+      inspectiontime: (v) => computeLowerIsBetterPercentile(inspectionTimeCounts, v, 15, 8),
+      attentionalblink: (v) => computeHigherIsBetterPercentile(abConsolidationCounts, v, 30, 5),
+      hickslaw: (v) => computeLowerIsBetterPercentile(hkSlopeCounts, v, 20, 15),
+      bart: (v) => computeHigherIsBetterPercentile(bartBankedCounts, v, 180, 60),
+      shepard3d: (v) => computeLowerIsBetterPercentile(sm3SlopeCounts, v, 0, 1.0),
+      perspectivetaking: (v) => computeHigherIsBetterPercentile(perspectiveTakingAccCounts, v, 25, 5),
+      paperfolding: (v) => computeHigherIsBetterPercentile(paperFoldingAccCounts, v, 25, 5),
+      temporalrepro: (v) => computeLowerIsBetterPercentile(temporalReproErrorCounts, v, 0, 3.5),
+      verbal: (v) => computeVerbalMemoryPercentile(v)
+    };
+    let changed = false;
+    for (const [taskId, fn] of Object.entries(calcByTask)) {
+      const saved = sessionScores[taskId];
+      if (!saved) continue;
+      if (Array.isArray(saved.history)) {
+        for (const entry of saved.history) {
+          if (entry && entry.percentile !== null && Number.isFinite(entry.numericValue)) {
+            const nextPct = Number(fn(entry.numericValue).toFixed(1));
+            if (entry.percentile !== nextPct) {
+              entry.percentile = nextPct;
+              changed = true;
+            }
+          }
+        }
+      }
+      if (saved.percentile && saved.percentile !== 'N/A' && Number.isFinite(saved.bestNumeric)) {
+        const nextBestPct = `${fn(saved.bestNumeric).toFixed(1)}%`;
+        if (saved.percentile !== nextBestPct) {
+          saved.percentile = nextBestPct;
+          changed = true;
+        }
+      }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+      } catch (e) {}
+    }
+  }
+  recalculateSavedPercentiles();
+
   updateChimpBoardDimensions();
   updateVisualBoardDimensions();
   updateSequenceBoardDimensions();
