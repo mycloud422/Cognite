@@ -5612,25 +5612,30 @@
 
     // Subtle nodes + highlighted user callout pin
     let dots = '';
-    let userOverlay = '';
     coords.forEach((pt) => {
-      const isUser = highlightScore !== null && Math.min(maxAxisLevel, highlightScore) === pt.binIndex;
-      if (isUser) {
-        const pillW = 36;
-        const pillH = 16;
-        const clampedX = Math.max(padLeft + pillW / 2, Math.min(width - padRight - pillW / 2, pt.x));
-        const pillY = Math.max(2, pt.y - 24);
-        userOverlay += `
-          <line x1="${pt.x.toFixed(2)}" y1="${(pillY + pillH).toFixed(2)}" x2="${pt.x.toFixed(2)}" y2="${baselineY}" stroke="var(--accent-highlight)" stroke-width="1.4" stroke-dasharray="2.5 2.5" opacity="0.7" />
-          <rect x="${(clampedX - pillW / 2).toFixed(2)}" y="${pillY.toFixed(2)}" width="${pillW}" height="${pillH}" rx="8" fill="var(--accent-highlight)" />
-          <text x="${clampedX.toFixed(2)}" y="${(pillY + 11.5).toFixed(2)}" fill="#11141a" font-size="9" font-weight="800" letter-spacing="0.04em" font-family="Inter, sans-serif" text-anchor="middle">YOU</text>
-          <circle cx="${pt.x.toFixed(2)}" cy="${pt.y.toFixed(2)}" r="7.5" fill="var(--accent-highlight)" opacity="0.22" />
-          <circle cx="${pt.x.toFixed(2)}" cy="${pt.y.toFixed(2)}" r="4.5" fill="var(--accent-highlight)" stroke="#ffffff" stroke-width="2" />
-        `;
-      } else {
-        dots += `<circle cx="${pt.x.toFixed(2)}" cy="${pt.y.toFixed(2)}" r="2" fill="#181b20" stroke="var(--chart-line)" stroke-width="1.5" opacity="0.85" />`;
-      }
+      dots += `<circle cx="${pt.x.toFixed(2)}" cy="${pt.y.toFixed(2)}" r="2" fill="#181b20" stroke="var(--chart-line)" stroke-width="1.5" opacity="0.85" />`;
     });
+
+    let userOverlay = '';
+    if (highlightScore !== null && Number.isFinite(highlightScore) && coords.length > 0) {
+      const pos = Math.max(0, Math.min(maxAxisLevel, highlightScore));
+      const i0 = Math.min(coords.length - 1, Math.floor(pos));
+      const i1 = Math.min(coords.length - 1, i0 + 1);
+      const t = pos - i0;
+      const ux = coords[i0].x + (coords[i1].x - coords[i0].x) * t;
+      const uy = coords[i0].y + (coords[i1].y - coords[i0].y) * t;
+      const pillW = 36;
+      const pillH = 16;
+      const clampedX = Math.max(padLeft + pillW / 2, Math.min(width - padRight - pillW / 2, ux));
+      const pillY = Math.max(2, uy - 24);
+      userOverlay = `
+        <line x1="${ux.toFixed(2)}" y1="${(pillY + pillH).toFixed(2)}" x2="${ux.toFixed(2)}" y2="${baselineY}" stroke="var(--accent-highlight)" stroke-width="1.4" stroke-dasharray="2.5 2.5" opacity="0.7" />
+        <rect x="${(clampedX - pillW / 2).toFixed(2)}" y="${pillY.toFixed(2)}" width="${pillW}" height="${pillH}" rx="8" fill="var(--accent-highlight)" />
+        <text x="${clampedX.toFixed(2)}" y="${(pillY + 11.5).toFixed(2)}" fill="#11141a" font-size="9" font-weight="800" letter-spacing="0.04em" font-family="Inter, sans-serif" text-anchor="middle">YOU</text>
+        <circle cx="${ux.toFixed(2)}" cy="${uy.toFixed(2)}" r="7.5" fill="var(--accent-highlight)" opacity="0.22" />
+        <circle cx="${ux.toFixed(2)}" cy="${uy.toFixed(2)}" r="4.5" fill="var(--accent-highlight)" stroke="#ffffff" stroke-width="2" />
+      `;
+    }
 
     containerEl.innerHTML = `
       <svg class="stats-chart-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="${ariaLabel}">
@@ -5667,142 +5672,142 @@
   }
 
   function renderVerbalStatsChart(highlightScore = null) {
-    const highlightBin = highlightScore === null ? null : Math.min(19, Math.floor(Math.max(0, highlightScore) / 10 + 1e-9));
+    const highlightBin = highlightScore === null ? null : Math.min(19, Math.max(0, highlightScore) / 10);
     renderDistributionChart(vbmStatsChart, verbalMemoryCounts, 3660, highlightBin, 'vbmAreaGrad', 'Verbal Memory Score Distribution Chart', 19, 1.1, 10);
   }
 
   function renderReactionStatsChart(highlightMeanMs = null) {
-    const highlightBin = highlightMeanMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMeanMs - 100) / 15 + 1e-9)));
+    const highlightBin = highlightMeanMs === null ? null : Math.max(0, Math.min(15, (highlightMeanMs - 100) / 15));
     renderDistributionChart(rtStatsChart, reactionTimeCounts, 1240, highlightBin, 'rtAreaGrad', 'True Physiological RT Distribution (Woods et al., 2015)', 15, 1.1, 15, 100);
   }
 
   function renderFlankerStatsChart(highlightEffectMs = null) {
-    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.floor(highlightEffectMs / 10 + 1e-9)));
+    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, highlightEffectMs / 10));
     renderDistributionChart(fkStatsChart, flankerEffectCounts, 1180, bin, 'fkAreaGrad', 'Flanker Effect Distribution Chart', 14, 1.1, 10, 0);
   }
 
   function renderPosnerStatsChart(highlightEffectMs = null) {
-    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.floor((highlightEffectMs + 20) / 15 + 1e-9)));
+    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, (highlightEffectMs + 20) / 15));
     renderDistributionChart(pcStatsChart, posnerEffectCounts, 1120, bin, 'pcAreaGrad', 'Posner Cueing Effect Distribution Chart', 14, 1.1, 15, -20);
   }
 
   function renderStopSignalStatsChart(highlightSsrtMs = null) {
-    const bin = highlightSsrtMs === null ? null : Math.max(0, Math.min(13, Math.floor((highlightSsrtMs - 100) / 20 + 1e-9)));
+    const bin = highlightSsrtMs === null ? null : Math.max(0, Math.min(13, (highlightSsrtMs - 100) / 20));
     renderDistributionChart(sstStatsChart, stopSignalSsrtCounts, 1240, bin, 'sstAreaGrad', 'Adult SSRT Distribution Chart', 13, 1.1, 20, 100);
   }
 
   function renderGoNoGoStatsChart(highlightMeanRtMs = null) {
-    const bin = highlightMeanRtMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMeanRtMs - 200) / 25 + 1e-9)));
+    const bin = highlightMeanRtMs === null ? null : Math.max(0, Math.min(15, (highlightMeanRtMs - 200) / 25));
     renderDistributionChart(gngStatsChart, goNoGoRtCounts, 1260, bin, 'gngAreaGrad', 'Go/No-Go Hit RT Distribution Chart', 15, 1.1, 25, 200);
   }
 
   function renderVisualSearchStatsChart(highlightSlope = null) {
-    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, Math.floor(highlightSlope / 4 + 1e-9)));
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, highlightSlope / 4));
     renderDistributionChart(vsStatsChart, visualSearchSlopeCounts, 1220, bin, 'vsAreaGrad', 'Visual Search Slope Distribution Chart', 14, 1.1, 4, 0);
   }
 
   function renderMentalRotationStatsChart(highlightSlope = null) {
-    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, Math.floor(highlightSlope / 0.4 + 1e-9)));
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, highlightSlope / 0.4));
     renderDistributionChart(mrStatsChart, mentalRotationSlopeCounts, 1190, bin, 'mrAreaGrad', 'Mental Rotation Slope Distribution Chart', 14, 1.1, 0.4, 0, (v) => v.toFixed(1));
   }
 
   function renderNBackStatsChart(highlightDPrime = null) {
-    const bin = highlightDPrime === null ? null : Math.max(0, Math.min(14, Math.floor(highlightDPrime / 0.3 + 1e-9)));
+    const bin = highlightDPrime === null ? null : Math.max(0, Math.min(14, highlightDPrime / 0.3));
     renderDistributionChart(nbStatsChart, nBackDPrimeCounts, 1290, bin, 'nbAreaGrad', 'Continuous N-Back Sensitivity d-prime Distribution Chart', 14, 1.1, 0.3, 0, (v) => v.toFixed(1));
   }
 
   function renderTaskSwitchingStatsChart(highlightSwitchCost = null) {
-    const bin = highlightSwitchCost === null ? null : Math.max(0, Math.min(14, Math.floor(highlightSwitchCost / 50 + 1e-9)));
+    const bin = highlightSwitchCost === null ? null : Math.max(0, Math.min(14, highlightSwitchCost / 50));
     renderDistributionChart(tsStatsChart, taskSwitchCostCounts, 1210, bin, 'tsAreaGrad', 'Task-Switching Switch Cost Distribution Chart', 14, 1.1, 50, 0);
   }
 
   function renderStroopStatsChart(highlightEffectMs = null) {
-    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.floor(highlightEffectMs / 25 + 1e-9)));
+    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, highlightEffectMs / 25));
     renderDistributionChart(stStatsChart, stroopInterferenceCounts, 1240, bin, 'stAreaGrad', 'Stroop Interference Distribution Chart', 14, 1.1, 25, 0);
   }
 
   function renderTowerOfLondonStatsChart(highlightExcessMoves = null) {
-    const bin = highlightExcessMoves === null ? null : Math.max(0, Math.min(14, Math.floor(highlightExcessMoves / 3 + 1e-9)));
+    const bin = highlightExcessMoves === null ? null : Math.max(0, Math.min(14, highlightExcessMoves / 3));
     renderDistributionChart(tolStatsChart, towerOfLondonExcessCounts, 1230, bin, 'tolAreaGrad', 'Tower of London Total Excess Moves Distribution Chart', 14, 1.1, 3, 0);
   }
 
   function renderTrailMakingStatsChart(highlightDiffSec = null) {
-    const bin = highlightDiffSec === null ? null : Math.max(0, Math.min(14, Math.floor((highlightDiffSec - 5) / 5 + 1e-9)));
+    const bin = highlightDiffSec === null ? null : Math.max(0, Math.min(14, (highlightDiffSec - 5) / 5));
     renderDistributionChart(tmtStatsChart, trailMakingDiffCounts, 1220, bin, 'tmtAreaGrad', 'Trail Making B minus A Extra Time Distribution Chart', 14, 1.1, 5, 5, (v) => `${v}s`);
   }
 
   function renderOspanStatsChart(highlightPartialPct = null) {
-    const bin = highlightPartialPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightPartialPct - 30) / 5 + 1e-9)));
+    const bin = highlightPartialPct === null ? null : Math.max(0, Math.min(14, (highlightPartialPct - 30) / 5));
     renderDistributionChart(ospanStatsChart, ospanPartialPctCounts, 1250, bin, 'ospanAreaGrad', 'Operation Span Partial Recall Percentage Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
   }
 
   function renderUfovStatsChart(highlightThresholdMs = null) {
-    const bin = highlightThresholdMs === null ? null : Math.max(0, Math.min(14, Math.floor((highlightThresholdMs - 20) / 20 + 1e-9)));
+    const bin = highlightThresholdMs === null ? null : Math.max(0, Math.min(14, (highlightThresholdMs - 20) / 20));
     renderDistributionChart(ufovStatsChart, ufovThresholdCounts, 1240, bin, 'ufovAreaGrad', 'UFOV Divided Attention Threshold Distribution Chart', 14, 1.1, 20, 20, (v) => `${v}`);
   }
 
   function renderMotStatsChart(highlightCapacity = null) {
-    const bin = highlightCapacity === null ? null : Math.max(0, Math.min(14, Math.floor((highlightCapacity - 1.5) / 0.35 + 1e-9)));
+    const bin = highlightCapacity === null ? null : Math.max(0, Math.min(14, (highlightCapacity - 1.5) / 0.35));
     renderDistributionChart(motStatsChart, motCapacityCounts, 1230, bin, 'motAreaGrad', 'Visual Tracking Capacity Distribution Chart', 14, 1.1, 0.35, 1.5, (v) => v.toFixed(1));
   }
 
   function renderMtStatsChart(highlightScore = null) {
-    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, Math.floor((highlightScore - 25) / 5 + 1e-9)));
+    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, (highlightScore - 25) / 5));
     renderDistributionChart(mtStatsChart, melodyTapScoreCounts, 1230, bin, 'mtAreaGrad', 'Left-Hand Melody and Rhythm Score Distribution Chart', 14, 1.1, 5, 25);
   }
 
   function renderOlStatsChart(highlightAccPct = null) {
-    const bin = highlightAccPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAccPct - 30) / 5 + 1e-9)));
+    const bin = highlightAccPct === null ? null : Math.max(0, Math.min(14, (highlightAccPct - 30) / 5));
     renderDistributionChart(olStatsChart, objectLocationAccCounts, 1240, bin, 'olAreaGrad', 'Object-Location Memory Accuracy Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
   }
 
   function renderBmtStatsChart(highlightLockPct = null) {
-    const bin = highlightLockPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightLockPct - 20) / 5 + 1e-9)));
+    const bin = highlightLockPct === null ? null : Math.max(0, Math.min(14, (highlightLockPct - 20) / 5));
     renderDistributionChart(bmtStatsChart, bimanualLockCounts, 1180, bin, 'bmtAreaGrad', 'Bimanual Dual-Cursor Tracking Lock Distribution Chart', 14, 1.1, 5, 20, (v) => `${v}%`);
   }
 
   function renderPrlStatsChart(highlightScore = null) {
-    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, Math.floor((highlightScore - 25) / 5 + 1e-9)));
+    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, (highlightScore - 25) / 5));
     renderDistributionChart(prlStatsChart, prlOptCounts, 1260, bin, 'prlAreaGrad', 'Probabilistic Reversal Learning Reversal Score Distribution Chart', 14, 1.1, 5, 25);
   }
 
   function renderItStatsChart(highlightMs = null) {
-    const bin = highlightMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMs - 15) / 8 + 1e-9)));
+    const bin = highlightMs === null ? null : Math.max(0, Math.min(15, (highlightMs - 15) / 8));
     renderDistributionChart(itStatsChart, inspectionTimeCounts, 1340, bin, 'itAreaGrad', 'Inspection Time Threshold Distribution Chart', 15, 1.1, 8, 15, (v) => `${v}ms`);
   }
 
   function renderAbStatsChart(highlightPct = null) {
-    const bin = highlightPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightPct - 30) / 5 + 1e-9)));
+    const bin = highlightPct === null ? null : Math.max(0, Math.min(14, (highlightPct - 30) / 5));
     renderDistributionChart(abStatsChart, abConsolidationCounts, 1210, bin, 'abAreaGrad', 'Attentional Blink Consolidation Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
   }
 
   function renderHkStatsChart(highlightSlope = null) {
-    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.floor((highlightSlope - 20) / 15 + 1e-9)));
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, (highlightSlope - 20) / 15));
     renderDistributionChart(hkStatsChart, hkSlopeCounts, 1290, bin, 'hkAreaGrad', 'Hick-Hyman Slope Distribution Chart', 15, 1.1, 15, 20, (v) => `${v}`);
   }
 
   function renderBartStatsChart(highlightPts = null) {
-    const bin = highlightPts === null ? null : Math.max(0, Math.min(14, Math.floor((highlightPts - 180) / 60 + 1e-9)));
+    const bin = highlightPts === null ? null : Math.max(0, Math.min(14, (highlightPts - 180) / 60));
     renderDistributionChart(bartStatsChart, bartBankedCounts, 1240, bin, 'bartAreaGrad', 'BART Banked Points Distribution Chart', 14, 1.1, 60, 180);
   }
 
   function renderSm3StatsChart(highlightSlope = null) {
-    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.floor(highlightSlope + 1e-9)));
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, highlightSlope));
     renderDistributionChart(sm3StatsChart, sm3SlopeCounts, 1250, bin, 'sm3AreaGrad', 'Shepard-Metzler 3D Rotation Slope Distribution Chart', 15, 1.1, 1.0, 0, (v) => `${v}`);
   }
 
   function renderPtStatsChart(highlightAcc = null) {
-    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAcc - 25) / 5 + 1e-9)));
+    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, (highlightAcc - 25) / 5));
     renderDistributionChart(ptStatsChart, perspectiveTakingAccCounts, 1240, bin, 'ptAreaGrad', 'Perspective Taking (3D) Accuracy Distribution Chart', 14, 1.1, 5, 25, (v) => `${v}%`);
   }
 
   function renderPfStatsChart(highlightAcc = null) {
-    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAcc - 25) / 5 + 1e-9)));
+    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, (highlightAcc - 25) / 5));
     renderDistributionChart(pfStatsChart, paperFoldingAccCounts, 1220, bin, 'pfAreaGrad', 'Paper Folding (Origami) Accuracy Distribution Chart', 14, 1.1, 5, 25, (v) => `${v}%`);
   }
 
   function renderTrStatsChart(highlightErrPct = null) {
-    const bin = highlightErrPct === null ? null : Math.max(0, Math.min(15, Math.floor(highlightErrPct / 3.5 + 1e-9)));
+    const bin = highlightErrPct === null ? null : Math.max(0, Math.min(15, highlightErrPct / 3.5));
     renderDistributionChart(trStatsChart, temporalReproErrorCounts, 1240, bin, 'trAreaGrad', 'Temporal Reproduction Mean Error Distribution Chart', 15, 1.1, 3.5, 0, (v) => `${v}%`);
   }
 
