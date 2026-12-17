@@ -329,7 +329,7 @@
   function computeLowerIsBetterPercentile(countsArray, value, binStart, binStep) {
     const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
     if (totalSamples <= 0 || value === null || !Number.isFinite(value)) return null;
-    const rawBin = Math.round((value - binStart) / binStep);
+    const rawBin = Math.floor((value - binStart) / binStep + 1e-9);
     const binIndex = Math.max(0, Math.min(countsArray.length - 1, rawBin));
     let slowerCount = 0;
     for (let i = binIndex + 1; i < countsArray.length; i++) {
@@ -541,7 +541,7 @@
   function computePercentileFromCounts(countsArray, score) {
     const totalSamples = countsArray.reduce((acc, c) => acc + c, 0);
     if (totalSamples <= 0) return 0;
-    const clamped = Math.max(0, Math.min(countsArray.length - 1, Math.round(score)));
+    const clamped = Math.max(0, Math.min(countsArray.length - 1, Math.floor(score + 1e-9)));
     let belowCount = 0;
     for (let i = 0; i < clamped; i++) {
       belowCount += countsArray[i];
@@ -568,7 +568,7 @@
   }
 
   function computeVerbalMemoryPercentile(score) {
-    const binIndex = Math.min(verbalMemoryCounts.length - 1, Math.round(Math.max(0, score) / 10));
+    const binIndex = Math.min(verbalMemoryCounts.length - 1, Math.floor(Math.max(0, score) / 10 + 1e-9));
     return computePercentileFromCounts(verbalMemoryCounts, binIndex);
   }
 
@@ -5587,142 +5587,142 @@
   }
 
   function renderVerbalStatsChart(highlightScore = null) {
-    const highlightBin = highlightScore === null ? null : Math.min(19, Math.round(Math.max(0, highlightScore) / 10));
+    const highlightBin = highlightScore === null ? null : Math.min(19, Math.floor(Math.max(0, highlightScore) / 10 + 1e-9));
     renderDistributionChart(vbmStatsChart, verbalMemoryCounts, 3660, highlightBin, 'vbmAreaGrad', 'Verbal Memory Score Distribution Chart', 19, 1.1, 10);
   }
 
   function renderReactionStatsChart(highlightMeanMs = null) {
-    const highlightBin = highlightMeanMs === null ? null : Math.max(0, Math.min(15, Math.round((highlightMeanMs - 100) / 15)));
+    const highlightBin = highlightMeanMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMeanMs - 100) / 15 + 1e-9)));
     renderDistributionChart(rtStatsChart, reactionTimeCounts, 1240, highlightBin, 'rtAreaGrad', 'True Physiological RT Distribution (Woods et al., 2015)', 15, 1.1, 15, 100);
   }
 
   function renderFlankerStatsChart(highlightEffectMs = null) {
-    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.round(highlightEffectMs / 10)));
+    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.floor(highlightEffectMs / 10 + 1e-9)));
     renderDistributionChart(fkStatsChart, flankerEffectCounts, 1180, bin, 'fkAreaGrad', 'Flanker Effect Distribution Chart', 14, 1.1, 10, 0);
   }
 
   function renderPosnerStatsChart(highlightEffectMs = null) {
-    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.round((highlightEffectMs + 20) / 15)));
+    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.floor((highlightEffectMs + 20) / 15 + 1e-9)));
     renderDistributionChart(pcStatsChart, posnerEffectCounts, 1120, bin, 'pcAreaGrad', 'Posner Cueing Effect Distribution Chart', 14, 1.1, 15, -20);
   }
 
   function renderStopSignalStatsChart(highlightSsrtMs = null) {
-    const bin = highlightSsrtMs === null ? null : Math.max(0, Math.min(13, Math.round((highlightSsrtMs - 100) / 20)));
+    const bin = highlightSsrtMs === null ? null : Math.max(0, Math.min(13, Math.floor((highlightSsrtMs - 100) / 20 + 1e-9)));
     renderDistributionChart(sstStatsChart, stopSignalSsrtCounts, 1240, bin, 'sstAreaGrad', 'Adult SSRT Distribution Chart', 13, 1.1, 20, 100);
   }
 
   function renderGoNoGoStatsChart(highlightMeanRtMs = null) {
-    const bin = highlightMeanRtMs === null ? null : Math.max(0, Math.min(15, Math.round((highlightMeanRtMs - 200) / 25)));
+    const bin = highlightMeanRtMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMeanRtMs - 200) / 25 + 1e-9)));
     renderDistributionChart(gngStatsChart, goNoGoRtCounts, 1260, bin, 'gngAreaGrad', 'Go/No-Go Hit RT Distribution Chart', 15, 1.1, 25, 200);
   }
 
   function renderVisualSearchStatsChart(highlightSlope = null) {
-    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, Math.round(highlightSlope / 4)));
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, Math.floor(highlightSlope / 4 + 1e-9)));
     renderDistributionChart(vsStatsChart, visualSearchSlopeCounts, 1220, bin, 'vsAreaGrad', 'Visual Search Slope Distribution Chart', 14, 1.1, 4, 0);
   }
 
   function renderMentalRotationStatsChart(highlightSlope = null) {
-    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, Math.round(highlightSlope / 0.4)));
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(14, Math.floor(highlightSlope / 0.4 + 1e-9)));
     renderDistributionChart(mrStatsChart, mentalRotationSlopeCounts, 1190, bin, 'mrAreaGrad', 'Mental Rotation Slope Distribution Chart', 14, 1.1, 0.4, 0, (v) => v.toFixed(1));
   }
 
   function renderNBackStatsChart(highlightDPrime = null) {
-    const bin = highlightDPrime === null ? null : Math.max(0, Math.min(14, Math.round(highlightDPrime / 0.3)));
+    const bin = highlightDPrime === null ? null : Math.max(0, Math.min(14, Math.floor(highlightDPrime / 0.3 + 1e-9)));
     renderDistributionChart(nbStatsChart, nBackDPrimeCounts, 1290, bin, 'nbAreaGrad', 'Continuous N-Back Sensitivity d-prime Distribution Chart', 14, 1.1, 0.3, 0, (v) => v.toFixed(1));
   }
 
   function renderTaskSwitchingStatsChart(highlightSwitchCost = null) {
-    const bin = highlightSwitchCost === null ? null : Math.max(0, Math.min(14, Math.round(highlightSwitchCost / 50)));
+    const bin = highlightSwitchCost === null ? null : Math.max(0, Math.min(14, Math.floor(highlightSwitchCost / 50 + 1e-9)));
     renderDistributionChart(tsStatsChart, taskSwitchCostCounts, 1210, bin, 'tsAreaGrad', 'Task-Switching Switch Cost Distribution Chart', 14, 1.1, 50, 0);
   }
 
   function renderStroopStatsChart(highlightEffectMs = null) {
-    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.round(highlightEffectMs / 25)));
+    const bin = highlightEffectMs === null ? null : Math.max(0, Math.min(14, Math.floor(highlightEffectMs / 25 + 1e-9)));
     renderDistributionChart(stStatsChart, stroopInterferenceCounts, 1240, bin, 'stAreaGrad', 'Stroop Interference Distribution Chart', 14, 1.1, 25, 0);
   }
 
   function renderTowerOfLondonStatsChart(highlightExcessMoves = null) {
-    const bin = highlightExcessMoves === null ? null : Math.max(0, Math.min(14, Math.round(highlightExcessMoves / 3)));
+    const bin = highlightExcessMoves === null ? null : Math.max(0, Math.min(14, Math.floor(highlightExcessMoves / 3 + 1e-9)));
     renderDistributionChart(tolStatsChart, towerOfLondonExcessCounts, 1230, bin, 'tolAreaGrad', 'Tower of London Total Excess Moves Distribution Chart', 14, 1.1, 3, 0);
   }
 
   function renderTrailMakingStatsChart(highlightDiffSec = null) {
-    const bin = highlightDiffSec === null ? null : Math.max(0, Math.min(14, Math.round((highlightDiffSec - 5) / 5)));
+    const bin = highlightDiffSec === null ? null : Math.max(0, Math.min(14, Math.floor((highlightDiffSec - 5) / 5 + 1e-9)));
     renderDistributionChart(tmtStatsChart, trailMakingDiffCounts, 1220, bin, 'tmtAreaGrad', 'Trail Making B minus A Extra Time Distribution Chart', 14, 1.1, 5, 5, (v) => `${v}s`);
   }
 
   function renderOspanStatsChart(highlightPartialPct = null) {
-    const bin = highlightPartialPct === null ? null : Math.max(0, Math.min(14, Math.round((highlightPartialPct - 30) / 5)));
+    const bin = highlightPartialPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightPartialPct - 30) / 5 + 1e-9)));
     renderDistributionChart(ospanStatsChart, ospanPartialPctCounts, 1250, bin, 'ospanAreaGrad', 'Operation Span Partial Recall Percentage Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
   }
 
   function renderUfovStatsChart(highlightThresholdMs = null) {
-    const bin = highlightThresholdMs === null ? null : Math.max(0, Math.min(14, Math.round((highlightThresholdMs - 20) / 20)));
+    const bin = highlightThresholdMs === null ? null : Math.max(0, Math.min(14, Math.floor((highlightThresholdMs - 20) / 20 + 1e-9)));
     renderDistributionChart(ufovStatsChart, ufovThresholdCounts, 1240, bin, 'ufovAreaGrad', 'UFOV Divided Attention Threshold Distribution Chart', 14, 1.1, 20, 20, (v) => `${v}`);
   }
 
   function renderMotStatsChart(highlightCapacity = null) {
-    const bin = highlightCapacity === null ? null : Math.max(0, Math.min(14, Math.round((highlightCapacity - 1.5) / 0.35)));
+    const bin = highlightCapacity === null ? null : Math.max(0, Math.min(14, Math.floor((highlightCapacity - 1.5) / 0.35 + 1e-9)));
     renderDistributionChart(motStatsChart, motCapacityCounts, 1230, bin, 'motAreaGrad', 'Visual Tracking Capacity Distribution Chart', 14, 1.1, 0.35, 1.5, (v) => v.toFixed(1));
   }
 
   function renderMtStatsChart(highlightScore = null) {
-    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, Math.round((highlightScore - 25) / 5)));
+    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, Math.floor((highlightScore - 25) / 5 + 1e-9)));
     renderDistributionChart(mtStatsChart, melodyTapScoreCounts, 1230, bin, 'mtAreaGrad', 'Left-Hand Melody and Rhythm Score Distribution Chart', 14, 1.1, 5, 25);
   }
 
   function renderOlStatsChart(highlightAccPct = null) {
-    const bin = highlightAccPct === null ? null : Math.max(0, Math.min(14, Math.round((highlightAccPct - 30) / 5)));
+    const bin = highlightAccPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAccPct - 30) / 5 + 1e-9)));
     renderDistributionChart(olStatsChart, objectLocationAccCounts, 1240, bin, 'olAreaGrad', 'Object-Location Memory Accuracy Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
   }
 
   function renderBmtStatsChart(highlightLockPct = null) {
-    const bin = highlightLockPct === null ? null : Math.max(0, Math.min(14, Math.round((highlightLockPct - 20) / 5)));
+    const bin = highlightLockPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightLockPct - 20) / 5 + 1e-9)));
     renderDistributionChart(bmtStatsChart, bimanualLockCounts, 1180, bin, 'bmtAreaGrad', 'Bimanual Dual-Cursor Tracking Lock Distribution Chart', 14, 1.1, 5, 20, (v) => `${v}%`);
   }
 
   function renderPrlStatsChart(highlightScore = null) {
-    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, Math.round((highlightScore - 25) / 5)));
+    const bin = highlightScore === null ? null : Math.max(0, Math.min(14, Math.floor((highlightScore - 25) / 5 + 1e-9)));
     renderDistributionChart(prlStatsChart, prlOptCounts, 1260, bin, 'prlAreaGrad', 'Probabilistic Reversal Learning Reversal Score Distribution Chart', 14, 1.1, 5, 25);
   }
 
   function renderItStatsChart(highlightMs = null) {
-    const bin = highlightMs === null ? null : Math.max(0, Math.min(15, Math.round((highlightMs - 15) / 8)));
+    const bin = highlightMs === null ? null : Math.max(0, Math.min(15, Math.floor((highlightMs - 15) / 8 + 1e-9)));
     renderDistributionChart(itStatsChart, inspectionTimeCounts, 1340, bin, 'itAreaGrad', 'Inspection Time Threshold Distribution Chart', 15, 1.1, 8, 15, (v) => `${v}ms`);
   }
 
   function renderAbStatsChart(highlightPct = null) {
-    const bin = highlightPct === null ? null : Math.max(0, Math.min(14, Math.round((highlightPct - 30) / 5)));
+    const bin = highlightPct === null ? null : Math.max(0, Math.min(14, Math.floor((highlightPct - 30) / 5 + 1e-9)));
     renderDistributionChart(abStatsChart, abConsolidationCounts, 1210, bin, 'abAreaGrad', 'Attentional Blink Consolidation Distribution Chart', 14, 1.1, 5, 30, (v) => `${v}%`);
   }
 
   function renderHkStatsChart(highlightSlope = null) {
-    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.round((highlightSlope - 20) / 15)));
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.floor((highlightSlope - 20) / 15 + 1e-9)));
     renderDistributionChart(hkStatsChart, hkSlopeCounts, 1290, bin, 'hkAreaGrad', 'Hick-Hyman Slope Distribution Chart', 15, 1.1, 15, 20, (v) => `${v}`);
   }
 
   function renderBartStatsChart(highlightPts = null) {
-    const bin = highlightPts === null ? null : Math.max(0, Math.min(14, Math.round((highlightPts - 180) / 60)));
+    const bin = highlightPts === null ? null : Math.max(0, Math.min(14, Math.floor((highlightPts - 180) / 60 + 1e-9)));
     renderDistributionChart(bartStatsChart, bartBankedCounts, 1240, bin, 'bartAreaGrad', 'BART Banked Points Distribution Chart', 14, 1.1, 60, 180);
   }
 
   function renderSm3StatsChart(highlightSlope = null) {
-    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.round(highlightSlope)));
+    const bin = highlightSlope === null ? null : Math.max(0, Math.min(15, Math.floor(highlightSlope + 1e-9)));
     renderDistributionChart(sm3StatsChart, sm3SlopeCounts, 1250, bin, 'sm3AreaGrad', 'Shepard-Metzler 3D Rotation Slope Distribution Chart', 15, 1.1, 1.0, 0, (v) => `${v}`);
   }
 
   function renderPtStatsChart(highlightAcc = null) {
-    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, Math.round((highlightAcc - 25) / 5)));
+    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAcc - 25) / 5 + 1e-9)));
     renderDistributionChart(ptStatsChart, perspectiveTakingAccCounts, 1240, bin, 'ptAreaGrad', 'Perspective Taking (3D) Accuracy Distribution Chart', 14, 1.1, 5, 25, (v) => `${v}%`);
   }
 
   function renderPfStatsChart(highlightAcc = null) {
-    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, Math.round((highlightAcc - 25) / 5)));
+    const bin = highlightAcc === null ? null : Math.max(0, Math.min(14, Math.floor((highlightAcc - 25) / 5 + 1e-9)));
     renderDistributionChart(pfStatsChart, paperFoldingAccCounts, 1220, bin, 'pfAreaGrad', 'Paper Folding (Origami) Accuracy Distribution Chart', 14, 1.1, 5, 25, (v) => `${v}%`);
   }
 
   function renderTrStatsChart(highlightErrPct = null) {
-    const bin = highlightErrPct === null ? null : Math.max(0, Math.min(15, Math.round(highlightErrPct / 3.5)));
+    const bin = highlightErrPct === null ? null : Math.max(0, Math.min(15, Math.floor(highlightErrPct / 3.5 + 1e-9)));
     renderDistributionChart(trStatsChart, temporalReproErrorCounts, 1240, bin, 'trAreaGrad', 'Temporal Reproduction Mean Error Distribution Chart', 15, 1.1, 3.5, 0, (v) => `${v}%`);
   }
 
@@ -8300,7 +8300,7 @@
     const effectiveDForNorm = dPrime + modalityBonus + (nbState.n - 2) * 0.35;
 
     const totalSamples = nBackDPrimeCounts.reduce((acc, c) => acc + c, 0);
-    const binIndex = Math.max(0, Math.min(nBackDPrimeCounts.length - 1, Math.round(effectiveDForNorm / 0.3)));
+    const binIndex = Math.max(0, Math.min(nBackDPrimeCounts.length - 1, Math.floor(effectiveDForNorm / 0.3 + 1e-9)));
     let belowCount = 0;
     for (let i = 0; i < binIndex; i++) belowCount += nBackDPrimeCounts[i];
     const atBin = nBackDPrimeCounts[binIndex] || 0;
@@ -10096,7 +10096,7 @@
       ? ospanState.mathRts.reduce((a, b) => a + b, 0) / ospanState.mathRts.length
       : null;
 
-    const binIndex = Math.max(0, Math.min(ospanPartialPctCounts.length - 1, Math.round((partialPct - 30) / 5)));
+    const binIndex = Math.max(0, Math.min(ospanPartialPctCounts.length - 1, Math.floor((partialPct - 30) / 5 + 1e-9)));
     const pct = computePercentileFromCounts(ospanPartialPctCounts, binIndex);
 
     ospanValidityBadge.classList.toggle('hidden', mathAccPct >= 85);
@@ -11346,7 +11346,8 @@
     const meanK = topSlice.reduce((a, b) => a + b, 0) / topSlice.length;
 
     const isRanked = motState.mode === '2d' && motState.targetSetting === 'auto' && motState.speedSetting === 'normal';
-    const binIndex = Math.max(0, Math.min(motCapacityCounts.length - 1, Math.round((meanK - 1.5) / 0.35)));
+    const displayK = Math.round(meanK * 10) / 10;
+    const binIndex = Math.max(0, Math.min(motCapacityCounts.length - 1, Math.floor((displayK - 1.5) / 0.35 + 1e-9)));
     const pct = isRanked ? computePercentileFromCounts(motCapacityCounts, binIndex) : null;
 
     motResCapacity.textContent = `${meanK.toFixed(1)} targets`;
@@ -11357,7 +11358,7 @@
 
     const modeSuffix = isRanked ? '' : `, ${motState.mode.toUpperCase()}`;
     recordTaskScore('visualtracking', `${meanK.toFixed(1)} targets (${accPct.toFixed(0)}%${modeSuffix})`, pct, isRanked ? meanK : null, false);
-    renderMotStatsChart(isRanked ? meanK : null);
+    renderMotStatsChart(isRanked ? displayK : null);
 
     hideAllScreens();
     motScreenResults.classList.remove('hidden');
@@ -11571,7 +11572,7 @@
       ? mtState.records.reduce((a, r) => a + r.trialComposite, 0) / mtState.records.length
       : 0;
 
-    const binIndex = Math.max(0, Math.min(melodyTapScoreCounts.length - 1, Math.round((compositeScore - 25) / 5)));
+    const binIndex = Math.max(0, Math.min(melodyTapScoreCounts.length - 1, Math.floor((compositeScore - 25) / 5 + 1e-9)));
     const pct = computePercentileFromCounts(melodyTapScoreCounts, binIndex);
 
     mtResScore.textContent = `${Math.round(compositeScore)} / 100`;
@@ -11766,7 +11767,7 @@
     const perfectGrids = olState.records.filter((r) => r.perfect).length;
     const peakLoad = Math.max(...olState.records.map((r) => (r.perfect ? r.load : r.correctCount)), 0);
 
-    const binIndex = Math.max(0, Math.min(objectLocationAccCounts.length - 1, Math.round((accPct - 30) / 5)));
+    const binIndex = Math.max(0, Math.min(objectLocationAccCounts.length - 1, Math.floor((accPct - 30) / 5 + 1e-9)));
     const pct = computePercentileFromCounts(objectLocationAccCounts, binIndex);
 
     olResScore.textContent = `${accPct.toFixed(1)}%`;
@@ -12020,7 +12021,7 @@
     const leftPct = (totLeft / totFrames) * 100;
     const rightPct = (totRight / totFrames) * 100;
 
-    const binIndex = Math.max(0, Math.min(bimanualLockCounts.length - 1, Math.round((dualLockPct - 20) / 5)));
+    const binIndex = Math.max(0, Math.min(bimanualLockCounts.length - 1, Math.floor((dualLockPct - 20) / 5 + 1e-9)));
     const pct = computePercentileFromCounts(bimanualLockCounts, binIndex);
 
     bmtResLock.textContent = `${dualLockPct.toFixed(1)}%`;
@@ -12192,7 +12193,7 @@
     const optBonus = Math.max(0, Math.min(20, ((optPct - 50) / 35) * 20));
     const flexScore = Math.round(Math.max(0, Math.min(100, reversalScore + persevScore + optBonus)));
 
-    const binIndex = Math.max(0, Math.min(prlOptCounts.length - 1, Math.round((flexScore - 25) / 5)));
+    const binIndex = Math.max(0, Math.min(prlOptCounts.length - 1, Math.floor((flexScore - 25) / 5 + 1e-9)));
     const pct = computePercentileFromCounts(prlOptCounts, binIndex);
 
     prlResOpt.textContent = `${flexScore} / 100`;
@@ -12584,7 +12585,7 @@
     const recovPct = recovRecs.length > 0 ? (recovRecs.filter((r) => r.t2Ok).length / recovRecs.length) * 100 : t2GivenT1Pct;
     const blinkMag = Math.max(0, recovPct - blinkPct);
 
-    const binIndex = Math.max(0, Math.min(abConsolidationCounts.length - 1, Math.round((t2GivenT1Pct - 30) / 5)));
+    const binIndex = Math.max(0, Math.min(abConsolidationCounts.length - 1, Math.floor((t2GivenT1Pct - 30) / 5 + 1e-9)));
     const pct = computePercentileFromCounts(abConsolidationCounts, binIndex);
 
     abResT2.textContent = `${t2GivenT1Pct.toFixed(1)}%`;
@@ -12957,7 +12958,7 @@
       ? cashedRecs.reduce((a, r) => a + r.pumps, 0) / cashedRecs.length
       : 0;
 
-    const binIndex = Math.max(0, Math.min(bartBankedCounts.length - 1, Math.round((bartState.bankedPts - 180) / 60)));
+    const binIndex = Math.max(0, Math.min(bartBankedCounts.length - 1, Math.floor((bartState.bankedPts - 180) / 60 + 1e-9)));
     const pct = computePercentileFromCounts(bartBankedCounts, binIndex);
 
     bartResBanked.textContent = `${bartState.bankedPts} pts`;
@@ -13635,7 +13636,7 @@
     const meanRt = total > 0
       ? Math.round(ptState.records.reduce((a, r) => a + r.rtMs, 0) / total)
       : 0;
-    const binIdx = Math.max(0, Math.min(perspectiveTakingAccCounts.length - 1, Math.round((accPct - 25) / 5)));
+    const binIdx = Math.max(0, Math.min(perspectiveTakingAccCounts.length - 1, Math.floor((accPct - 25) / 5 + 1e-9)));
     const pct = computePercentileFromCounts(perspectiveTakingAccCounts, binIdx);
 
     ptResAcc.textContent = `${accPct.toFixed(1)}%`;
@@ -14011,7 +14012,7 @@
     const meanRt = total > 0
       ? Math.round(pfState.records.reduce((a, r) => a + r.rtMs, 0) / total)
       : 0;
-    const binIdx = Math.max(0, Math.min(paperFoldingAccCounts.length - 1, Math.round((accPct - 25) / 5)));
+    const binIdx = Math.max(0, Math.min(paperFoldingAccCounts.length - 1, Math.floor((accPct - 25) / 5 + 1e-9)));
     const pct = computePercentileFromCounts(paperFoldingAccCounts, binIdx);
 
     pfResAcc.textContent = `${accPct.toFixed(1)}%`;
