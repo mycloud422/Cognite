@@ -2020,8 +2020,7 @@
   const aimStartBtn = document.getElementById('aim-start-btn');
   const aimField = document.getElementById('aim-field');
   const aimTarget = document.getElementById('aim-target');
-  const aimRemainingPill = document.getElementById('aim-remaining-pill');
-  const aimMissesPill = document.getElementById('aim-misses-pill');
+  const aimRemainingNum = document.getElementById('aim-remaining-num');
   const aimNewRecordBadge = document.getElementById('aim-new-record-badge');
   const aimResultsScore = document.getElementById('aim-results-score');
   const aimResultsPercentile = document.getElementById('aim-results-percentile');
@@ -5331,8 +5330,7 @@
     aimState.phase = 'play';
     aimState.hits = 0;
     aimState.misses = 0;
-    if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits}`;
-    if (aimMissesPill) aimMissesPill.textContent = 'Misses: 0';
+    if (aimRemainingNum) aimRemainingNum.textContent = String(aimState.totalHits);
     hideAllScreens();
     if (aimScreenPlay) aimScreenPlay.classList.remove('hidden');
     if (aimTarget) aimTarget.classList.remove('hidden');
@@ -5379,16 +5377,15 @@
     aimField.addEventListener('pointerdown', (e) => {
       if (activeTask !== 'aim' || aimState.phase !== 'play') return;
       if (!e.isPrimary || e.button !== 0) return;
-      if (e.target !== aimTarget) {
+      if (!aimTarget || !aimTarget.contains(e.target)) {
         aimState.misses += 1;
-        if (aimMissesPill) aimMissesPill.textContent = `Misses: ${aimState.misses}`;
         playChimpTone('error');
         return;
       }
       playChimpTone('pick', 7);
       aimState.hits += 1;
       if (aimState.hits < aimState.totalHits) {
-        if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits - aimState.hits}`;
+        if (aimRemainingNum) aimRemainingNum.textContent = String(aimState.totalHits - aimState.hits);
         moveAimTarget();
         return;
       }
@@ -15244,8 +15241,7 @@
     aimState.phase = 'play';
     aimState.hits = 0;
     aimState.misses = 0;
-    if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits}`;
-    if (aimMissesPill) aimMissesPill.textContent = 'Misses: 0';
+    if (aimRemainingNum) aimRemainingNum.textContent = String(aimState.totalHits);
     hideAllScreens();
     if (aimScreenPlay) aimScreenPlay.classList.remove('hidden');
     if (aimTarget) aimTarget.classList.remove('hidden');
@@ -15292,16 +15288,15 @@
     aimField.addEventListener('pointerdown', (e) => {
       if (activeTask !== 'aim' || aimState.phase !== 'play') return;
       if (!e.isPrimary || e.button !== 0) return;
-      if (e.target !== aimTarget) {
+      if (!aimTarget || !aimTarget.contains(e.target)) {
         aimState.misses += 1;
-        if (aimMissesPill) aimMissesPill.textContent = `Misses: ${aimState.misses}`;
         playChimpTone('error');
         return;
       }
       playChimpTone('pick', 7);
       aimState.hits += 1;
       if (aimState.hits < aimState.totalHits) {
-        if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits - aimState.hits}`;
+        if (aimRemainingNum) aimRemainingNum.textContent = String(aimState.totalHits - aimState.hits);
         moveAimTarget();
         return;
       }
@@ -16541,8 +16536,7 @@
     aimState.phase = 'play';
     aimState.hits = 0;
     aimState.misses = 0;
-    if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits}`;
-    if (aimMissesPill) aimMissesPill.textContent = 'Misses: 0';
+    if (aimRemainingNum) aimRemainingNum.textContent = String(aimState.totalHits);
     hideAllScreens();
     if (aimScreenPlay) aimScreenPlay.classList.remove('hidden');
     if (aimTarget) aimTarget.classList.remove('hidden');
@@ -16589,16 +16583,15 @@
     aimField.addEventListener('pointerdown', (e) => {
       if (activeTask !== 'aim' || aimState.phase !== 'play') return;
       if (!e.isPrimary || e.button !== 0) return;
-      if (e.target !== aimTarget) {
+      if (!aimTarget || !aimTarget.contains(e.target)) {
         aimState.misses += 1;
-        if (aimMissesPill) aimMissesPill.textContent = `Misses: ${aimState.misses}`;
         playChimpTone('error');
         return;
       }
       playChimpTone('pick', 7);
       aimState.hits += 1;
       if (aimState.hits < aimState.totalHits) {
-        if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits - aimState.hits}`;
+        if (aimRemainingNum) aimRemainingNum.textContent = String(aimState.totalHits - aimState.hits);
         moveAimTarget();
         return;
       }
@@ -16767,8 +16760,7 @@
     aimState.phase = 'play';
     aimState.hits = 0;
     aimState.misses = 0;
-    if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits}`;
-    if (aimMissesPill) aimMissesPill.textContent = 'Misses: 0';
+    if (aimRemainingNum) aimRemainingNum.textContent = String(aimState.totalHits);
     hideAllScreens();
     if (aimScreenPlay) aimScreenPlay.classList.remove('hidden');
     if (aimTarget) aimTarget.classList.remove('hidden');
@@ -16815,16 +16807,15 @@
     aimField.addEventListener('pointerdown', (e) => {
       if (activeTask !== 'aim' || aimState.phase !== 'play') return;
       if (!e.isPrimary || e.button !== 0) return;
-      if (e.target !== aimTarget) {
+      if (!aimTarget || !aimTarget.contains(e.target)) {
         aimState.misses += 1;
-        if (aimMissesPill) aimMissesPill.textContent = `Misses: ${aimState.misses}`;
         playChimpTone('error');
         return;
       }
       playChimpTone('pick', 7);
       aimState.hits += 1;
       if (aimState.hits < aimState.totalHits) {
-        if (aimRemainingPill) aimRemainingPill.textContent = `Remaining: ${aimState.totalHits - aimState.hits}`;
+        if (aimRemainingNum) aimRemainingNum.textContent = String(aimState.totalHits - aimState.hits);
         moveAimTarget();
         return;
       }
