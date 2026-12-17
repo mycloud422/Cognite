@@ -5889,6 +5889,11 @@
       svg.appendChild(path);
       vmHearts.appendChild(svg);
     }
+
+    if (activeTask === 'visual') {
+      const showRetry = vmState.phase === 'reveal' || vmState.phase === 'recall';
+      if (hudRetryBtn) hudRetryBtn.classList.toggle('hidden', !showRetry);
+    }
   }
 
   function showVisualScreen(name) {
@@ -15457,6 +15462,12 @@
   });
 
   hudRetryBtn.addEventListener('click', () => {
+    if (activeTask === 'visual') {
+      if (vmState.phase === 'reveal' || vmState.phase === 'recall') {
+        startVisualRound();
+      }
+      return;
+    }
     retryCurrentChimpLevel();
   });
 
