@@ -5891,7 +5891,7 @@
     }
 
     if (activeTask === 'visual') {
-      const showRetry = vmState.phase === 'reveal' || vmState.phase === 'recall';
+      const showRetry = vmState.phase === 'blank' || vmState.phase === 'reveal' || vmState.phase === 'recall' || vmState.phase === 'feedback';
       if (hudRetryBtn) hudRetryBtn.classList.toggle('hidden', !showRetry);
     }
   }
@@ -5970,6 +5970,7 @@
     buildVisualBoardDOM(totalCells);
     renderVisualBoard();
     showVisualScreen('board');
+    updateVisualHud();
 
     scheduleVisualTimer(() => {
       vmState.phase = 'reveal';
@@ -15463,7 +15464,7 @@
 
   hudRetryBtn.addEventListener('click', () => {
     if (activeTask === 'visual') {
-      if (vmState.phase === 'reveal' || vmState.phase === 'recall') {
+      if (vmState.phase === 'blank' || vmState.phase === 'reveal' || vmState.phase === 'recall' || vmState.phase === 'feedback') {
         startVisualRound();
       }
       return;
