@@ -11156,7 +11156,7 @@
     }
     motState.balls.forEach((b) => {
       if (!b.el) return;
-      b.el.classList.remove('target-cue', 'picked', 'reveal-hit', 'reveal-miss');
+      b.el.classList.remove('target-cue', 'picked', 'reveal-hit', 'reveal-miss', 'reveal-wrong');
       if (motState.phase === 'cue' && b.isTarget) {
         b.el.classList.add('target-cue');
       } else if (motState.phase === 'select' && motState.selectedIds.has(b.id)) {
@@ -11164,8 +11164,10 @@
       } else if (motState.phase === 'feedback') {
         if (b.isTarget && motState.selectedIds.has(b.id)) {
           b.el.classList.add('reveal-hit');
-        } else if (b.isTarget || motState.selectedIds.has(b.id)) {
+        } else if (b.isTarget) {
           b.el.classList.add('reveal-miss');
+        } else if (motState.selectedIds.has(b.id)) {
+          b.el.classList.add('reveal-wrong');
         }
       }
     });
