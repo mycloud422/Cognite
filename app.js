@@ -10312,7 +10312,7 @@
     ospanValidityBadge.classList.toggle('hidden', mathAccPct >= 85);
     ospanResPartial.textContent = `${partialScore} / ${maxPossible}`;
     ospanResAbsolute.textContent = String(absoluteScore);
-    ospanResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === ospanPartialPctCounts.length - 1);
+    ospanResPercentile.innerHTML = formatPercentileHtml(pct, partialPct >= 99.9);
     ospanResMathAcc.textContent = `${mathAccPct.toFixed(1)}%`;
     ospanResMathRt.textContent = meanMathRt !== null ? `${Math.round(meanMathRt).toLocaleString()} ms` : 'N/A';
 
@@ -11786,7 +11786,7 @@
     const pct = computeHigherIsBetterPercentile(melodyTapScoreCounts, compositeScore, 25, 5);
 
     mtResScore.textContent = `${Math.round(compositeScore)} / 100`;
-    mtResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === melodyTapScoreCounts.length - 1);
+    mtResPercentile.innerHTML = formatPercentileHtml(pct, compositeScore >= 95);
     mtResPitchAcc.textContent = `${pitchAccPct.toFixed(1)}%`;
     mtResPitchDetail.textContent = `${totalCorrect} / ${totalNotes}`;
     mtResPerfect.textContent = `${perfectCount} / ${mtState.records.length}`;
@@ -11980,7 +11980,7 @@
     const pct = computeHigherIsBetterPercentile(objectLocationAccCounts, accPct, 30, 5);
 
     olResScore.textContent = `${accPct.toFixed(1)}%`;
-    olResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === objectLocationAccCounts.length - 1);
+    olResPercentile.innerHTML = formatPercentileHtml(pct, accPct >= 99.9);
     olResPlaced.textContent = `${totalCorrect} / ${totalObjects}`;
     olResPerfect.textContent = `${perfectGrids} / ${olState.records.length}`;
     olResPeak.textContent = `${peakLoad} objects`;
@@ -12233,7 +12233,7 @@
     const pct = computeHigherIsBetterPercentile(bimanualLockCounts, dualLockPct, 20, 5);
 
     bmtResLock.textContent = `${dualLockPct.toFixed(1)}%`;
-    bmtResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === bimanualLockCounts.length - 1);
+    bmtResPercentile.innerHTML = formatPercentileHtml(pct, dualLockPct >= 90);
     bmtResErr.textContent = `${Math.round(meanDualErr)} px`;
     bmtResLeftPct.textContent = `${leftPct.toFixed(1)}%`;
     bmtResLeftErr.textContent = `${Math.round(meanLeftErr)} px`;
@@ -12404,7 +12404,7 @@
     const pct = computeHigherIsBetterPercentile(prlOptCounts, flexScore, 25, 5);
 
     prlResOpt.textContent = `${flexScore} / 100`;
-    prlResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === prlOptCounts.length - 1);
+    prlResPercentile.innerHTML = formatPercentileHtml(pct, flexScore >= 95);
     prlResPoints.textContent = `${optPct.toFixed(1)}%`;
     prlResPersev.textContent = String(persevErrors);
     prlResReversals.textContent = `${reversalsCleared} / ${prlState.reversalTrials.length}`;
@@ -13167,7 +13167,7 @@
     const pct = computeHigherIsBetterPercentile(bartBankedCounts, bartState.bankedPts, 180, 60);
 
     bartResBanked.textContent = `${bartState.bankedPts} pts`;
-    bartResPercentile.innerHTML = formatPercentileHtml(pct, binIndex === bartBankedCounts.length - 1);
+    bartResPercentile.innerHTML = formatPercentileHtml(pct, bartState.bankedPts >= 1020);
     bartResAdj.textContent = adjPumps.toFixed(1);
     bartResCashed.textContent = `${cashedRecs.length} / ${bartState.records.length}`;
     bartResPopped.textContent = `${poppedCount} / ${bartState.records.length}`;
