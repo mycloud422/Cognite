@@ -14334,14 +14334,42 @@
     return out.sort((a, b) => (a[0] !== b[0] ? a[0] - b[0] : a[1] - b[1]));
   }
 
+  function pointInPfPolygon(pt, poly) {
+    if (!poly || poly.length < 3) return false;
+    const [x, y] = pt;
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, yi] = poly[i];
+      const [xj, yj] = poly[j];
+      const intersect = ((yi > y) !== (yj > y)) && (x < ((xj - xi) * (y - yi)) / (yj - yi) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
   function unfoldPfHoles(punches, folds) {
+    // Track the active paper polygon before each fold so we only reflect
+    // a hole if the folded-away flap actually existed at the reflected spot.
+    let poly = [[0, 0], [6, 0], [6, 6], [0, 6]];
+    const flapPolys = [];
+    for (let i = 0; i < folds.length; i++) {
+      const f = folds[i];
+      const flap = clipPolygonHalfPlane(poly, { ...f, keepSign: -f.keepSign });
+      flapPolys.push(flap);
+      poly = clipPolygonHalfPlane(poly, f);
+    }
+
     let holes = punches.map((p) => p.slice());
     for (let i = folds.length - 1; i >= 0; i--) {
       const f = folds[i];
+      const flap = flapPolys[i];
       const next = [];
       for (const h of holes) {
         next.push(h);
-        next.push(reflectPtAcrossLine(h, f));
+        const r = reflectPtAcrossLine(h, f);
+        if (pointInPfPolygon(r, flap)) {
+          next.push(r);
+        }
       }
       holes = next;
     }
