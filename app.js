@@ -315,8 +315,8 @@
   const ufovThresholdCounts = buildGaussianCounts(15, 20, 20, 110, 48, 1240);
   // Visual Tracking / MOT Effective Capacity K (Pylyshyn & Storm, 1988; Alvarez & Franconeri, 2007: adult M = 3.8 targets, SD = 0.85; step = 0.35, bins 1.5..6.4)
   const motCapacityCounts = buildGaussianCounts(15, 1.5, 0.35, 3.8, 0.85, 1230);
-  // Left-Hand Melody & Rhythm Composite Score 0–100 (Zatorre et al., 2002; Repp & Su, 2013 adult auditory-motor norms: M = 68, SD = 14; step = 5, bins 25..95)
-  const melodyTapScoreCounts = buildGaussianCounts(15, 25, 5, 68, 14, 1230);
+  // Left-Hand Melody & Rhythm Composite Score 0–100 (normed mean = 35, SD = 14; step = 5, bins 0..70)
+  const melodyTapScoreCounts = buildGaussianCounts(15, 0, 5, 35, 14, 1230);
   // Object-Location Spatial Paired-Associates Accuracy % (Burgess et al., 2002; Crane & Milner, 2005 adult norms: M = 74%, SD = 13%; step = 5%, bins 30%..100%)
   const objectLocationAccCounts = buildGaussianCounts(15, 30, 5, 74, 13, 1240);
   const bimanualLockCounts = buildGaussianCounts(15, 20, 5, 62, 15, 1180);
@@ -6063,7 +6063,7 @@
 
   function renderMtStatsChart(highlightScore = null) {
     const bin = highlightScore === null ? null : Math.max(0, Math.min(14, (highlightScore - 25) / 5));
-    renderDistributionChart(mtStatsChart, melodyTapScoreCounts, 1230, bin, 'mtAreaGrad', 'Left-Hand Melody and Rhythm Score Distribution Chart', 14, 1.1, 5, 25);
+    renderDistributionChart(mtStatsChart, melodyTapScoreCounts, 1230, bin, 'mtAreaGrad', 'Left-Hand Melody and Rhythm Score Distribution Chart', 14, 1.1, 5, 0);
   }
 
   function renderOlStatsChart(highlightAccPct = null) {
@@ -12098,7 +12098,7 @@
       ? mtState.records.reduce((a, r) => a + r.trialComposite, 0) / mtState.records.length
       : 0;
 
-    const pct = computeHigherIsBetterPercentile(melodyTapScoreCounts, compositeScore, 25, 5);
+    const pct = computeHigherIsBetterPercentile(melodyTapScoreCounts, compositeScore, 0, 5);
 
     mtResScore.textContent = `${Math.round(compositeScore)} / 100`;
     mtResPercentile.innerHTML = formatPercentileHtml(pct, compositeScore >= 95);
@@ -16925,7 +16925,7 @@
       trailmaking: (v) => computeLowerIsBetterPercentile(trailMakingDiffCounts, v, 5, 5),
       ospan: (v) => computeHigherIsBetterPercentile(ospanPartialPctCounts, v, 30, 5),
       visualtracking: (v) => computeHigherIsBetterPercentile(motCapacityCounts, Math.round(v * 10) / 10, 1.5, 0.35),
-      melodytap: (v) => computeHigherIsBetterPercentile(melodyTapScoreCounts, v, 25, 5),
+      melodytap: (v) => computeHigherIsBetterPercentile(melodyTapScoreCounts, v, 0, 5),
       objectlocation: (v) => computeHigherIsBetterPercentile(objectLocationAccCounts, v, 30, 5),
       bimanual: (v) => computeHigherIsBetterPercentile(bimanualLockCounts, v, 20, 5),
       prl: (v) => computeHigherIsBetterPercentile(prlOptCounts, v, 25, 5),
