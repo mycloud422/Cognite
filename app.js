@@ -6791,9 +6791,50 @@
     if (rtResultsDelay) rtResultsDelay.textContent = `−${delayMs} ms`;
     rtResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
     rtResultsBest.textContent = `${Math.round(rtState.bestMean)} ms`;
+
+    const rawTimes = rtState.times.map((v) => Math.round(v));
+    const variance = rtState.times.length > 1
+      ? rtState.times.reduce((acc, v) => acc + Math.pow(v - rawMean, 2), 0) / rtState.times.length
+      : 0;
+    const sd = Math.sqrt(variance);
+    const minRt = Math.min(...rtState.times);
+    const maxRt = Math.max(...rtState.times);
+    const rangeMs = maxRt - minRt;
+    const hasPreClick = minRt < 120;
+
+    // Sensitive consistency rating penalizing high variation and suspiciously fast pre-clicks
+    let rtRating = 10.0 - Math.max(0, sd - 10) * 0.14 - Math.max(0, rangeMs - 30) * 0.025;
+    if (hasPreClick) rtRating = Math.min(rtRating - 2.5, minRt < 100 ? 2.5 : 4.5);
+    rtRating = Number(Math.max(1.0, Math.min(10.0, rtRating)).toFixed(1));
+
+    const rtAttemptsEl = document.getElementById('rt-results-attempts');
+    const rtSdEl = document.getElementById('rt-results-sd');
+    if (rtAttemptsEl) rtAttemptsEl.textContent = rawTimes.map((t) => `${t} ms`).join(' · ');
+    if (rtSdEl) rtSdEl.textContent = `${Math.round(sd)} ms`;
+
+    const rtBragEl = document.getElementById('rt-brag-card');
+    if (rtBragEl) {
+      const varClass = (!hasPreClick && sd <= 20) ? 'good' : (!hasPreClick && sd <= 38) ? 'warn' : 'bad';
+      const varTag = hasPreClick ? 'Pre-Click?' : sd <= 20 ? 'Consistent' : sd <= 38 ? 'Moderate Spread' : 'Erratic';
+      const rangeClass = rangeMs <= 45 ? 'good' : rangeMs <= 85 ? 'warn' : 'bad';
+      rtBragEl.innerHTML = `
+        <div class="brag-rating-left">
+          <span class="brag-rating-kicker">Run Rating</span>
+          <span class="brag-rating-score">${rtRating.toFixed(1)} <small>/ 10</small></span>
+        </div>
+        <div class="brag-rating-badges">
+          <span class="brag-badge ${varClass}">SD: ${Math.round(sd)} ms (${varTag})</span>
+          <span class="brag-badge ${rangeClass}">Range: ${Math.round(rangeMs)} ms</span>
+        </div>
+      `;
+      rtBragEl.classList.remove('hidden');
+    }
+
     recordTaskScore('reaction', `${adjustedRounded} ms (${rawRounded} ms)`, percentile, adjustedTrueMean, true);
+    saveTaskRunRating('reaction', rtRating);
     renderReactionStatsChart(adjustedRounded);
     showReactionScreen('results');
+    captureTaskResultsDetails('reaction');
     rtPlayAgainBtn.focus();
   }
 
