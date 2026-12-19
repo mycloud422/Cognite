@@ -1745,7 +1745,7 @@ body {
   overflow-x: auto;
   overflow-y: auto;
   max-height: 400px;
-  margin: 10px auto 18px;
+  margin: 0 auto 18px;
 }
 
 .scores-table {
@@ -2199,22 +2199,25 @@ body {
   color: var(--btn-gold-text);
 }
 
-.scores-csv-toolbar {
+.scores-th-flex {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  width: 100%;
-  max-width: 760px;
-  margin: 0 auto 10px;
+  gap: 8px;
 }
 
 .scores-csv-status {
-  font-size: 0.82rem;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto 6px;
+  font-size: 0.8rem;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.78);
-  min-height: 1.2em;
+  text-align: right;
+}
+
+.scores-csv-status:empty {
+  display: none;
 }
 
 .scores-csv-status.is-error {
@@ -2228,32 +2231,32 @@ body {
 .scores-csv-actions {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-left: auto;
+  gap: 6px;
+  flex-shrink: 0;
 }
 
-.scores-csv-btn {
+.scores-csv-icon-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: var(--text-pure);
-  font-family: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
-  padding: 6px 12px;
-  border-radius: var(--ui-radius);
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.82);
+  padding: 0;
+  border-radius: 6px;
   cursor: pointer;
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
 }
 
-.scores-csv-btn:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.36);
+.scores-csv-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: var(--text-pure);
 }
 
-.scores-csv-btn:active {
+.scores-csv-icon-btn:active {
   transform: translateY(1px);
 }
 
