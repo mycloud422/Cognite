@@ -11802,7 +11802,7 @@
     renderOlGrid('study');
     playVisualCue('reveal');
 
-    const studyMs = 2200 + load * 450;
+    const studyMs = 2000 + load * 2500;
     scheduleOlTimer(() => {
       if (activeTask !== 'objectlocation' || olState.phase !== 'study') return;
       olState.phase = 'recall';
