@@ -238,9 +238,9 @@
     studyTimeMs: 0,
     cols: 8,
     rows: 5,
-    theme: 'blue',
-    customCanvasColor: '#2b70b0',
-    customAccentColor: '#ffd154'
+    theme: 'dark',
+    customCanvasColor: '#111827',
+    customAccentColor: '#38bdf8'
   };
 
   const countsByLevel = [
