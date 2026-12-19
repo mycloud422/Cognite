@@ -33,7 +33,7 @@
     { id: 'mentalrotation', name: 'Mental Rotation', tag: 'Visuospatial Processing' },
     { id: 'number', name: 'Number Memory', tag: 'Phonological Short-Term Memory' },
     { id: 'objectlocation', name: 'Object-Location Memory', tag: 'Spatial Relational Binding' },
-    { id: 'ospan', name: 'Operation Span', tag: 'Executive Working Memory' },
+    { id: 'ospan', name: 'Complex Span', tag: 'Executive Working Memory' },
     { id: 'paperfolding', name: 'Paper Folding (Origami)', tag: 'Mental Paper Folding & Unfolding' },
     { id: 'perspectivetaking', name: 'Perspective Taking (3D)', tag: 'Spatial Viewpoint Transformation' },
     { id: 'posner', name: 'Posner Cueing', tag: 'Covert Spatial Attention' },
@@ -11724,7 +11724,16 @@
   /* =========================================================
      OBJECT-LOCATION MEMORY IMPLEMENTATION (R HIPPOCAMPUS)
      ========================================================= */
-  const OL_SYMBOL_POOL = ['🔑', '🧭', '⚓', '🎲', '🔔', '💎', '🧲', ' Lantern'.trim() ? '🏮' : '🕯️', '🎻', '🚀', '🌵', '🦉'];
+  const OL_SYMBOL_POOL = [
+    // Household items
+    '🪑', '☕', '✂️', '💡', '🔑', '☂️', '⏰',
+    // Animals
+    '🐱', '🐦', '🐟', '🐘',
+    // Food / Nature
+    '🍎', '🌳', '🌸', '🍃',
+    // Tools / Vehicles
+    '🔨', '🚗', '🚲', '✈️'
+  ];
   const OL_TRIAL_LOADS = [4, 5, 5, 6, 7];
 
   function renderOlGrid(mode) {
@@ -12558,9 +12567,9 @@
   /* =========================================================
      ATTENTIONAL BLINK (RSVP) IMPLEMENTATION
      ========================================================= */
-  const AB_DISTRACTORS = ['B', 'C', 'D', 'F', 'G', 'H', 'J', 'L', 'M', 'N', 'P', 'Q', 'V', 'W', 'X', 'Y', 'Z'];
-  const AB_T1_POOL = ['A', 'E', 'K', 'R'];
-  const AB_T2_POOL = ['2', '4', '6', '8'];
+  const AB_DISTRACTORS = ['B', 'C', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'X', 'Z'];
+  const AB_T1_POOL = ['2', '3', '4', '5', '6', '7', '8', '9'];
+  const AB_T2_POOL = ['2', '3', '4', '5', '6', '7', '8', '9'];
 
   function buildAbTrials() {
     const lags = [2, 2, 2, 2, 3, 3, 3, 3, 5, 5, 5, 5, 7, 7, 7, 7];
