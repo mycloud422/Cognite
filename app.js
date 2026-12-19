@@ -33,7 +33,7 @@
     { id: 'mentalrotation', name: 'Mental Rotation', tag: 'Visuospatial Processing' },
     { id: 'number', name: 'Number Memory', tag: 'Phonological Short-Term Memory' },
     { id: 'objectlocation', name: 'Object-Location Memory', tag: 'Spatial Relational Binding' },
-    { id: 'ospan', name: 'Complex Span', tag: 'Executive Working Memory' },
+    { id: 'ospan', name: 'Operation Span', tag: 'Executive Working Memory' },
     { id: 'paperfolding', name: 'Paper Folding (Origami)', tag: 'Mental Paper Folding & Unfolding' },
     { id: 'perspectivetaking', name: 'Perspective Taking (3D)', tag: 'Spatial Viewpoint Transformation' },
     { id: 'posner', name: 'Posner Cueing', tag: 'Covert Spatial Attention' },
