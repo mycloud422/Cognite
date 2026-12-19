@@ -13603,12 +13603,15 @@
     const L = [lx / lLen, ly / lLen, lz / lLen];
 
     const centered = centerVoxels(voxels);
+    const totalVoxels = centered.length;
     const allFaces = [];
 
-    centered.forEach(([vx, vy, vz]) => {
+    centered.forEach(([vx, vy, vz], voxelIdx) => {
       const worldVerts = cubeVerts.map(([cx0, cy0, cz0]) =>
         rotateVec3([vx + cx0, vy + cy0, vz + cz0], rx, ry, rz)
       );
+      const isStart = voxelIdx === 0;
+      const isEnd = voxelIdx === totalVoxels - 1;
       facesIdx.forEach((idx) => {
         const pts = idx.map((i) => worldVerts[i]);
         const ux = pts[1][0] - pts[0][0], uy = pts[1][1] - pts[0][1], uz = pts[1][2] - pts[0][2];
@@ -13621,9 +13624,22 @@
         const nLen = Math.hypot(nx, ny, nz) || 1;
         const dot = (nx * L[0] + ny * L[1] + nz * L[2]) / nLen;
         const t = Math.max(0, Math.min(1, (dot + 0.55) / 1.55));
-        const rCol = Math.round(78 + t * 170);
-        const gCol = Math.round(90 + t * 160);
-        const bCol = Math.round(112 + t * 140);
+        let rCol, gCol, bCol;
+        if (isStart) {
+          // Cyan start end-cap so orientation is immediately obvious
+          rCol = Math.round(18 + t * 58);
+          gCol = Math.round(118 + t * 112);
+          bCol = Math.round(168 + t * 82);
+        } else if (isEnd) {
+          // Amber tail end-cap so orientation is immediately obvious
+          rCol = Math.round(178 + t * 72);
+          gCol = Math.round(98 + t * 92);
+          bCol = Math.round(18 + t * 48);
+        } else {
+          rCol = Math.round(78 + t * 170);
+          gCol = Math.round(90 + t * 160);
+          bCol = Math.round(112 + t * 140);
+        }
         const shade = `rgb(${rCol}, ${gCol}, ${bCol})`;
 
         const avgZ = (pts[0][2] + pts[1][2] + pts[2][2] + pts[3][2]) / 4;
@@ -13661,7 +13677,7 @@
           angleDeg: deg,
           isMirror: i >= 2,
           templateIdx: Math.floor(Math.random() * SM3_TEMPLATES.length),
-          baseRx: 0.36 + Math.random() * 0.25,
+          baseRx: 0.38 + Math.random() * 0.12,
           baseRy: -0.58 + Math.random() * 0.25
         });
       }
