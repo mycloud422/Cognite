@@ -7152,6 +7152,72 @@
     rtPlayAgainBtn.focus();
   }
 
+  function recomputeReactionScoresForDelay(newDelayMs, prevDelayMs = 0) {
+    const saved = sessionScores.reaction;
+    if (!saved) return;
+    const delay = Math.max(0, Math.min(150, Number(newDelayMs) || 0));
+    const prevDelay = Math.max(0, Math.min(150, Number(prevDelayMs) || 0));
+    const history = Array.isArray(saved.history) ? saved.history.map((e) => ({
+      ...e,
+      details: Array.isArray(e.details) ? e.details.map((d) => ({ ...d })) : []
+    })) : [];
+    if (history.length === 0) return;
+
+    let changed = false;
+    history.forEach((entry) => {
+      let rawMs = NaN;
+      if (typeof entry.score === 'string') {
+        const parenMatch = entry.score.match(/\(\s*(\d+(?:\.\d+)?)\s*ms\s*\)/i);
+        if (parenMatch) rawMs = parseFloat(parenMatch[1]);
+      }
+      if (!Number.isFinite(rawMs) && Array.isArray(entry.details)) {
+        const rawDetail = entry.details.find((d) => d && /raw/i.test(d.label || ''));
+        if (rawDetail && typeof rawDetail.value === 'string') {
+          const valMatch = rawDetail.value.match(/(\d+(?:\.\d+)?)\s*ms/i);
+          if (valMatch) rawMs = parseFloat(valMatch[1]);
+        }
+      }
+      if (!Number.isFinite(rawMs) && entry.numericValue !== null && entry.numericValue !== undefined && Number.isFinite(Number(entry.numericValue))) {
+        rawMs = Number(entry.numericValue) + prevDelay;
+      }
+      if (!Number.isFinite(rawMs)) return;
+
+      const adjusted = Math.max(1, rawMs - delay);
+      const adjustedRounded = Math.round(adjusted);
+      const rawRounded = Math.round(rawMs);
+      const pct = Number(computeReactionTimePercentile(adjustedRounded).toFixed(1));
+
+      entry.score = `${adjustedRounded} ms (${rawRounded} ms)`;
+      entry.numericValue = adjusted;
+      entry.percentile = pct;
+      entry.lowerIsBetter = true;
+
+      if (Array.isArray(entry.details)) {
+        entry.details.forEach((d) => {
+          if (d && /delay/i.test(d.label || '')) {
+            d.value = `−${delay} ms`;
+          }
+        });
+      }
+      changed = true;
+    });
+
+    if (!changed) return;
+
+    recomputeTaskScoreSummary('reaction', history);
+    const updatedBest = sessionScores.reaction.bestNumeric;
+    if (updatedBest !== null && updatedBest !== undefined && Number.isFinite(updatedBest)) {
+      rtState.bestMean = updatedBest;
+      saveBest(STORAGE_KEYS.rtBest, updatedBest);
+    }
+    try {
+      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+    } catch (e) {}
+    if (typeof renderScoresTableRows === 'function') {
+      renderScoresTableRows();
+    }
+  }
+
   function resetReactionToStart() {
     clearReactionTimers();
     rtState.phase = 'start';
@@ -16608,8 +16674,13 @@
 
   applySettingsBtn.addEventListener('click', () => {
     const gridChanged = prefs.cols !== draftPrefs.cols || prefs.rows !== draftPrefs.rows;
+    const prevRtDelay = Math.max(0, Number(prefs.rtDelayMs) || 0);
     Object.assign(prefs, draftPrefs);
     savePrefs(prefs);
+    const nextRtDelay = Math.max(0, Number(prefs.rtDelayMs) || 0);
+    if (nextRtDelay !== prevRtDelay) {
+      recomputeReactionScoresForDelay(nextRtDelay, prevRtDelay);
+    }
     applyTheme(prefs.theme, prefs.customCanvasColor, prefs.customAccentColor);
     syncStartLevelUI(prefs.startLevel);
     syncVmStartLevelUI(prefs.vmStartLevel);
