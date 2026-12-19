@@ -14403,6 +14403,12 @@
       return;
     }
 
+    if (e.key === 'Escape' && (!scoreHistoryModal || scoreHistoryModal.classList.contains('hidden'))) {
+      e.preventDefault();
+      resetActiveTaskToStart();
+      return;
+    }
+
     // Do not fire background game shortcuts while viewing Scores / Brain Map
     if (!scoresScreen.classList.contains('hidden')) {
       return;
