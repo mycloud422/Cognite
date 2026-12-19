@@ -11806,20 +11806,29 @@
     olPhasePill.textContent = 'Memorize Object Locations';
     olCueWrap.classList.add('hidden');
 
+    const olSkipBtn = document.getElementById('ol-skip-study-btn');
+    const enterOlRecall = () => {
+      if (activeTask !== 'objectlocation' || olState.phase !== 'study') return;
+      clearOlTimers();
+      olState.phase = 'recall';
+      olPhasePill.textContent = 'Tap Each Object’s Cell';
+      olCueWrap.classList.remove('hidden');
+      if (olSkipBtn) olSkipBtn.classList.add('hidden');
+      updateOlRecallPrompt();
+      renderOlGrid('recall');
+    };
+
     hideAllScreens();
     olScreenPlay.classList.remove('hidden');
+    if (olSkipBtn) {
+      olSkipBtn.classList.remove('hidden');
+      olSkipBtn.onclick = enterOlRecall;
+    }
     renderOlGrid('study');
     playVisualCue('reveal');
 
     const studyMs = 2000 + load * 2500;
-    scheduleOlTimer(() => {
-      if (activeTask !== 'objectlocation' || olState.phase !== 'study') return;
-      olState.phase = 'recall';
-      olPhasePill.textContent = 'Tap Each Object’s Cell';
-      olCueWrap.classList.remove('hidden');
-      updateOlRecallPrompt();
-      renderOlGrid('recall');
-    }, studyMs);
+    scheduleOlTimer(enterOlRecall, studyMs);
   }
 
   function updateOlRecallPrompt() {
