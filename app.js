@@ -13689,6 +13689,37 @@
     return list;
   }
 
+  function ensureObliqueSm3View(rx, ry, rz) {
+    // Rotate the 3 unit cube axes by (rx, ry, rz); their Z components tell us
+    // how face-on each axis-aligned face pair is to the camera (+Z).
+    const minVisibleZ = Math.sin((18 * Math.PI) / 180); // >= 18° oblique on all 3 axes
+    const isOblique = (ax, ay, az) => {
+      const xz = Math.abs(rotateVec3([1, 0, 0], ax, ay, az)[2]);
+      const yz = Math.abs(rotateVec3([0, 1, 0], ax, ay, az)[2]);
+      const zz = Math.abs(rotateVec3([0, 0, 1], ax, ay, az)[2]);
+      return Math.min(xz, yz, zz) >= minVisibleZ;
+    };
+
+    if (isOblique(rx, ry, rz)) return [rx, ry, rz];
+
+    const pitchOffset = (22 * Math.PI) / 180;
+    const yawOffset = (22 * Math.PI) / 180;
+    const candidates = [
+      [rx, ry + yawOffset, rz],
+      [rx, ry - yawOffset, rz],
+      [rx + pitchOffset, ry, rz],
+      [rx - pitchOffset, ry, rz],
+      [rx + pitchOffset, ry + yawOffset, rz],
+      [rx + pitchOffset, ry - yawOffset, rz],
+      [rx - pitchOffset, ry + yawOffset, rz],
+      [rx - pitchOffset, ry - yawOffset, rz]
+    ];
+    for (const cand of candidates) {
+      if (isOblique(cand[0], cand[1], cand[2])) return cand;
+    }
+    return [0.46, -0.62, rz];
+  }
+
   function runNextSm3Trial() {
     clearSm3Timers();
     clearPtTimers();
@@ -13726,8 +13757,14 @@
         : baseVoxels;
 
       const rad = (trial.angleDeg * Math.PI) / 180;
-      drawPolycubeOnCanvas(ctx, baseVoxels, 145, 135, 29, trial.baseRx, trial.baseRy, 0);
-      drawPolycubeOnCanvas(ctx, rightVoxels, 435, 135, 29, trial.baseRx + Math.sin(rad) * 0.14, trial.baseRy + rad, 0);
+      const [leftRx, leftRy, leftRz] = ensureObliqueSm3View(trial.baseRx, trial.baseRy, 0);
+      const [rightRx, rightRy, rightRz] = ensureObliqueSm3View(
+        trial.baseRx + Math.sin(rad) * 0.14,
+        trial.baseRy + rad,
+        0
+      );
+      drawPolycubeOnCanvas(ctx, baseVoxels, 145, 135, 29, leftRx, leftRy, leftRz);
+      drawPolycubeOnCanvas(ctx, rightVoxels, 435, 135, 29, rightRx, rightRy, rightRz);
     }
 
     sm3State.stimulusTs = performance.now();
