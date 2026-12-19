@@ -7,9 +7,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/svg+xml" href="cognite-logo.svg?v=20261219l" />
-  <link rel="apple-touch-icon" href="cognite-logo.png?v=20261219l" />
-  <link rel="stylesheet" href="styles.css?v=20261219l" />
+  <link rel="icon" type="image/svg+xml" href="cognite-logo.svg?v=20261219m" />
+  <link rel="apple-touch-icon" href="cognite-logo.png?v=20261219m" />
+  <link rel="stylesheet" href="styles.css?v=20261219m" />
 </head>
 <body>
 
@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.2.1</span>
+        <span class="app-version-corner">v4.3.0</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -443,6 +443,7 @@
     </section>
 
     <section class="vm-wrap hidden" id="vm-screen-board" aria-label="Visual Memory Board">
+      <div class="stat-kicker hidden" id="vm-practice-kicker" style="margin-bottom: 6px;">PRACTICE MODE · UNRANKED</div>
       <div class="vm-topbar">
         <div class="vm-topbar-item">
           <span>Level</span>
@@ -454,6 +455,7 @@
         </div>
       </div>
       <div class="vm-board" id="vm-board" role="grid"></div>
+      <button type="button" class="btn-secondary hidden" id="vm-skip-flash-btn" style="margin-top: 18px; padding: 10px 20px; font-size: 0.9rem;">Skip Flash</button>
     </section>
 
     <section class="center-screen hidden" id="vm-screen-results" aria-label="Visual Memory Results">
@@ -3110,6 +3112,26 @@
         <input type="range" id="cfg-vm-start-level" class="range-slider" min="1" max="30" value="1" />
       </div>
 
+      <!-- Visual Memory Practice Mode -->
+      <div class="setting-group" id="cfg-vm-group-practice">
+        <div class="setting-label-row">
+          <span>Visual Memory Practice Mode</span>
+        </div>
+        <div class="pill-group" id="cfg-vm-practice-group">
+          <button type="button" class="choice-pill active" data-vm-practice="off">Off</button>
+          <button type="button" class="choice-pill" data-vm-practice="on">On (Unranked)</button>
+        </div>
+      </div>
+
+      <!-- Visual Memory Flash Time Control -->
+      <div class="setting-group" id="cfg-vm-group-time">
+        <div class="setting-label-row">
+          <label for="cfg-vm-time-scale">Flash Time Control</label>
+          <span class="setting-val-tag" id="cfg-vm-time-scale-val">Default (1×)</span>
+        </div>
+        <input type="range" id="cfg-vm-time-scale" class="range-slider" min="0.25" max="3.25" step="0.25" value="1" />
+      </div>
+
       <!-- Number Memory Starting Level -->
       <div class="setting-group" id="cfg-nm-group-level">
         <div class="setting-label-row">
@@ -3388,6 +3410,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261219l"></script>
+  <script src="app.js?v=20261219m"></script>
 </body>
 </html>

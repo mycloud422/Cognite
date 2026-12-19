@@ -222,6 +222,8 @@
   const defaultPrefs = {
     startLevel: 1,
     vmStartLevel: 1,
+    vmPractice: false,
+    vmTimeScale: 1,
     nmStartLevel: 1,
     nmTimeScale: 1,
     nmMajorPractice: false,
@@ -717,6 +719,15 @@
       const maxCells = merged.cols * merged.rows;
       merged.startLevel = Math.max(1, Math.min(maxCells, Number(merged.startLevel) || 1));
       merged.vmStartLevel = Math.max(1, Math.min(50, Number(merged.vmStartLevel) || 1));
+      merged.vmPractice = Boolean(merged.vmPractice);
+      const parsedVmTimeScale = Number(merged.vmTimeScale);
+      if (parsedVmTimeScale === 0) {
+        merged.vmTimeScale = 0;
+      } else if (Number.isFinite(parsedVmTimeScale) && parsedVmTimeScale >= 0.25 && parsedVmTimeScale <= 3) {
+        merged.vmTimeScale = Math.round(parsedVmTimeScale * 4) / 4;
+      } else {
+        merged.vmTimeScale = 1;
+      }
       merged.nmStartLevel = Math.max(1, Math.min(40, Number(merged.nmStartLevel) || 1));
       const parsedNmTimeScale = Number(merged.nmTimeScale);
       if (parsedNmTimeScale === 0) {
@@ -5941,6 +5952,27 @@
     const side = getVisualSide(vmState.level);
     const totalCells = side * side;
     const targetCount = getVisualTargetCount(vmState.level, side);
+    const isPractice = Boolean(prefs.vmPractice);
+    const timeScale = isPractice && Number.isFinite(prefs.vmTimeScale) ? prefs.vmTimeScale : 1;
+    const isUnlimited = isPractice && timeScale === 0;
+    const flashMs = Math.round(1200 * timeScale);
+
+    const vmPracticeKicker = document.getElementById('vm-practice-kicker');
+    const vmSkipFlashBtn = document.getElementById('vm-skip-flash-btn');
+    if (vmPracticeKicker) vmPracticeKicker.classList.toggle('hidden', !isPractice);
+    if (vmSkipFlashBtn) vmSkipFlashBtn.classList.add('hidden');
+
+    const enterVmRecall = () => {
+      if (vmState.phase !== 'reveal') return;
+      clearVisualTimers();
+      vmState.phase = 'recall';
+      if (vmSkipFlashBtn) vmSkipFlashBtn.classList.add('hidden');
+      renderVisualBoard();
+    };
+
+    if (vmSkipFlashBtn) {
+      vmSkipFlashBtn.onclick = enterVmRecall;
+    }
 
     vmState.side = side;
     vmState.targets = new Set(shufflePositions(totalCells).slice(0, targetCount));
@@ -5959,11 +5991,12 @@
       vmState.phase = 'reveal';
       playVisualCue('reveal');
       renderVisualBoard();
-
-      scheduleVisualTimer(() => {
-        vmState.phase = 'recall';
-        renderVisualBoard();
-      }, 1200);
+      if (isPractice && vmSkipFlashBtn) {
+        vmSkipFlashBtn.classList.remove('hidden');
+      }
+      if (!isUnlimited) {
+        scheduleVisualTimer(enterVmRecall, flashMs);
+      }
     }, 500);
   }
 
@@ -5983,7 +6016,7 @@
         playVisualCue('success');
         renderVisualBoard();
 
-        if (vmState.level > vmState.bestLevel) {
+        if (!prefs.vmPractice && vmState.level > vmState.bestLevel) {
           vmState.bestLevel = vmState.level;
           saveBest(STORAGE_KEYS.vmBest, vmState.bestLevel);
           updateVisualHud();
@@ -6035,19 +6068,20 @@
     vmState.phase = 'gameover';
 
     const finalLevel = vmState.level;
-    const percentile = computeVisualPercentile(finalLevel);
-    const isNewBest = finalLevel > vmState.bestLevel;
+    const isPractice = Boolean(prefs.vmPractice);
+    const percentile = isPractice ? null : computeVisualPercentile(finalLevel);
+    const isNewBest = !isPractice && finalLevel > vmState.bestLevel;
     if (isNewBest) {
       vmState.bestLevel = finalLevel;
       saveBest(STORAGE_KEYS.vmBest, vmState.bestLevel);
     }
-    recordTaskScore('visual', `Level ${finalLevel}`, percentile, finalLevel, false);
+    recordTaskScore('visual', isPractice ? `Level ${finalLevel} (Practice)` : `Level ${finalLevel}`, percentile, isPractice ? null : finalLevel, false);
 
     vmNewRecordBadge.classList.toggle('hidden', !isNewBest);
     vmResultsScore.textContent = `Level ${finalLevel}`;
-    vmResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
+    vmResultsPercentile.textContent = isPractice ? 'N/A' : `${percentile.toFixed(1)}%`;
     vmResultsBest.textContent = `Level ${vmState.bestLevel}`;
-    renderVisualStatsChart(finalLevel);
+    renderVisualStatsChart(isPractice ? null : finalLevel);
     showVisualScreen('results');
     vmPlayAgainBtn.focus();
   }
@@ -15271,6 +15305,20 @@
     document.getElementById('cfg-chimp-group-timer').classList.toggle('hidden', activeTask !== 'chimp');
     document.getElementById('cfg-chimp-group-grid').classList.toggle('hidden', activeTask !== 'chimp');
     document.getElementById('cfg-vm-group-level').classList.toggle('hidden', activeTask !== 'visual');
+    const cfgVmPracticeGroup = document.getElementById('cfg-vm-group-practice');
+    if (cfgVmPracticeGroup) cfgVmPracticeGroup.classList.toggle('hidden', activeTask !== 'visual');
+    const cfgVmTimeGroup = document.getElementById('cfg-vm-group-time');
+    if (cfgVmTimeGroup) cfgVmTimeGroup.classList.toggle('hidden', activeTask !== 'visual');
+    document.querySelectorAll('#cfg-vm-practice-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', (btn.dataset.vmPractice === 'on') === Boolean(draftPrefs.vmPractice));
+    });
+    const cfgVmTimeScale = document.getElementById('cfg-vm-time-scale');
+    const cfgVmTimeScaleVal = document.getElementById('cfg-vm-time-scale-val');
+    if (cfgVmTimeScale && cfgVmTimeScaleVal) {
+      const sv = draftPrefs.vmTimeScale === 0 ? 3.25 : draftPrefs.vmTimeScale;
+      cfgVmTimeScale.value = String(sv);
+      cfgVmTimeScaleVal.textContent = formatNmTimeScaleLabel(draftPrefs.vmTimeScale);
+    }
     document.getElementById('cfg-nm-group-level').classList.toggle('hidden', activeTask !== 'number');
     document.getElementById('cfg-nm-group-time').classList.toggle('hidden', activeTask !== 'number');
     document.getElementById('cfg-nm-group-practice').classList.toggle('hidden', activeTask !== 'number');
@@ -16170,6 +16218,25 @@
       });
     });
   });
+
+  document.querySelectorAll('#cfg-vm-practice-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      draftPrefs.vmPractice = btn.dataset.vmPractice === 'on';
+      document.querySelectorAll('#cfg-vm-practice-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+
+  const cfgVmTimeScaleEl = document.getElementById('cfg-vm-time-scale');
+  const cfgVmTimeScaleValEl = document.getElementById('cfg-vm-time-scale-val');
+  if (cfgVmTimeScaleEl && cfgVmTimeScaleValEl) {
+    cfgVmTimeScaleEl.addEventListener('input', () => {
+      const raw = Number(cfgVmTimeScaleEl.value);
+      draftPrefs.vmTimeScale = raw > 3 ? 0 : raw;
+      cfgVmTimeScaleValEl.textContent = formatNmTimeScaleLabel(draftPrefs.vmTimeScale);
+    });
+  }
 
   document.querySelectorAll('#cfg-strikes-group .choice-pill').forEach((btn) => {
     btn.addEventListener('click', () => {
