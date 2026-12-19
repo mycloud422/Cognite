@@ -945,10 +945,7 @@ body {
 }
 
 #sst-screen-play .sst-stop-badge {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
+  display: none !important;
 }
 
 .sst-arrow {
