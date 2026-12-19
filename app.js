@@ -16413,11 +16413,11 @@
     if (aimScreenPlay) aimScreenPlay.classList.remove('hidden');
     if (aimTarget) aimTarget.classList.remove('hidden');
     moveAimTarget();
-    aimState.startedAt = performance.now();
+    aimState.startedAt = 0;
   }
 
   function finishAimRun() {
-    const msPerTarget = (performance.now() - aimState.startedAt) / aimState.totalHits;
+    const msPerTarget = (performance.now() - aimState.startedAt) / Math.max(1, aimState.totalHits - 1);
     const roundedMs = Math.round(msPerTarget);
     aimState.phase = 'results';
     if (aimTarget) aimTarget.classList.add('hidden');
@@ -16462,6 +16462,9 @@
       }
       playChimpTone('pick', 7);
       aimState.hits += 1;
+      if (aimState.hits === 1) {
+        aimState.startedAt = performance.now();
+      }
       if (aimState.hits < aimState.totalHits) {
         if (aimRemainingNum) aimRemainingNum.textContent = String(aimState.totalHits - aimState.hits);
         moveAimTarget();
