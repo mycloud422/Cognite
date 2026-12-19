@@ -15654,7 +15654,7 @@
     const cfgVmPracticeGroup = document.getElementById('cfg-vm-group-practice');
     if (cfgVmPracticeGroup) cfgVmPracticeGroup.classList.toggle('hidden', activeTask !== 'visual');
     const cfgVmTimeGroup = document.getElementById('cfg-vm-group-time');
-    if (cfgVmTimeGroup) cfgVmTimeGroup.classList.toggle('hidden', activeTask !== 'visual');
+    if (cfgVmTimeGroup) cfgVmTimeGroup.classList.toggle('hidden', activeTask !== 'visual' || !draftPrefs.vmPractice);
     document.querySelectorAll('#cfg-vm-practice-group .choice-pill').forEach((btn) => {
       btn.classList.toggle('active', (btn.dataset.vmPractice === 'on') === Boolean(draftPrefs.vmPractice));
     });
@@ -16592,6 +16592,8 @@
       document.querySelectorAll('#cfg-vm-practice-group .choice-pill').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
+      const cfgVmTimeGroup = document.getElementById('cfg-vm-group-time');
+      if (cfgVmTimeGroup) cfgVmTimeGroup.classList.toggle('hidden', !draftPrefs.vmPractice);
     });
   });
 
