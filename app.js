@@ -3628,6 +3628,41 @@
     };
   }
 
+  function syncTaskBestFromSession(taskId) {
+    const saved = sessionScores[taskId];
+    if (!saved) return;
+    let bestNum = saved.bestNumeric !== null && saved.bestNumeric !== undefined && Number.isFinite(Number(saved.bestNumeric))
+      ? Number(saved.bestNumeric)
+      : NaN;
+    if (!Number.isFinite(bestNum) && typeof saved.best === 'string') {
+      const m = saved.best.match(/(-?\d+(?:\.\d+)?)/);
+      if (m) bestNum = parseFloat(m[1]);
+    }
+    if (!Number.isFinite(bestNum) || bestNum <= 0) return;
+
+    if (taskId === 'chimp' && typeof chimpState !== 'undefined') {
+      chimpState.bestScore = bestNum;
+      saveBest(STORAGE_KEYS.chimpBest, bestNum);
+    } else if (taskId === 'visual' && typeof vmState !== 'undefined') {
+      vmState.bestLevel = bestNum;
+      saveBest(STORAGE_KEYS.vmBest, bestNum);
+    } else if (taskId === 'number' && typeof nmState !== 'undefined') {
+      nmState.bestScore = bestNum;
+      saveBest(STORAGE_KEYS.nmBest, bestNum);
+    } else if (taskId === 'sequence' && typeof smState !== 'undefined') {
+      smState.bestScore = bestNum;
+      saveBest(STORAGE_KEYS.smBest, bestNum);
+    } else if (taskId === 'verbal' && typeof vbmState !== 'undefined') {
+      vbmState.bestScore = bestNum;
+      saveBest(STORAGE_KEYS.vbmBest, bestNum);
+    } else if (taskId === 'reaction' && typeof rtState !== 'undefined') {
+      rtState.bestMean = bestNum;
+      saveBest(STORAGE_KEYS.rtBest, bestNum);
+    } else if (taskId === 'aim') {
+      saveBest(STORAGE_KEYS.aimBest, bestNum);
+    }
+  }
+
   function importScoresFromCsvText(rawText) {
     const cleanText = rawText.replace(/^\uFEFF/, '');
     const rows = parseCsvRows(cleanText);
@@ -3718,6 +3753,7 @@
     touchedTasks.forEach((history, taskId) => {
       if (history.length > 0) {
         recomputeTaskScoreSummary(taskId, history);
+        syncTaskBestFromSession(taskId);
       }
     });
 
