@@ -20,6 +20,7 @@
   };
 
   const TASKS_CATALOG = [
+    { id: 'aim', name: 'Aim Trainer', tag: 'Visuomotor Speed' },
     { id: 'attentionalblink', name: 'Attentional Blink (RSVP)', tag: 'WM Consolidation' },
     { id: 'bart', name: 'Balloon Analogue Risk (BART)', tag: 'Risk & Salience Calibration' },
     { id: 'bimanual', name: 'Bimanual Dual-Cursor Tracking', tag: 'Interhemispheric Motor Inhibition' },
@@ -45,7 +46,6 @@
     { id: 'stroop', name: 'Stroop Test', tag: 'Cognitive Interference Control' },
     { id: 'taskswitching', name: 'Task-Switching', tag: 'Cognitive Flexibility' },
     { id: 'temporalreproduction', name: 'Temporal Reproduction', tag: 'Interval Timing & Internal Clock' },
-    { id: 'aim', name: 'Aim Trainer', tag: 'Visuomotor Speed' },
     { id: 'toweroflondon', name: 'Tower of London', tag: 'Strategic Executive Function' },
     { id: 'trailmaking', name: 'Trail Making A & B', tag: 'Visuomotor Flexibility' },
     { id: 'ufov', name: 'Useful Field of View (UFOV)', tag: 'Divided Visual Attention' },
