@@ -14663,7 +14663,7 @@
       ? '<div class="tr-log-empty">No trials recorded yet.</div>'
       : trState.records
         .map((r, idx) => {
-          const errColor = r.absErrPct <= 12 ? '#4ade80' : r.absErrPct <= 25 ? 'var(--accent-highlight)' : '#ff8082';
+          const errColor = r.absErrPct <= 12 ? '#4ade80' : r.absErrPct <= 25 ? '#fbbf24' : '#ff8082';
           const sign = r.signedBiasMs >= 0 ? '+' : '';
           return `
             <div class="tr-log-row">
