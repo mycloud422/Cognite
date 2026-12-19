@@ -2199,6 +2199,62 @@ body {
   color: var(--btn-gold-text);
 }
 
+.scores-csv-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.scores-csv-status {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.78);
+  min-height: 1.2em;
+}
+
+.scores-csv-status.is-error {
+  color: #ffb3b3;
+}
+
+.scores-csv-status.is-success {
+  color: #b7f5c9;
+}
+
+.scores-csv-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.scores-csv-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--text-pure);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: var(--ui-radius);
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.scores-csv-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.scores-csv-btn:active {
+  transform: translateY(1px);
+}
+
 .bm-workspace {
   width: 100%;
   text-align: left;

@@ -2062,6 +2062,10 @@
   const scoresBackBtn = document.getElementById('scores-back-btn');
   const scoresSortTaskBtn = document.getElementById('scores-sort-task');
   const scoresSortScoresBtn = document.getElementById('scores-sort-scores');
+  const scoresExportCsvBtn = document.getElementById('scores-export-csv-btn');
+  const scoresImportCsvBtn = document.getElementById('scores-import-csv-btn');
+  const scoresImportCsvInput = document.getElementById('scores-import-csv-input');
+  const scoresCsvStatus = document.getElementById('scores-csv-status');
   let scoresSortMode = 'recent'; // 'recent' | 'percentile' | 'default'
   const bmSvgContainer = document.getElementById('bm-svg-container');
   const bmCanvasSubtitle = document.getElementById('bm-canvas-subtitle');
@@ -3448,6 +3452,282 @@
   function updateScoresSortButtons() {
     if (scoresSortTaskBtn) scoresSortTaskBtn.classList.toggle('active', scoresSortMode === 'recent');
     if (scoresSortScoresBtn) scoresSortScoresBtn.classList.toggle('active', scoresSortMode === 'percentile');
+  }
+
+  let scoresCsvStatusTimer = null;
+  function setScoresCsvStatus(msg, type = '') {
+    if (!scoresCsvStatus) return;
+    scoresCsvStatus.textContent = msg;
+    scoresCsvStatus.classList.remove('is-error', 'is-success');
+    if (type === 'error') scoresCsvStatus.classList.add('is-error');
+    if (type === 'success') scoresCsvStatus.classList.add('is-success');
+    if (scoresCsvStatusTimer) clearTimeout(scoresCsvStatusTimer);
+    if (msg) {
+      scoresCsvStatusTimer = setTimeout(() => {
+        scoresCsvStatus.textContent = '';
+        scoresCsvStatus.classList.remove('is-error', 'is-success');
+      }, 6000);
+    }
+  }
+
+  function csvEscapeField(value) {
+    if (value === null || value === undefined) return '';
+    const str = String(value);
+    if (/[",\r\n]/.test(str)) {
+      return '"' + str.replace(/"/g, '""') + '"';
+    }
+    return str;
+  }
+
+  function parseCsvRows(text) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') {
+          if (text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field += ch;
+        }
+      } else {
+        if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === ',') {
+          row.push(field);
+          field = '';
+        } else if (ch === '\r') {
+          if (text[i + 1] === '\n') i++;
+          row.push(field);
+          field = '';
+          if (row.length > 1 || row[0] !== '') rows.push(row);
+          row = [];
+        } else if (ch === '\n') {
+          row.push(field);
+          field = '';
+          if (row.length > 1 || row[0] !== '') rows.push(row);
+          row = [];
+        } else {
+          field += ch;
+        }
+      }
+    }
+    if (field !== '' || row.length > 0) {
+      row.push(field);
+      if (row.length > 1 || row[0] !== '') rows.push(row);
+    }
+    return rows;
+  }
+
+  function exportScoresToCsv() {
+    const header = ['taskId', 'taskName', 'timestamp', 'isoDate', 'score', 'percentile', 'numericValue', 'lowerIsBetter', 'rating', 'detailsJson'];
+    const lines = [header.join(',')];
+    let count = 0;
+
+    TASKS_CATALOG.forEach((task) => {
+      const saved = sessionScores[task.id];
+      if (!saved) return;
+      const history = Array.isArray(saved.history) && saved.history.length > 0
+        ? saved.history
+        : ((saved.best || saved.latest || saved.score) ? [{
+            ts: saved.completedAt || Date.now(),
+            score: saved.latest || saved.best || saved.score || '',
+            percentile: (() => {
+              const p = parseFloat(saved.latestPercentile || saved.bestPercentile || saved.percentile);
+              return Number.isFinite(p) ? p : null;
+            })(),
+            numericValue: saved.bestNumeric ?? null,
+            lowerIsBetter: false,
+            rating: saved.latestRating ?? saved.bestRating ?? null,
+            details: []
+          }] : []);
+
+      history.forEach((entry) => {
+        const ts = Number.isFinite(Number(entry.ts)) ? Number(entry.ts) : '';
+        const isoDate = ts ? new Date(ts).toISOString() : '';
+        const detailsJson = Array.isArray(entry.details) && entry.details.length > 0 ? JSON.stringify(entry.details) : '';
+        const row = [
+          task.id,
+          task.name,
+          ts,
+          isoDate,
+          entry.score ?? '',
+          entry.percentile ?? '',
+          entry.numericValue ?? '',
+          entry.lowerIsBetter ? 'true' : 'false',
+          entry.rating ?? '',
+          detailsJson
+        ];
+        lines.push(row.map(csvEscapeField).join(','));
+        count++;
+      });
+    });
+
+    if (count === 0) {
+      setScoresCsvStatus('No scores to export yet.', 'error');
+      return;
+    }
+
+    const csvContent = lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const today = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `cognite-scores-${today}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setScoresCsvStatus(`Exported ${count} score ${count === 1 ? 'entry' : 'entries'} to CSV.`, 'success');
+  }
+
+  function recomputeTaskScoreSummary(taskId, history) {
+    const sorted = history.slice().sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    const latestItem = sorted[sorted.length - 1];
+    let bestItem = sorted[0];
+    for (const item of sorted) {
+      if (item.numericValue !== null && item.numericValue !== undefined && Number.isFinite(item.numericValue) &&
+          bestItem.numericValue !== null && bestItem.numericValue !== undefined && Number.isFinite(bestItem.numericValue)) {
+        const isBetter = item.lowerIsBetter
+          ? item.numericValue < bestItem.numericValue
+          : item.numericValue > bestItem.numericValue;
+        if (isBetter) bestItem = item;
+      } else if (item.percentile !== null && item.percentile !== undefined && Number.isFinite(item.percentile)) {
+        if (bestItem.percentile === null || bestItem.percentile === undefined || !Number.isFinite(bestItem.percentile) || item.percentile > bestItem.percentile) {
+          bestItem = item;
+        }
+      }
+    }
+    const ratings = sorted
+      .map((h) => (h.rating !== null && h.rating !== undefined && Number.isFinite(Number(h.rating)) ? Number(h.rating) : null))
+      .filter((r) => r !== null);
+    const bestRating = ratings.length > 0 ? Math.max(...ratings) : null;
+    const latestRating = latestItem.rating !== null && latestItem.rating !== undefined && Number.isFinite(Number(latestItem.rating))
+      ? Number(latestItem.rating)
+      : null;
+    const fmtPct = (v) => (v !== null && v !== undefined && Number.isFinite(v) ? `${Number(v).toFixed(1)}%` : 'N/A');
+
+    sessionScores[taskId] = {
+      best: bestItem.score || '—',
+      bestNumeric: bestItem.numericValue ?? null,
+      bestPercentile: fmtPct(bestItem.percentile),
+      latest: latestItem.score || '—',
+      latestPercentile: fmtPct(latestItem.percentile),
+      bestRating,
+      latestRating,
+      completedAt: latestItem.ts || Date.now(),
+      history: sorted
+    };
+  }
+
+  function importScoresFromCsvText(rawText) {
+    const cleanText = rawText.replace(/^\uFEFF/, '');
+    const rows = parseCsvRows(cleanText);
+    if (rows.length < 2) {
+      setScoresCsvStatus('CSV file is empty or missing score rows.', 'error');
+      return;
+    }
+
+    const header = rows[0].map((h) => h.trim().toLowerCase());
+    const idxTaskId = header.indexOf('taskid');
+    const idxScore = header.indexOf('score');
+    if (idxTaskId === -1 || idxScore === -1) {
+      setScoresCsvStatus('Invalid CSV header. Expected at least taskId and score columns.', 'error');
+      return;
+    }
+    const idxTs = header.indexOf('timestamp');
+    const idxIso = header.indexOf('isodate');
+    const idxPct = header.indexOf('percentile');
+    const idxNum = header.indexOf('numericvalue');
+    const idxLower = header.indexOf('lowerisbetter');
+    const idxRating = header.indexOf('rating');
+    const idxDetails = header.indexOf('detailsjson');
+
+    const validTaskIds = new Set(TASKS_CATALOG.map((t) => t.id));
+    let importedCount = 0;
+    let skippedDupes = 0;
+    const touchedTasks = new Map();
+
+    for (let i = 1; i < rows.length; i++) {
+      const cols = rows[i];
+      const taskId = (cols[idxTaskId] || '').trim();
+      const score = (cols[idxScore] || '').trim();
+      if (!taskId || !validTaskIds.has(taskId) || !score) continue;
+
+      let ts = idxTs !== -1 ? Number(cols[idxTs]) : NaN;
+      if (!Number.isFinite(ts) && idxIso !== -1 && cols[idxIso]) {
+        const parsed = Date.parse(cols[idxIso].trim());
+        if (Number.isFinite(parsed)) ts = parsed;
+      }
+      if (!Number.isFinite(ts)) ts = Date.now() + i;
+
+      const pctRaw = idxPct !== -1 ? parseFloat(cols[idxPct]) : NaN;
+      const percentile = Number.isFinite(pctRaw) ? Number(pctRaw.toFixed(1)) : null;
+
+      const numRaw = idxNum !== -1 ? parseFloat(cols[idxNum]) : NaN;
+      const numericValue = Number.isFinite(numRaw) ? numRaw : null;
+
+      const lowerIsBetter = idxLower !== -1 ? String(cols[idxLower]).trim().toLowerCase() === 'true' : false;
+
+      const ratingRaw = idxRating !== -1 ? parseFloat(cols[idxRating]) : NaN;
+      const rating = Number.isFinite(ratingRaw) ? Number(ratingRaw.toFixed(1)) : null;
+
+      let details = [];
+      if (idxDetails !== -1 && cols[idxDetails]) {
+        try {
+          const parsedDetails = JSON.parse(cols[idxDetails]);
+          if (Array.isArray(parsedDetails)) details = parsedDetails;
+        } catch (e) {}
+      }
+
+      if (!touchedTasks.has(taskId)) {
+        const existingHistory = Array.isArray(sessionScores[taskId]?.history)
+          ? sessionScores[taskId].history.slice()
+          : [];
+        touchedTasks.set(taskId, existingHistory);
+      }
+
+      const history = touchedTasks.get(taskId);
+      const isDupe = history.some((h) => h.ts === ts && h.score === score && (h.numericValue ?? null) === numericValue);
+      if (isDupe) {
+        skippedDupes++;
+        continue;
+      }
+
+      history.push({ ts, score, percentile, numericValue, lowerIsBetter, rating, details });
+      importedCount++;
+    }
+
+    if (importedCount === 0) {
+      if (skippedDupes > 0) {
+        setScoresCsvStatus(`All ${skippedDupes} entries were already imported.`, '');
+      } else {
+        setScoresCsvStatus('No valid score entries found in CSV.', 'error');
+      }
+      return;
+    }
+
+    touchedTasks.forEach((history, taskId) => {
+      if (history.length > 0) {
+        recomputeTaskScoreSummary(taskId, history);
+      }
+    });
+
+    try {
+      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+    } catch (e) {}
+
+    renderScoresTableRows();
+    const dupeNote = skippedDupes > 0 ? ` (${skippedDupes} duplicate${skippedDupes === 1 ? '' : 's'} skipped)` : '';
+    setScoresCsvStatus(`Imported ${importedCount} score ${importedCount === 1 ? 'entry' : 'entries'}${dupeNote}.`, 'success');
   }
 
   function renderScoresTableRows() {
@@ -15554,6 +15834,27 @@
     scoresSortScoresBtn.addEventListener('click', () => {
       scoresSortMode = scoresSortMode === 'percentile' ? 'default' : 'percentile';
       renderScoresTableRows();
+    });
+  }
+  if (scoresExportCsvBtn) {
+    scoresExportCsvBtn.addEventListener('click', exportScoresToCsv);
+  }
+  if (scoresImportCsvBtn && scoresImportCsvInput) {
+    scoresImportCsvBtn.addEventListener('click', () => {
+      scoresImportCsvInput.value = '';
+      scoresImportCsvInput.click();
+    });
+    scoresImportCsvInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        importScoresFromCsvText(String(reader.result || ''));
+      };
+      reader.onerror = () => {
+        setScoresCsvStatus('Failed to read the selected CSV file.', 'error');
+      };
+      reader.readAsText(file);
     });
   }
 

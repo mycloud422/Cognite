@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.3.2</span>
+        <span class="app-version-corner">v4.4.0</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -2487,6 +2487,28 @@
 
       <!-- Score Table View -->
       <div id="scores-table-view" style="width: 100%;">
+        <div class="scores-csv-toolbar">
+          <div class="scores-csv-status" id="scores-csv-status" role="status" aria-live="polite"></div>
+          <div class="scores-csv-actions">
+            <button type="button" class="scores-csv-btn" id="scores-export-csv-btn" title="Download all scores as CSV">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span>Export CSV</span>
+            </button>
+            <button type="button" class="scores-csv-btn" id="scores-import-csv-btn" title="Import scores from a CSV file">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+              <span>Import CSV</span>
+            </button>
+            <input type="file" id="scores-import-csv-input" accept=".csv,text/csv" style="display:none;">
+          </div>
+        </div>
         <div class="scores-table-card">
           <table class="scores-table">
             <thead>
