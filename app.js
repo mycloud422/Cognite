@@ -229,6 +229,9 @@
     nmMajorPractice: false,
     smStartLevel: 1,
     rtDelayMs: 18,
+    rtInputs: [{ id: 'default', name: 'Default', delayMs: 18 }],
+    rtActiveInputId: 'default',
+    rtShowStopwatch: false,
     fkMode: 'quick',
     fkPauseMs: 300,
     pcMode: 'quick',
@@ -740,6 +743,23 @@
       merged.nmMajorPractice = Boolean(merged.nmMajorPractice);
       merged.smStartLevel = Math.max(1, Math.min(50, Number(merged.smStartLevel) || 1));
       merged.rtDelayMs = Math.max(0, Math.min(150, Number(merged.rtDelayMs) ?? 18));
+      merged.rtShowStopwatch = Boolean(merged.rtShowStopwatch);
+      if (Array.isArray(merged.rtInputs) && merged.rtInputs.length > 0) {
+        merged.rtInputs = merged.rtInputs
+          .slice(0, 5)
+          .map((inp, idx) => ({
+            id: typeof inp?.id === 'string' && inp.id.trim() ? inp.id.trim() : `input_${idx + 1}`,
+            name: typeof inp?.name === 'string' && inp.name.trim() ? inp.name.trim().slice(0, 24) : `Input ${idx + 1}`,
+            delayMs: Math.max(0, Math.min(150, Math.round(Number(inp?.delayMs) || 0)))
+          }));
+      } else {
+        merged.rtInputs = [{ id: 'default', name: 'Default', delayMs: merged.rtDelayMs }];
+      }
+      if (!merged.rtInputs.some((inp) => inp.id === merged.rtActiveInputId)) {
+        merged.rtActiveInputId = merged.rtInputs[0].id;
+      }
+      const activeRtInp = merged.rtInputs.find((inp) => inp.id === merged.rtActiveInputId) || merged.rtInputs[0];
+      merged.rtDelayMs = activeRtInp.delayMs;
       merged.fkMode = merged.fkMode === 'full' ? 'full' : 'quick';
       merged.fkPauseMs = Math.max(0, Math.min(2000, Number(merged.fkPauseMs) ?? 300));
       merged.pcMode = merged.pcMode === 'full' ? 'full' : 'quick';
@@ -2556,6 +2576,15 @@
       clearTimeout(rtState.waitTimerId);
       rtState.waitTimerId = null;
     }
+    if (rtState.stopwatchRafId !== null && rtState.stopwatchRafId !== undefined) {
+      cancelAnimationFrame(rtState.stopwatchRafId);
+      rtState.stopwatchRafId = null;
+    }
+    const swEl = document.getElementById('rt-stopwatch');
+    if (swEl) {
+      swEl.classList.add('hidden');
+      swEl.textContent = '0 ms';
+    }
   }
 
   function clearFlankerTimers() {
@@ -4052,6 +4081,16 @@
         entry.details.forEach((d) => rows.push(d));
       }
 
+      const rtInputsList = taskId === 'reaction'
+        ? (Array.isArray(prefs.rtInputs) && prefs.rtInputs.length > 0
+            ? prefs.rtInputs
+            : [{ id: 'default', name: 'Default', delayMs: Math.max(0, Number(prefs.rtDelayMs) || 0) }])
+        : [];
+      const currentInputId = entry.inputId || (rtInputsList[0] && rtInputsList[0].id) || 'default';
+      const rtInputRowHtml = taskId === 'reaction'
+        ? `<div class="sh-detail-item"><span>Input Source</span><select class="sh-rt-input-select" id="sh-rt-input-select">${rtInputsList.map((inp) => `<option value="${inp.id}"${inp.id === currentInputId ? ' selected' : ''}>${inp.name} (−${inp.delayMs} ms)</option>`).join('')}</select></div>`
+        : '';
+
       shDetailCard.innerHTML = `
         <div class="sh-detail-head">
           <span class="sh-detail-title">Attempt #${idx + 1} of ${history.length}</span>
@@ -4066,9 +4105,17 @@
           </div>
         </div>
         <div class="sh-detail-grid">
+          ${rtInputRowHtml}
           ${rows.map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
         </div>
       `;
+
+      const rtInputSelect = shDetailCard.querySelector('#sh-rt-input-select');
+      if (rtInputSelect) {
+        rtInputSelect.addEventListener('change', (e) => {
+          updateReactionEntryInput(idx, e.target.value);
+        });
+      }
 
       const delRunBtn = shDetailCard.querySelector('.sh-delete-run-btn');
       if (delRunBtn) {
@@ -7061,6 +7108,23 @@
       rtPlayTitle.textContent = 'Click!';
       rtPlaySub.textContent = '';
       showReactionScreen('play');
+      const swEl = document.getElementById('rt-stopwatch');
+      if (swEl && prefs.rtShowStopwatch) {
+        swEl.textContent = '0 ms';
+        swEl.classList.remove('hidden');
+        const tickSw = () => {
+          if (rtState.phase !== 'go' || activeTask !== 'reaction') {
+            rtState.stopwatchRafId = null;
+            return;
+          }
+          const elapsed = Math.max(0, Math.round(performance.now() - rtState.goTimestamp));
+          swEl.textContent = `${elapsed} ms`;
+          rtState.stopwatchRafId = requestAnimationFrame(tickSw);
+        };
+        rtState.stopwatchRafId = requestAnimationFrame(tickSw);
+      } else if (swEl) {
+        swEl.classList.add('hidden');
+      }
     }, delayMs);
   }
 
@@ -7124,7 +7188,11 @@
     const sum = rtState.times.reduce((acc, v) => acc + v, 0);
     const rawMean = sum / rtState.times.length;
     const rawRounded = Math.round(rawMean);
-    const delayMs = Math.max(0, Number(prefs.rtDelayMs) || 0);
+    const activeInput = (Array.isArray(prefs.rtInputs) && prefs.rtInputs.find((i) => i.id === prefs.rtActiveInputId))
+      || (Array.isArray(prefs.rtInputs) && prefs.rtInputs[0])
+      || { id: 'default', name: 'Default', delayMs: Math.max(0, Number(prefs.rtDelayMs) || 0) };
+    const delayMs = Math.max(0, Math.min(150, Number(activeInput.delayMs) || 0));
+    prefs.rtDelayMs = delayMs;
     const adjustedTrueMean = Math.max(1, rawMean - delayMs);
     const adjustedRounded = Math.round(adjustedTrueMean);
     const percentile = computeReactionTimePercentile(adjustedRounded);
@@ -7181,11 +7249,98 @@
     }
 
     recordTaskScore('reaction', `${adjustedRounded} ms (${rawRounded} ms)`, percentile, adjustedTrueMean, true);
+    if (sessionScores.reaction && Array.isArray(sessionScores.reaction.history) && sessionScores.reaction.history.length > 0) {
+      const lastEntry = sessionScores.reaction.history[sessionScores.reaction.history.length - 1];
+      lastEntry.inputId = activeInput.id;
+      lastEntry.inputName = activeInput.name;
+      lastEntry.delayMs = delayMs;
+      lastEntry.rawMean = rawMean;
+      try {
+        localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+      } catch (e) {}
+    }
     saveTaskRunRating('reaction', rtRating);
     renderReactionStatsChart(adjustedRounded);
     showReactionScreen('results');
     captureTaskResultsDetails('reaction');
+    if (sessionScores.reaction && Array.isArray(sessionScores.reaction.history) && sessionScores.reaction.history.length > 0) {
+      const lastEntry = sessionScores.reaction.history[sessionScores.reaction.history.length - 1];
+      if (!Array.isArray(lastEntry.details)) lastEntry.details = [];
+      if (!lastEntry.details.some((d) => d && /input/i.test(d.label || ''))) {
+        lastEntry.details.push({ label: 'Input Source', value: `${activeInput.name} (−${delayMs} ms)` });
+        try {
+          localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+        } catch (e) {}
+      }
+    }
     rtPlayAgainBtn.focus();
+  }
+
+  function updateReactionEntryInput(idx, inputId) {
+    const saved = sessionScores.reaction;
+    if (!saved || !Array.isArray(saved.history) || idx < 0 || idx >= saved.history.length) return;
+    const inputs = Array.isArray(prefs.rtInputs) && prefs.rtInputs.length > 0
+      ? prefs.rtInputs
+      : [{ id: 'default', name: 'Default', delayMs: Math.max(0, Number(prefs.rtDelayMs) || 0) }];
+    const selected = inputs.find((i) => i.id === inputId) || inputs[0];
+    const delay = Math.max(0, Math.min(150, Number(selected.delayMs) || 0));
+
+    const history = saved.history.map((e) => ({
+      ...e,
+      details: Array.isArray(e.details) ? e.details.map((d) => ({ ...d })) : []
+    }));
+    const entry = history[idx];
+
+    let rawMs = Number(entry.rawMean);
+    if (!Number.isFinite(rawMs) && typeof entry.score === 'string') {
+      const parenMatch = entry.score.match(/\(\s*(\d+(?:\.\d+)?)\s*ms\s*\)/i);
+      if (parenMatch) rawMs = parseFloat(parenMatch[1]);
+    }
+    if (!Number.isFinite(rawMs) && Array.isArray(entry.details)) {
+      const rawDetail = entry.details.find((d) => d && /raw/i.test(d.label || ''));
+      if (rawDetail && typeof rawDetail.value === 'string') {
+        const valMatch = rawDetail.value.match(/(\d+(?:\.\d+)?)\s*ms/i);
+        if (valMatch) rawMs = parseFloat(valMatch[1]);
+      }
+    }
+    if (!Number.isFinite(rawMs) && entry.numericValue !== null && entry.numericValue !== undefined && Number.isFinite(Number(entry.numericValue))) {
+      rawMs = Number(entry.numericValue) + (Number.isFinite(Number(entry.delayMs)) ? Number(entry.delayMs) : Number(prefs.rtDelayMs) || 0);
+    }
+    if (!Number.isFinite(rawMs)) return;
+
+    const adjusted = Math.max(1, rawMs - delay);
+    const adjustedRounded = Math.round(adjusted);
+    const rawRounded = Math.round(rawMs);
+    const pct = Number(computeReactionTimePercentile(adjustedRounded).toFixed(1));
+
+    entry.score = `${adjustedRounded} ms (${rawRounded} ms)`;
+    entry.numericValue = adjusted;
+    entry.percentile = pct;
+    entry.lowerIsBetter = true;
+    entry.inputId = selected.id;
+    entry.inputName = selected.name;
+    entry.delayMs = delay;
+    entry.rawMean = rawMs;
+
+    let hasInputDetail = false;
+    entry.details.forEach((d) => {
+      if (d && /delay/i.test(d.label || '')) d.value = `−${delay} ms`;
+      if (d && /input/i.test(d.label || '')) {
+        d.value = `${selected.name} (−${delay} ms)`;
+        hasInputDetail = true;
+      }
+    });
+    if (!hasInputDetail) {
+      entry.details.push({ label: 'Input Source', value: `${selected.name} (−${delay} ms)` });
+    }
+
+    recomputeTaskScoreSummary('reaction', history);
+    syncTaskBestFromSession('reaction');
+    try {
+      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
+    } catch (e) {}
+    if (typeof renderScoresTableRows === 'function') renderScoresTableRows();
+    openScoreHistoryModal('reaction');
   }
 
   function recomputeReactionScoresForDelay(newDelayMs, prevDelayMs = 0) {
@@ -15804,10 +15959,84 @@
 
     cfgFkPause.value = String(draftPrefs.fkPauseMs);
     cfgFkPauseVal.textContent = `${draftPrefs.fkPauseMs} ms`;
-    if (cfgRtDelay && cfgRtDelayVal) {
-      cfgRtDelay.value = String(draftPrefs.rtDelayMs);
-      cfgRtDelayVal.textContent = `${draftPrefs.rtDelayMs} ms`;
+    function renderDraftRtInputs() {
+      const listEl = document.getElementById('cfg-rt-inputs-list');
+      const countEl = document.getElementById('cfg-rt-inputs-count');
+      const addBtn = document.getElementById('cfg-rt-add-input-btn');
+      if (!listEl) return;
+      if (!Array.isArray(draftPrefs.rtInputs) || draftPrefs.rtInputs.length === 0) {
+        draftPrefs.rtInputs = [{ id: 'default', name: 'Default', delayMs: Math.max(0, Number(draftPrefs.rtDelayMs) || 18) }];
+      }
+      if (!draftPrefs.rtInputs.some((i) => i.id === draftPrefs.rtActiveInputId)) {
+        draftPrefs.rtActiveInputId = draftPrefs.rtInputs[0].id;
+      }
+      const activeInp = draftPrefs.rtInputs.find((i) => i.id === draftPrefs.rtActiveInputId) || draftPrefs.rtInputs[0];
+      draftPrefs.rtDelayMs = Math.max(0, Math.min(150, Number(activeInp.delayMs) || 0));
+
+      if (countEl) countEl.textContent = `${draftPrefs.rtInputs.length} / 5`;
+      if (addBtn) addBtn.disabled = draftPrefs.rtInputs.length >= 5;
+
+      listEl.innerHTML = '';
+      draftPrefs.rtInputs.forEach((inp, idx) => {
+        const isActive = inp.id === draftPrefs.rtActiveInputId;
+        const row = document.createElement('div');
+        row.className = `rt-input-row${isActive ? ' is-active' : ''}`;
+        row.innerHTML = `
+          <input type="radio" name="rt-active-input" class="rt-input-radio" ${isActive ? 'checked' : ''} title="Set active input source" />
+          <input type="text" class="rt-input-name" value="${String(inp.name || '').replace(/"/g, '&quot;')}" maxlength="24" placeholder="Input name" />
+          <input type="number" class="rt-input-delay" min="0" max="150" step="1" value="${Math.max(0, Math.min(150, Math.round(Number(inp.delayMs) || 0)))}" title="Delay in ms (0–150)" />
+          <button type="button" class="rt-input-del-btn" ${draftPrefs.rtInputs.length <= 1 ? 'disabled' : ''} title="Remove input source" aria-label="Remove input source">×</button>
+        `;
+        row.querySelector('.rt-input-radio').addEventListener('change', () => {
+          draftPrefs.rtActiveInputId = inp.id;
+          draftPrefs.rtDelayMs = Math.max(0, Math.min(150, Number(inp.delayMs) || 0));
+          renderDraftRtInputs();
+        });
+        row.querySelector('.rt-input-name').addEventListener('input', (e) => {
+          inp.name = e.target.value.slice(0, 24);
+        });
+        row.querySelector('.rt-input-delay').addEventListener('input', (e) => {
+          const v = Math.max(0, Math.min(150, Math.round(Number(e.target.value) || 0)));
+          inp.delayMs = v;
+          if (draftPrefs.rtActiveInputId === inp.id) draftPrefs.rtDelayMs = v;
+        });
+        row.querySelector('.rt-input-del-btn').addEventListener('click', () => {
+          if (draftPrefs.rtInputs.length <= 1) return;
+          draftPrefs.rtInputs.splice(idx, 1);
+          if (draftPrefs.rtActiveInputId === inp.id) {
+            draftPrefs.rtActiveInputId = draftPrefs.rtInputs[0].id;
+          }
+          renderDraftRtInputs();
+        });
+        listEl.appendChild(row);
+      });
     }
+    renderDraftRtInputs();
+    const cfgRtAddInputBtn = document.getElementById('cfg-rt-add-input-btn');
+    if (cfgRtAddInputBtn && !cfgRtAddInputBtn.dataset.bound) {
+      cfgRtAddInputBtn.dataset.bound = '1';
+      cfgRtAddInputBtn.addEventListener('click', () => {
+        if (!Array.isArray(draftPrefs.rtInputs)) draftPrefs.rtInputs = [];
+        if (draftPrefs.rtInputs.length >= 5) return;
+        const newId = `input_${Date.now().toString(36)}_${draftPrefs.rtInputs.length + 1}`;
+        draftPrefs.rtInputs.push({ id: newId, name: `Input ${draftPrefs.rtInputs.length + 1}`, delayMs: 18 });
+        draftPrefs.rtActiveInputId = newId;
+        draftPrefs.rtDelayMs = 18;
+        renderDraftRtInputs();
+      });
+    }
+    document.querySelectorAll('#cfg-rt-stopwatch-group .choice-pill').forEach((btn) => {
+      btn.classList.toggle('active', (btn.dataset.rtStopwatch === 'on') === Boolean(draftPrefs.rtShowStopwatch));
+      if (!btn.dataset.bound) {
+        btn.dataset.bound = '1';
+        btn.addEventListener('click', () => {
+          draftPrefs.rtShowStopwatch = btn.dataset.rtStopwatch === 'on';
+          document.querySelectorAll('#cfg-rt-stopwatch-group .choice-pill').forEach((b) => {
+            b.classList.toggle('active', b === btn);
+          });
+        });
+      }
+    });
     syncFkModeUI(draftPrefs.fkMode);
     syncPcModeUI(draftPrefs.pcMode);
     syncSstModeUI(draftPrefs.sstMode);

@@ -4872,3 +4872,126 @@ body[data-theme="emerald"] .sm-cell {
 .aim-target.hidden {
   display: none;
 }
+
+/* Reaction Time Live Millisecond Stopwatch */
+.rt-stopwatch {
+  margin-top: 10px;
+  font-size: clamp(1.9rem, 4.5vw, 2.7rem);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.96);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Reaction Time Input Delay Profiles (Customize Drawer) */
+.rt-inputs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.rt-input-row {
+  display: grid;
+  grid-template-columns: auto 1fr 64px auto;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.rt-input-row.is-active {
+  border-color: var(--accent-highlight);
+  background: rgba(56, 189, 248, 0.1);
+}
+
+.rt-input-radio {
+  accent-color: var(--accent-highlight);
+  cursor: pointer;
+}
+
+.rt-input-name,
+.rt-input-delay {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  color: var(--text-pure);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 4px 7px;
+  min-width: 0;
+}
+
+.rt-input-delay {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.rt-input-del-btn {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  font-size: 0.9rem;
+  line-height: 1;
+}
+
+.rt-input-del-btn:hover:not(:disabled) {
+  color: #ffb3b3;
+  border-color: rgba(255, 100, 100, 0.45);
+  background: rgba(255, 77, 79, 0.14);
+}
+
+.rt-input-del-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.rt-add-input-btn {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px dashed rgba(255, 255, 255, 0.24);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.86);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 7px 10px;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease;
+}
+
+.rt-add-input-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.4);
+}
+
+.rt-add-input-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.sh-rt-input-select {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  color: var(--text-pure);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 6px;
+  cursor: pointer;
+  max-width: 100%;
+}

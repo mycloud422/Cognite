@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="cognite-logo.svg?v=20261219o" />
   <link rel="apple-touch-icon" href="cognite-logo.png?v=20261219u" />
-  <link rel="stylesheet" href="styles.css?v=20261220f" />
+  <link rel="stylesheet" href="styles.css?v=20261220j" />
 </head>
 <body>
 
@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.6.2</span>
+        <span class="app-version-corner">v4.7.0</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -653,6 +653,7 @@
       <div class="rt-icon" id="rt-play-icon" aria-hidden="true"></div>
       <h2 class="hero-title" id="rt-play-title">Wait for green</h2>
       <p class="hero-sub" id="rt-play-sub"></p>
+      <div class="rt-stopwatch hidden" id="rt-stopwatch" aria-hidden="true">0 ms</div>
     </section>
 
     <section class="center-screen hidden" id="rt-screen-results" aria-label="Reaction Time Results">
@@ -3190,13 +3191,22 @@
         <input type="range" id="cfg-sm-start-level" class="range-slider" min="1" max="30" value="1" />
       </div>
 
-      <!-- Reaction Time Device Latency Delay -->
+      <!-- Reaction Time Input Delay Profiles (up to 5) & Stopwatch -->
       <div class="setting-group" id="cfg-rt-group-delay">
         <div class="setting-label-row">
-          <label for="cfg-rt-delay">Device Latency Delay (ms)</label>
-          <span class="setting-val-tag" id="cfg-rt-delay-val">18 ms</span>
+          <span>Input Delay</span>
+          <span class="setting-val-tag" id="cfg-rt-inputs-count">1 / 5</span>
         </div>
-        <input type="range" id="cfg-rt-delay" class="range-slider" min="0" max="150" step="1" value="18" />
+        <div class="rt-inputs-list" id="cfg-rt-inputs-list"></div>
+        <button type="button" class="rt-add-input-btn" id="cfg-rt-add-input-btn">+ Add Input Source</button>
+
+        <div class="setting-label-row" style="margin-top: 14px;">
+          <span>Green Screen Stopwatch (ms)</span>
+        </div>
+        <div class="pill-group" id="cfg-rt-stopwatch-group">
+          <button type="button" class="choice-pill active" data-rt-stopwatch="off">Off</button>
+          <button type="button" class="choice-pill" data-rt-stopwatch="on">On</button>
+        </div>
       </div>
 
       <!-- Flanker Task Run Mode -->
@@ -3430,6 +3440,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261220i"></script>
+  <script src="app.js?v=20261220j"></script>
 </body>
 </html>
