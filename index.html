@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.8.0</span>
+        <span class="app-version-corner">v4.8.1</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -1942,11 +1942,11 @@
 
       <div class="se-stage-box" id="se-stage-box" aria-live="off">
         <div class="fk-fixation" id="se-fixation">+</div>
-        <canvas class="se-canvas hidden" id="se-dot-canvas" width="440" height="320" aria-label="Dot array"></canvas>
-        <canvas class="se-canvas hidden" id="se-mask-canvas" width="440" height="320" aria-hidden="true"></canvas>
+        <div class="se-dot-layer" id="se-dot-layer" aria-label="Dot array"></div>
+        <div class="se-mask-layer" id="se-mask-layer" aria-hidden="true"></div>
       </div>
 
-      <div class="se-input-wrap hidden" id="se-input-wrap">
+      <div class="se-input-wrap" id="se-input-wrap" style="visibility: hidden;">
         <div class="stat-kicker" id="se-prompt-kicker" style="margin-bottom: 8px;">HOW MANY DOTS?</div>
         <form class="se-input-form" id="se-input-form" autocomplete="off">
           <input

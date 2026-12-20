@@ -1920,8 +1920,8 @@
   const seModePill = document.getElementById('se-mode-pill');
   const seMissPill = document.getElementById('se-miss-pill');
   const seFixation = document.getElementById('se-fixation');
-  const seDotCanvas = document.getElementById('se-dot-canvas');
-  const seMaskCanvas = document.getElementById('se-mask-canvas');
+  const seDotLayer = document.getElementById('se-dot-layer');
+  const seMaskLayer = document.getElementById('se-mask-layer');
   const seInputWrap = document.getElementById('se-input-wrap');
   const seInputForm = document.getElementById('se-input-form');
   const seAnswerInput = document.getElementById('se-answer-input');
@@ -13265,37 +13265,27 @@
     if (seMissPill) seMissPill.textContent = `${seState.misses} / ${SE_MAX_MISSES}`;
   }
 
-  function drawSeMask() {
-    if (!seMaskCanvas) return;
-    const ctx = seMaskCanvas.getContext('2d');
-    const w = seMaskCanvas.width;
-    const h = seMaskCanvas.height;
-    ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, w, h);
-    const cell = 8;
-    for (let y = 0; y < h; y += cell) {
-      for (let x = 0; x < w; x += cell) {
-        const v = Math.floor(45 + Math.random() * 140);
-        ctx.fillStyle = `rgb(${v},${v},${Math.min(255, v + 12)})`;
-        ctx.fillRect(x, y, cell - 1, cell - 1);
-      }
-    }
-  }
-
   function drawSeDots(count) {
-    if (!seDotCanvas) return;
-    const ctx = seDotCanvas.getContext('2d');
-    const canvasW = seDotCanvas.width;
-    const canvasH = seDotCanvas.height;
-    ctx.clearRect(0, 0, canvasW, canvasH);
+    if (!seDotLayer) return;
+    const stageW = 460;
+    const stageH = 340;
+    seDotLayer.innerHTML = '';
 
     // Anti-cheat: vary bounding area across trials so surface area / density cues are unreliable
     const areaScale = 0.62 + Math.random() * 0.34;
-    const boxW = Math.round(canvasW * areaScale);
-    const boxH = Math.round(canvasH * areaScale);
-    const offsetX = Math.round((canvasW - boxW) * (0.2 + Math.random() * 0.6));
-    const offsetY = Math.round((canvasH - boxH) * (0.2 + Math.random() * 0.6));
+    const boxW = Math.round(stageW * areaScale);
+    const boxH = Math.round(stageH * areaScale);
+    const offsetX = Math.round((stageW - boxW) * (0.2 + Math.random() * 0.6));
+    const offsetY = Math.round((stageH - boxH) * (0.2 + Math.random() * 0.6));
+
+    // Subtle bounding box frame
+    const boundsEl = document.createElement('div');
+    boundsEl.className = 'se-dot-bounds';
+    boundsEl.style.left = `${offsetX}px`;
+    boundsEl.style.top = `${offsetY}px`;
+    boundsEl.style.width = `${boxW}px`;
+    boundsEl.style.height = `${boxH}px`;
+    seDotLayer.appendChild(boundsEl);
 
     // Scale base radius slightly when N is high so placement always succeeds cleanly
     const baseR = count <= 10 ? 9 : count <= 18 ? 7.5 : 6.2;
@@ -13335,29 +13325,28 @@
       }
     }
 
-    // Subtle bounding box frame
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(offsetX, offsetY, boxW, boxH);
-
-    // Draw solid circles
-    ctx.fillStyle = '#f8fafc';
+    const frag = document.createDocumentFragment();
     for (let i = 0; i < dots.length; i++) {
       const d = dots[i];
-      ctx.beginPath();
-      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
-      ctx.fill();
+      const dotEl = document.createElement('div');
+      dotEl.className = 'se-dot';
+      dotEl.style.left = `${d.x}px`;
+      dotEl.style.top = `${d.y}px`;
+      dotEl.style.width = `${d.r * 2}px`;
+      dotEl.style.height = `${d.r * 2}px`;
+      frag.appendChild(dotEl);
     }
+    seDotLayer.appendChild(frag);
   }
 
   function showSePrompt() {
     seState.phase = 'respond';
-    if (seMaskCanvas) seMaskCanvas.classList.add('hidden');
-    if (seInputWrap) seInputWrap.classList.remove('hidden');
+    if (seMaskLayer) seMaskLayer.classList.remove('is-visible');
+    if (seInputWrap) seInputWrap.style.visibility = 'visible';
     if (seAnswerInput) {
       seAnswerInput.value = '';
       seAnswerInput.disabled = false;
-      seAnswerInput.focus();
+      seAnswerInput.focus({ preventScroll: true });
     }
     if (seFeedbackLine) {
       seFeedbackLine.textContent = '';
@@ -13372,24 +13361,23 @@
 
     const modeCfg = SE_MODES[seState.mode];
     seState.phase = 'fixation';
-    if (seFixation) seFixation.classList.remove('hidden');
-    if (seDotCanvas) seDotCanvas.classList.add('hidden');
-    if (seMaskCanvas) seMaskCanvas.classList.add('hidden');
-    if (seInputWrap) seInputWrap.classList.add('hidden');
+    if (seFixation) seFixation.style.visibility = 'visible';
+    if (seDotLayer) seDotLayer.classList.remove('is-visible');
+    if (seMaskLayer) seMaskLayer.classList.remove('is-visible');
+    if (seInputWrap) seInputWrap.style.visibility = 'hidden';
     if (seFeedbackLine) {
       seFeedbackLine.textContent = '';
       seFeedbackLine.className = 'se-feedback-line';
     }
 
-    // Pre-draw dots & mask offscreen so flash onset is instantaneous
+    // Pre-build raw dot elements before flash onset so display is instantaneous
     drawSeDots(seState.currentN);
-    drawSeMask();
 
     seState.timerId = setTimeout(() => {
       if (activeTask !== 'subitizing' || seState.phase !== 'fixation') return;
       seState.phase = 'flash';
-      if (seFixation) seFixation.classList.add('hidden');
-      if (seDotCanvas) seDotCanvas.classList.remove('hidden');
+      if (seFixation) seFixation.style.visibility = 'hidden';
+      if (seDotLayer) seDotLayer.classList.add('is-visible');
 
       seState.rafId = requestAnimationFrame((onsetTs) => {
         seState.paintOnsetMs = performance.now();
@@ -13404,8 +13392,8 @@
           if (activeTask !== 'subitizing' || seState.phase !== 'flash') return;
           if (nowTs - onsetTs >= modeCfg.exposureMs) {
             seState.phase = 'mask';
-            if (seDotCanvas) seDotCanvas.classList.add('hidden');
-            if (seMaskCanvas) seMaskCanvas.classList.remove('hidden');
+            if (seDotLayer) seDotLayer.classList.remove('is-visible');
+            if (seMaskLayer) seMaskLayer.classList.add('is-visible');
 
             const maskStart = nowTs;
             const tickMask = (mTs) => {
@@ -13496,7 +13484,7 @@
     seState.phase = 'feedback';
 
     if (seAnswerInput) seAnswerInput.disabled = true;
-    if (seDotCanvas) seDotCanvas.classList.add('hidden');
+    if (seDotLayer) seDotLayer.classList.remove('is-visible');
 
     if (correct) {
       playChimpTone('correct');
