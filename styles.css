@@ -5015,3 +5015,131 @@ body[data-theme="emerald"] .sm-cell {
   cursor: pointer;
   max-width: 100%;
 }
+
+/* =========================================================
+   SUBITIZING & ENUMERATION
+   ========================================================= */
+.se-mode-selector {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto 18px;
+}
+
+@media (max-width: 600px) {
+  .se-mode-selector {
+    grid-template-columns: 1fr;
+  }
+}
+
+.se-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-pure);
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.12s ease;
+}
+
+.se-mode-btn:hover {
+  border-color: rgba(255, 209, 84, 0.65);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.se-mode-btn.active {
+  border-color: var(--accent-highlight);
+  background: rgba(255, 209, 84, 0.14);
+}
+
+.se-mode-title {
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+
+.se-mode-sub {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.se-stage-box {
+  position: relative;
+  width: 100%;
+  max-width: 460px;
+  height: 340px;
+  margin: 8px auto 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.se-canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.se-input-wrap {
+  width: 100%;
+  max-width: 360px;
+  margin: 4px auto 0;
+  text-align: center;
+}
+
+.se-input-form {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  align-items: center;
+}
+
+.se-answer-input {
+  width: 110px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.42);
+  color: var(--text-pure);
+  font-family: inherit;
+  font-size: 1.35rem;
+  font-weight: 700;
+  text-align: center;
+  outline: none;
+}
+
+.se-answer-input:focus {
+  border-color: var(--accent-highlight);
+}
+
+.se-submit-btn {
+  padding: 11px 22px;
+  font-size: 0.98rem;
+}
+
+.se-feedback-line {
+  min-height: 22px;
+  margin-top: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.se-feedback-line.is-correct {
+  color: #4ade80;
+}
+
+.se-feedback-line.is-wrong {
+  color: #f87171;
+}

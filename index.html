@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/svg+xml" href="cognite-logo.svg?v=20261219o" />
-  <link rel="apple-touch-icon" href="cognite-logo.png?v=20261219u" />
+  <link rel="apple-touch-icon" href="cognite-logo.png?v=20261220a" />
   <link rel="stylesheet" href="styles.css?v=20261220l" />
 </head>
 <body>
@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.7.6</span>
+        <span class="app-version-corner">v4.8.0</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -1897,6 +1897,113 @@
     </section>
 
     <!-- =========================================================
+         SUBITIZING & ENUMERATION SCREENS
+         ========================================================= -->
+    <section class="center-screen hidden" id="se-screen-start" style="max-width: 680px;" aria-label="Subitizing and Enumeration Start Screen">
+      <div class="hero-icon-number" style="font-size: 2rem; gap: 10px;" aria-hidden="true">
+        <svg width="56" height="48" viewBox="0 0 60 52" fill="none">
+          <circle cx="16" cy="18" r="5" fill="#ffd154"/>
+          <circle cx="33" cy="13" r="4" fill="#ffffff"/>
+          <circle cx="44" cy="27" r="5.5" fill="#ffffff"/>
+          <circle cx="24" cy="34" r="4.5" fill="#ffd154"/>
+          <circle cx="12" cy="38" r="3.5" fill="#ffffff"/>
+        </svg>
+      </div>
+      <h1 class="hero-title">Subitizing &amp; Enumeration</h1>
+      <p class="hero-sub" style="margin-bottom: 14px; max-width: 580px;">
+        A group of dots will flash briefly on screen. Type the exact count using your keyboard and press <strong>Enter</strong> to submit. Dot sizes and bounding area vary each trial so you must count rather than estimate surface area.
+      </p>
+
+      <div class="se-mode-selector" id="se-mode-selector" role="radiogroup" aria-label="Task mode">
+        <button type="button" class="se-mode-btn active" data-mode="standard" aria-checked="true">
+          <span class="se-mode-title">Standard Flash</span>
+          <span class="se-mode-sub">250 ms exposure · Staircase</span>
+        </button>
+        <button type="button" class="se-mode-btn" data-mode="speed" aria-checked="false">
+          <span class="se-mode-title">Speed Flash</span>
+          <span class="se-mode-sub">150 ms exposure · Harder limit</span>
+        </button>
+        <button type="button" class="se-mode-btn" data-mode="untimed" aria-checked="false">
+          <span class="se-mode-title">Untimed Count</span>
+          <span class="se-mode-sub">No flash limit · Measures ms/item</span>
+        </button>
+      </div>
+
+      <div class="tmt-pill" style="margin-bottom: 18px;">Norms: <strong>N/A</strong> (Experimental / Unnormed Task)</div>
+      <button type="button" class="btn-cta" id="se-start-btn">Start Test</button>
+    </section>
+
+    <section class="center-screen hidden" id="se-screen-play" style="max-width: 680px;" aria-label="Subitizing and Enumeration Trial">
+      <div class="tmt-topbar" style="max-width: 520px; margin-bottom: 8px;">
+        <span class="tmt-pill" id="se-trial-pill">Trial 1 / 18</span>
+        <span class="tmt-pill">Mode: <strong id="se-mode-pill" style="color:var(--accent-highlight);">250 ms</strong></span>
+        <span class="tmt-pill">Misses: <strong id="se-miss-pill">0 / 3</strong></span>
+      </div>
+
+      <div class="se-stage-box" id="se-stage-box" aria-live="off">
+        <div class="fk-fixation" id="se-fixation">+</div>
+        <canvas class="se-canvas hidden" id="se-dot-canvas" width="440" height="320" aria-label="Dot array"></canvas>
+        <canvas class="se-canvas hidden" id="se-mask-canvas" width="440" height="320" aria-hidden="true"></canvas>
+      </div>
+
+      <div class="se-input-wrap hidden" id="se-input-wrap">
+        <div class="stat-kicker" id="se-prompt-kicker" style="margin-bottom: 8px;">HOW MANY DOTS?</div>
+        <form class="se-input-form" id="se-input-form" autocomplete="off">
+          <input
+            type="number"
+            id="se-answer-input"
+            class="se-answer-input"
+            min="1"
+            max="50"
+            inputmode="numeric"
+            placeholder="#"
+            aria-label="Enter dot count"
+          />
+          <button type="submit" class="btn-cta se-submit-btn" id="se-submit-btn">Submit</button>
+        </form>
+        <div class="se-feedback-line" id="se-feedback-line"></div>
+      </div>
+    </section>
+
+    <section class="center-screen hidden" id="se-screen-results" style="max-width: 680px;" aria-label="Subitizing and Enumeration Results">
+      <h2 class="hero-title" style="font-size: clamp(1.85rem, 4vw, 2.5rem); margin-bottom: 12px;">Run Complete</h2>
+
+      <div class="results-meta" style="margin-bottom: 14px;">
+        <div class="meta-block">
+          <div class="meta-label">Max Exact Span</div>
+          <div class="meta-val" id="se-res-span">4</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Exact Accuracy</div>
+          <div class="meta-val" id="se-res-accuracy">0.0%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Norms / Percentile</div>
+          <div class="meta-val" id="se-res-percentile" style="font-size: 1.05rem;">N/A</div>
+        </div>
+      </div>
+
+      <div class="fk-results-grid" style="max-width: 580px; margin-bottom: 16px;">
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Performance Summary</div>
+          <div class="fk-stat-line"><span>Mode</span><strong id="se-res-mode">Standard Flash (250 ms)</strong></div>
+          <div class="fk-stat-line"><span>Mean Error % (N &ge; 5)</span><strong id="se-res-weber">N/A</strong></div>
+          <div class="fk-stat-line"><span>Trials Completed</span><strong id="se-res-trials">0</strong></div>
+        </div>
+        <div class="fk-stat-card">
+          <div class="fk-stat-card-title">Subitizing vs. Enumeration RT</div>
+          <div class="fk-stat-line"><span>Subitizing (N &le; 4)</span><strong id="se-res-rt-sub">N/A</strong></div>
+          <div class="fk-stat-line"><span>Enumeration (N &ge; 5)</span><strong id="se-res-rt-enum">N/A</strong></div>
+          <div class="fk-stat-line"><span>Norms Status</span><strong>Experimental / Unnormed</strong></div>
+        </div>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn-cta" id="se-run-again-btn">Run Again</button>
+      </div>
+    </section>
+
+    <!-- =========================================================
          TOWER OF LONDON SCREENS
          ========================================================= -->
     <section class="center-screen hidden" id="tol-screen-start" style="max-width: 640px;" aria-label="Tower of London Start Screen">
@@ -2966,6 +3073,27 @@
         <p>Developed by Vickers et al. (1972) and widely researched by Deary &amp; Stough (1996), <strong>Inspection Time (IT)</strong> measures pure visual perceptual intake speed, completely free of motor reaction-time confounds.</p>
         <p>A Pi-shaped stimulus is flashed for a brief adaptive duration (12–240 ms) and immediately overwritten by a backward pattern mask, interrupting iconic memory in <strong>early visual cortex (V1–V4)</strong> and <strong>superior parietal cortex (SPL)</strong>.</p>
         <p>Adult inspection time thresholds average around <strong>M = 58 ms</strong> (<strong>SD = 22 ms</strong>), with lower thresholds indicating faster perceptual encoding.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Static Bottom Statistics & About Section (Subitizing & Enumeration) -->
+  <section class="info-section hidden" id="se-info-section" aria-label="Subitizing and Enumeration Statistics and Rules">
+    <div class="info-grid">
+      <div class="info-card">
+        <h2 class="info-card-title">Statistics (Max Exact Span)</h2>
+        <p style="color: var(--text-secondary); margin: 0 0 8px;">
+          <strong>Norms / Percentile:</strong> N/A (Experimental / Unnormed Task)
+        </p>
+        <p style="color: var(--text-secondary); font-size: 0.92rem; margin: 0;">
+          No standardized clinical population norms exist for this exact brief-flash adaptive staircase paradigm, so percentiles are intentionally omitted.
+        </p>
+      </div>
+      <div class="info-card">
+        <h2 class="info-card-title">About the test</h2>
+        <p><strong>Subitizing &amp; Enumeration</strong> measures how rapidly and accurately you can quantify visual arrays across two distinct cognitive regimes:</p>
+        <p><strong>Subitizing (1–4 items):</strong> Nearly instantaneous, parallel exact counting (~<strong>40–100 ms/item</strong>) with very low error rates, even under brief 150–250 ms backward-masked flashes.</p>
+        <p><strong>Serial Enumeration (5+ items):</strong> Effortful, sequential counting (~<strong>250–350 ms/item</strong>) that depends on working memory and spatial attention. Under brief flashes where serial counting is cut off, observers fall back on the approximate number system (measured here by Weber-style Mean Error %).</p>
       </div>
     </div>
   </section>

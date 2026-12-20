@@ -44,6 +44,7 @@
     { id: 'shepardmetzler', name: 'Shepard-Metzler 3D Rotation', tag: '3D Visuospatial Transformation' },
     { id: 'stopsignal', name: 'Stop-Signal Task', tag: 'Motor Inhibitory Control' },
     { id: 'stroop', name: 'Stroop Test', tag: 'Cognitive Interference Control' },
+    { id: 'subitizing', name: 'Subitizing & Enumeration', tag: 'Rapid Visual Counting' },
     { id: 'taskswitching', name: 'Task-Switching', tag: 'Cognitive Flexibility' },
     { id: 'temporalreproduction', name: 'Temporal Reproduction', tag: 'Interval Timing & Internal Clock' },
     { id: 'toweroflondon', name: 'Tower of London', tag: 'Strategic Executive Function' },
@@ -1910,6 +1911,33 @@
   const itInfoSection = document.getElementById('it-info-section');
   const itStatsChart = document.getElementById('it-stats-chart');
 
+  // Subitizing & Enumeration Elements
+  const seScreenStart = document.getElementById('se-screen-start');
+  const seStartBtn = document.getElementById('se-start-btn');
+  const seModeSelector = document.getElementById('se-mode-selector');
+  const seScreenPlay = document.getElementById('se-screen-play');
+  const seTrialPill = document.getElementById('se-trial-pill');
+  const seModePill = document.getElementById('se-mode-pill');
+  const seMissPill = document.getElementById('se-miss-pill');
+  const seFixation = document.getElementById('se-fixation');
+  const seDotCanvas = document.getElementById('se-dot-canvas');
+  const seMaskCanvas = document.getElementById('se-mask-canvas');
+  const seInputWrap = document.getElementById('se-input-wrap');
+  const seInputForm = document.getElementById('se-input-form');
+  const seAnswerInput = document.getElementById('se-answer-input');
+  const seFeedbackLine = document.getElementById('se-feedback-line');
+  const seScreenResults = document.getElementById('se-screen-results');
+  const seResSpan = document.getElementById('se-res-span');
+  const seResAccuracy = document.getElementById('se-res-accuracy');
+  const seResPercentile = document.getElementById('se-res-percentile');
+  const seResMode = document.getElementById('se-res-mode');
+  const seResWeber = document.getElementById('se-res-weber');
+  const seResTrials = document.getElementById('se-res-trials');
+  const seResRtSub = document.getElementById('se-res-rt-sub');
+  const seResRtEnum = document.getElementById('se-res-rt-enum');
+  const seRunAgainBtn = document.getElementById('se-run-again-btn');
+  const seInfoSection = document.getElementById('se-info-section');
+
   // Attentional Blink (RSVP) Elements
   const abScreenStart = document.getElementById('ab-screen-start');
   const abStartBtn = document.getElementById('ab-start-btn');
@@ -3158,6 +3186,9 @@
     itScreenStart.classList.add('hidden');
     itScreenPlay.classList.add('hidden');
     itScreenResults.classList.add('hidden');
+    if (seScreenStart) seScreenStart.classList.add('hidden');
+    if (seScreenPlay) seScreenPlay.classList.add('hidden');
+    if (seScreenResults) seScreenResults.classList.add('hidden');
     abScreenStart.classList.add('hidden');
     abScreenPlay.classList.add('hidden');
     abScreenResults.classList.add('hidden');
@@ -3266,6 +3297,7 @@
     bmtInfoSection.classList.toggle('hidden', mode !== 'bimanual');
     prlInfoSection.classList.toggle('hidden', mode !== 'prl');
     itInfoSection.classList.toggle('hidden', mode !== 'inspectiontime');
+    if (seInfoSection) seInfoSection.classList.toggle('hidden', mode !== 'subitizing');
     abInfoSection.classList.toggle('hidden', mode !== 'attentionalblink');
     hkInfoSection.classList.toggle('hidden', mode !== 'hick');
     bartInfoSection.classList.toggle('hidden', mode !== 'bart');
@@ -3329,6 +3361,8 @@
       resetPrlToStart();
     } else if (mode === 'inspectiontime') {
       resetItToStart();
+    } else if (mode === 'subitizing') {
+      resetSeToStart();
     } else if (mode === 'attentionalblink') {
       resetAbToStart();
     } else if (mode === 'hick') {
@@ -13185,6 +13219,363 @@
   }
 
   /* =========================================================
+     SUBITIZING & ENUMERATION IMPLEMENTATION
+     ========================================================= */
+  const SE_MODES = {
+    standard: { label: 'Standard Flash (250 ms)', pill: '250 ms', exposureMs: 250, untimed: false },
+    speed: { label: 'Speed Flash (150 ms)', pill: '150 ms', exposureMs: 150, untimed: false },
+    untimed: { label: 'Untimed Count', pill: 'Untimed', exposureMs: 0, untimed: true }
+  };
+  const SE_MAX_TRIALS = 18;
+  const SE_MAX_MISSES = 3;
+  const SE_FIXATION_MS = 500;
+  const SE_MASK_MS = 100;
+  const SE_MAX_N = 30;
+
+  const seState = {
+    phase: 'start',
+    mode: 'standard',
+    currentN: 3,
+    streakCorrect: 0,
+    misses: 0,
+    trialIndex: 0,
+    paintOnsetMs: 0,
+    records: [],
+    rafId: null,
+    timerId: null
+  };
+
+  function clearSeTimers() {
+    if (seState.rafId !== null) {
+      cancelAnimationFrame(seState.rafId);
+      seState.rafId = null;
+    }
+    if (seState.timerId !== null) {
+      clearTimeout(seState.timerId);
+      seState.timerId = null;
+    }
+  }
+
+  function updateSeHud() {
+    const modeCfg = SE_MODES[seState.mode];
+    if (seTrialPill) {
+      seTrialPill.textContent = `Trial ${Math.min(seState.trialIndex + 1, SE_MAX_TRIALS)} / ${SE_MAX_TRIALS}`;
+    }
+    if (seModePill) seModePill.textContent = modeCfg.pill;
+    if (seMissPill) seMissPill.textContent = `${seState.misses} / ${SE_MAX_MISSES}`;
+  }
+
+  function drawSeMask() {
+    if (!seMaskCanvas) return;
+    const ctx = seMaskCanvas.getContext('2d');
+    const w = seMaskCanvas.width;
+    const h = seMaskCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, w, h);
+    const cell = 8;
+    for (let y = 0; y < h; y += cell) {
+      for (let x = 0; x < w; x += cell) {
+        const v = Math.floor(45 + Math.random() * 140);
+        ctx.fillStyle = `rgb(${v},${v},${Math.min(255, v + 12)})`;
+        ctx.fillRect(x, y, cell - 1, cell - 1);
+      }
+    }
+  }
+
+  function drawSeDots(count) {
+    if (!seDotCanvas) return;
+    const ctx = seDotCanvas.getContext('2d');
+    const canvasW = seDotCanvas.width;
+    const canvasH = seDotCanvas.height;
+    ctx.clearRect(0, 0, canvasW, canvasH);
+
+    // Anti-cheat: vary bounding area across trials so surface area / density cues are unreliable
+    const areaScale = 0.62 + Math.random() * 0.34;
+    const boxW = Math.round(canvasW * areaScale);
+    const boxH = Math.round(canvasH * areaScale);
+    const offsetX = Math.round((canvasW - boxW) * (0.2 + Math.random() * 0.6));
+    const offsetY = Math.round((canvasH - boxH) * (0.2 + Math.random() * 0.6));
+
+    // Scale base radius slightly when N is high so placement always succeeds cleanly
+    const baseR = count <= 10 ? 9 : count <= 18 ? 7.5 : 6.2;
+    const minGap = count <= 12 ? 7 : 5;
+    const dots = [];
+
+    for (let i = 0; i < count; i++) {
+      // Anti-cheat: randomize individual dot radius slightly
+      const r = baseR * (0.76 + Math.random() * 0.48);
+      let placed = false;
+      for (let attempt = 0; attempt < 240; attempt++) {
+        const x = offsetX + r + 4 + Math.random() * Math.max(10, boxW - 2 * r - 8);
+        const y = offsetY + r + 4 + Math.random() * Math.max(10, boxH - 2 * r - 8);
+        let overlaps = false;
+        for (let j = 0; j < dots.length; j++) {
+          const d = dots[j];
+          const dx = x - d.x;
+          const dy = y - d.y;
+          const minDist = r + d.r + minGap;
+          if (dx * dx + dy * dy < minDist * minDist) {
+            overlaps = true;
+            break;
+          }
+        }
+        if (!overlaps) {
+          dots.push({ x, y, r });
+          placed = true;
+          break;
+        }
+      }
+      if (!placed) {
+        dots.push({
+          x: offsetX + r + 4 + Math.random() * Math.max(10, boxW - 2 * r - 8),
+          y: offsetY + r + 4 + Math.random() * Math.max(10, boxH - 2 * r - 8),
+          r
+        });
+      }
+    }
+
+    // Subtle bounding box frame
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(offsetX, offsetY, boxW, boxH);
+
+    // Draw solid circles
+    ctx.fillStyle = '#f8fafc';
+    for (let i = 0; i < dots.length; i++) {
+      const d = dots[i];
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function showSePrompt() {
+    seState.phase = 'respond';
+    if (seMaskCanvas) seMaskCanvas.classList.add('hidden');
+    if (seInputWrap) seInputWrap.classList.remove('hidden');
+    if (seAnswerInput) {
+      seAnswerInput.value = '';
+      seAnswerInput.disabled = false;
+      seAnswerInput.focus();
+    }
+    if (seFeedbackLine) {
+      seFeedbackLine.textContent = '';
+      seFeedbackLine.className = 'se-feedback-line';
+    }
+  }
+
+  function runSeTrial() {
+    clearSeTimers();
+    if (activeTask !== 'subitizing') return;
+    updateSeHud();
+
+    const modeCfg = SE_MODES[seState.mode];
+    seState.phase = 'fixation';
+    if (seFixation) seFixation.classList.remove('hidden');
+    if (seDotCanvas) seDotCanvas.classList.add('hidden');
+    if (seMaskCanvas) seMaskCanvas.classList.add('hidden');
+    if (seInputWrap) seInputWrap.classList.add('hidden');
+    if (seFeedbackLine) {
+      seFeedbackLine.textContent = '';
+      seFeedbackLine.className = 'se-feedback-line';
+    }
+
+    // Pre-draw dots & mask offscreen so flash onset is instantaneous
+    drawSeDots(seState.currentN);
+    drawSeMask();
+
+    seState.timerId = setTimeout(() => {
+      if (activeTask !== 'subitizing' || seState.phase !== 'fixation') return;
+      seState.phase = 'flash';
+      if (seFixation) seFixation.classList.add('hidden');
+      if (seDotCanvas) seDotCanvas.classList.remove('hidden');
+
+      seState.rafId = requestAnimationFrame((onsetTs) => {
+        seState.paintOnsetMs = performance.now();
+
+        if (modeCfg.untimed) {
+          seState.rafId = null;
+          showSePrompt();
+          return;
+        }
+
+        const tickFlash = (nowTs) => {
+          if (activeTask !== 'subitizing' || seState.phase !== 'flash') return;
+          if (nowTs - onsetTs >= modeCfg.exposureMs) {
+            seState.phase = 'mask';
+            if (seDotCanvas) seDotCanvas.classList.add('hidden');
+            if (seMaskCanvas) seMaskCanvas.classList.remove('hidden');
+
+            const maskStart = nowTs;
+            const tickMask = (mTs) => {
+              if (activeTask !== 'subitizing' || seState.phase !== 'mask') return;
+              if (mTs - maskStart >= SE_MASK_MS) {
+                seState.rafId = null;
+                showSePrompt();
+              } else {
+                seState.rafId = requestAnimationFrame(tickMask);
+              }
+            };
+            seState.rafId = requestAnimationFrame(tickMask);
+          } else {
+            seState.rafId = requestAnimationFrame(tickFlash);
+          }
+        };
+        seState.rafId = requestAnimationFrame(tickFlash);
+      });
+    }, SE_FIXATION_MS);
+  }
+
+  function finishSeSession() {
+    clearSeTimers();
+    seState.phase = 'results';
+    hideAllScreens();
+    if (seScreenResults) seScreenResults.classList.remove('hidden');
+
+    const recs = seState.records;
+    const total = recs.length;
+    const exactCount = recs.filter((r) => r.correct).length;
+    const accPct = total > 0 ? (exactCount / total) * 100 : 0;
+
+    // Max Exact Span: highest N answered accurately at least twice (fallback: final stabilized N)
+    const correctByN = {};
+    recs.forEach((r) => {
+      if (r.correct) correctByN[r.actual] = (correctByN[r.actual] || 0) + 1;
+    });
+    const twiceCorrectNs = Object.keys(correctByN)
+      .map(Number)
+      .filter((n) => correctByN[n] >= 2);
+    const maxExactSpan = twiceCorrectNs.length > 0
+      ? Math.max(...twiceCorrectNs)
+      : seState.currentN;
+
+    // Weber-style Mean Error % for N >= 5
+    const largeRecs = recs.filter((r) => r.actual >= 5);
+    const meanWeber = largeRecs.length > 0
+      ? largeRecs.reduce((sum, r) => sum + (Math.abs(r.guess - r.actual) / r.actual) * 100, 0) / largeRecs.length
+      : null;
+
+    // Subitizing vs Enumeration RT (ms/item) — meaningful in Untimed mode
+    const subRecs = recs.filter((r) => r.actual <= 4 && Number.isFinite(r.rtMs));
+    const enumRecs = recs.filter((r) => r.actual >= 5 && Number.isFinite(r.rtMs));
+    const modeCfg = SE_MODES[seState.mode];
+
+    const subMsPerItem = modeCfg.untimed && subRecs.length > 0
+      ? subRecs.reduce((s, r) => s + r.rtMs / r.actual, 0) / subRecs.length
+      : null;
+    const enumMsPerItem = modeCfg.untimed && enumRecs.length > 0
+      ? enumRecs.reduce((s, r) => s + r.rtMs / r.actual, 0) / enumRecs.length
+      : null;
+
+    if (seResSpan) seResSpan.textContent = String(maxExactSpan);
+    if (seResAccuracy) seResAccuracy.textContent = `${accPct.toFixed(1)}%`;
+    if (seResPercentile) seResPercentile.textContent = 'N/A';
+    if (seResMode) seResMode.textContent = modeCfg.label;
+    if (seResWeber) seResWeber.textContent = meanWeber !== null ? `${meanWeber.toFixed(1)}%` : 'N/A';
+    if (seResTrials) seResTrials.textContent = String(total);
+    if (seResRtSub) seResRtSub.textContent = subMsPerItem !== null ? `${Math.round(subMsPerItem)} ms/item` : 'N/A (Untimed only)';
+    if (seResRtEnum) seResRtEnum.textContent = enumMsPerItem !== null ? `${Math.round(enumMsPerItem)} ms/item` : 'N/A (Untimed only)';
+
+    recordTaskScore('subitizing', `Span ${maxExactSpan}`, null, maxExactSpan, false);
+  }
+
+  function handleSeSubmit(e) {
+    if (e) e.preventDefault();
+    if (activeTask !== 'subitizing' || seState.phase !== 'respond') return;
+    const raw = seAnswerInput ? seAnswerInput.value.trim() : '';
+    const guess = parseInt(raw, 10);
+    if (!Number.isFinite(guess) || guess < 1) return;
+
+    const rtMs = Math.max(0, performance.now() - seState.paintOnsetMs);
+    const actual = seState.currentN;
+    const correct = guess === actual;
+
+    seState.records.push({ actual, guess, correct, rtMs });
+    seState.trialIndex += 1;
+    seState.phase = 'feedback';
+
+    if (seAnswerInput) seAnswerInput.disabled = true;
+    if (seDotCanvas) seDotCanvas.classList.add('hidden');
+
+    if (correct) {
+      playChimpTone('correct');
+      seState.streakCorrect += 1;
+      if (seFeedbackLine) {
+        seFeedbackLine.textContent = `Exact! (${actual})`;
+        seFeedbackLine.className = 'se-feedback-line is-correct';
+      }
+      if (seState.streakCorrect >= 2) {
+        seState.currentN = Math.min(SE_MAX_N, seState.currentN + 1);
+        seState.streakCorrect = 0;
+      }
+    } else {
+      playChimpTone('wrong');
+      seState.misses += 1;
+      seState.streakCorrect = 0;
+      seState.currentN = Math.max(1, seState.currentN - 1);
+      if (seFeedbackLine) {
+        seFeedbackLine.textContent = `Actual: ${actual} (you typed ${guess})`;
+        seFeedbackLine.className = 'se-feedback-line is-wrong';
+      }
+    }
+
+    updateSeHud();
+
+    const shouldStop = seState.trialIndex >= SE_MAX_TRIALS || seState.misses >= SE_MAX_MISSES;
+    seState.timerId = setTimeout(() => {
+      if (shouldStop) {
+        finishSeSession();
+      } else {
+        runSeTrial();
+      }
+    }, 650);
+  }
+
+  function startSeTest() {
+    clearSeTimers();
+    seState.phase = 'fixation';
+    seState.currentN = 3;
+    seState.streakCorrect = 0;
+    seState.misses = 0;
+    seState.trialIndex = 0;
+    seState.records = [];
+    hideAllScreens();
+    if (seScreenPlay) seScreenPlay.classList.remove('hidden');
+    runSeTrial();
+  }
+
+  function resetSeToStart() {
+    clearSeTimers();
+    seState.phase = 'start';
+    seState.currentN = 3;
+    seState.streakCorrect = 0;
+    seState.misses = 0;
+    seState.trialIndex = 0;
+    seState.records = [];
+    hideAllScreens();
+    if (seScreenStart) seScreenStart.classList.remove('hidden');
+  }
+
+  if (seModeSelector) {
+    seModeSelector.querySelectorAll('.se-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-mode');
+        if (!mode || !SE_MODES[mode]) return;
+        seState.mode = mode;
+        seModeSelector.querySelectorAll('.se-mode-btn').forEach((b) => {
+          const isActive = b === btn;
+          b.classList.toggle('active', isActive);
+          b.setAttribute('aria-checked', String(isActive));
+        });
+      });
+    });
+  }
+  if (seStartBtn) seStartBtn.addEventListener('click', startSeTest);
+  if (seRunAgainBtn) seRunAgainBtn.addEventListener('click', startSeTest);
+  if (seInputForm) seInputForm.addEventListener('submit', handleSeSubmit);
+
+  /* =========================================================
      ATTENTIONAL BLINK (RSVP) IMPLEMENTATION
      ========================================================= */
   const AB_DISTRACTORS = ['B', 'C', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 'M', 'N', 'P', 'R', 'S', 'T', 'V', 'X', 'Z'];
@@ -16245,6 +16636,7 @@
     else if (activeTask === 'bimanual') resetBmtToStart();
     else if (activeTask === 'prl') resetPrlToStart();
     else if (activeTask === 'inspectiontime') resetItToStart();
+    else if (activeTask === 'subitizing') resetSeToStart();
     else if (activeTask === 'attentionalblink') resetAbToStart();
     else if (activeTask === 'hick') resetHkToStart();
     else if (activeTask === 'bart') resetBartToStart();
