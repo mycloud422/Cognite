@@ -1043,6 +1043,7 @@
   const ospanState = {
     phase: 'start',
     mode: 'ultra',
+    difficulty: 'standard',
     calibEquations: [],
     calibIndex: 0,
     calibRts: [],
@@ -10586,6 +10587,52 @@
   const OSPAN_LETTERS = ['F', 'H', 'J', 'K', 'L', 'N', 'P', 'Q', 'R', 'S', 'T', 'Y'];
 
   function generateOspanEquation() {
+    const isHard = ospanState.difficulty === 'hard';
+    if (isHard) {
+      const roll = Math.random();
+      let trueResult, equationStr;
+      if (roll < 0.36) {
+        // Double multiplication/subtraction: (a × b) ± (c × d)
+        const a = Math.floor(Math.random() * 8) + 4; // 4..11
+        const b = Math.floor(Math.random() * 7) + 3; // 3..9
+        const c = Math.floor(Math.random() * 6) + 2; // 2..7
+        const d = Math.floor(Math.random() * 5) + 2; // 2..6
+        const v1 = a * b;
+        const v2 = c * d;
+        const useAdd = v1 <= v2 || Math.random() < 0.45;
+        trueResult = useAdd ? v1 + v2 : v1 - v2;
+        equationStr = `(${a} × ${b}) ${useAdd ? '+' : '−'} (${c} × ${d}) = ?`;
+      } else if (roll < 0.72) {
+        // Harder multiplication + larger offset
+        const a = Math.floor(Math.random() * 11) + 5; // 5..15
+        const b = Math.floor(Math.random() * 9) + 4; // 4..12
+        const firstVal = a * b;
+        const c = Math.floor(Math.random() * 19) + 6; // 6..24
+        const useAdd = firstVal <= c || Math.random() < 0.5;
+        trueResult = useAdd ? firstVal + c : firstVal - c;
+        equationStr = `(${a} × ${b}) ${useAdd ? '+' : '−'} ${c} = ?`;
+      } else {
+        // Harder division + larger offset
+        const b = Math.floor(Math.random() * 9) + 4; // 4..12
+        const firstVal = Math.floor(Math.random() * 11) + 4; // 4..14
+        const a = b * firstVal;
+        const c = Math.floor(Math.random() * 16) + 5; // 5..20
+        const useAdd = firstVal <= c || Math.random() < 0.5;
+        trueResult = useAdd ? firstVal + c : firstVal - c;
+        equationStr = `(${a} / ${b}) ${useAdd ? '+' : '−'} ${c} = ?`;
+      }
+      const isTrue = Math.random() < 0.5;
+      let proposed = trueResult;
+      if (!isTrue) {
+        // Deceptive ±1 or ±2 distractors
+        const offsetMag = Math.random() < 0.65 ? 1 : 2;
+        const sign = trueResult - offsetMag < 1 ? 1 : (Math.random() < 0.5 ? 1 : -1);
+        proposed = Math.max(1, trueResult + sign * offsetMag);
+        if (proposed === trueResult) proposed = trueResult + 1;
+      }
+      return { equationStr, proposed, isTrue };
+    }
+
     const isMultiply = Math.random() < 0.5;
     let a, b, firstVal, exprBase;
     if (isMultiply) {
@@ -10618,8 +10665,9 @@
   }
 
   function buildOspanSetSchedule(mode) {
+    const isHard = ospanState.difficulty === 'hard';
     if (mode === 'ultra') {
-      const sizes = [3, 4, 5];
+      const sizes = isHard ? [5, 6, 7] : [3, 4, 5];
       for (let i = sizes.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         const tmp = sizes[i];
@@ -10644,8 +10692,10 @@
     }
 
     const repsPerSize = mode === 'full' ? 3 : 2;
+    const minSz = isHard ? 4 : 3;
+    const maxSz = isHard ? 8 : 7;
     const sizes = [];
-    for (let sz = 3; sz <= 7; sz++) {
+    for (let sz = minSz; sz <= maxSz; sz++) {
       for (let r = 0; r < repsPerSize; r++) {
         sizes.push(sz);
       }
@@ -10714,7 +10764,9 @@
         const mean = rts.reduce((a, b) => a + b, 0) / rts.length;
         const variance = rts.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / (rts.length - 1);
         const sd = Math.sqrt(variance);
-        ospanState.timeoutMs = Math.round(Math.min(8000, Math.max(1500, mean + 2.5 * sd)));
+        const cap = ospanState.difficulty === 'hard' ? 6500 : 8000;
+        const mult = ospanState.difficulty === 'hard' ? 1.8 : 2.5;
+        ospanState.timeoutMs = Math.round(Math.min(cap, Math.max(1500, mean + mult * sd)));
       } else {
         ospanState.timeoutMs = 4000;
       }
@@ -11008,16 +11060,19 @@
       ? ospanState.mathRts.reduce((a, b) => a + b, 0) / ospanState.mathRts.length
       : null;
 
-    const pct = computeHigherIsBetterPercentile(ospanPartialPctCounts, partialPct, 30, 5);
+    const isHard = ospanState.difficulty === 'hard';
+    const pct = isHard ? null : computeHigherIsBetterPercentile(ospanPartialPctCounts, partialPct, 30, 5);
 
     ospanValidityBadge.classList.toggle('hidden', mathAccPct >= 85);
     ospanResPartial.textContent = `${partialScore} / ${maxPossible}`;
     ospanResAbsolute.textContent = String(absoluteScore);
-    ospanResPercentile.innerHTML = formatPercentileHtml(pct, partialPct >= 99.9);
+    ospanResPercentile.innerHTML = isHard ? 'N/A' : formatPercentileHtml(pct, partialPct >= 99.9);
     ospanResMathAcc.textContent = `${mathAccPct.toFixed(1)}%`;
     ospanResMathRt.textContent = meanMathRt !== null ? `${Math.round(meanMathRt).toLocaleString()} ms` : 'N/A';
 
-    const activeSizes = ospanState.mode === 'ultra' ? [3, 4, 5] : [3, 4, 5, 6, 7];
+    const activeSizes = ospanState.mode === 'ultra'
+      ? (isHard ? [5, 6, 7] : [3, 4, 5])
+      : (isHard ? [4, 5, 6, 7, 8] : [3, 4, 5, 6, 7]);
     const sizePoints = activeSizes.map((sz) => {
       const subset = ospanState.setRecords.filter((r) => r.setSize === sz);
       const got = subset.reduce((a, r) => a + r.correctCount, 0);
@@ -11026,12 +11081,12 @@
     });
 
     renderOspanSetSizeChart(sizePoints);
-    renderOspanStatsChart(partialPct);
+    renderOspanStatsChart(isHard ? null : partialPct);
     recordTaskScore(
       'ospan',
-      `${partialScore}/${maxPossible} (Abs ${absoluteScore})`,
+      `${partialScore}/${maxPossible} (Abs ${absoluteScore}${isHard ? ', Hard' : ''})`,
       pct,
-      partialPct,
+      isHard ? null : partialPct,
       false
     );
 
@@ -17387,6 +17442,14 @@
     btn.addEventListener('click', () => {
       ospanState.mode = btn.dataset.ospanMode;
       document.querySelectorAll('#ospan-start-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b === btn);
+      });
+    });
+  });
+  document.querySelectorAll('#ospan-difficulty-group .choice-pill').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ospanState.difficulty = btn.dataset.ospanDiff === 'hard' ? 'hard' : 'standard';
+      document.querySelectorAll('#ospan-difficulty-group .choice-pill').forEach((b) => {
         b.classList.toggle('active', b === btn);
       });
     });
