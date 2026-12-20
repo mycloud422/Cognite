@@ -13504,9 +13504,11 @@
     renderSeRtChart(recs);
 
     if (modeCfg.untimed && meanMsPerItem !== null) {
-      recordTaskScore('subitizing', `${Math.round(meanMsPerItem)} ms/item`, null, Math.round(meanMsPerItem), true);
+      const rounded = Math.round(meanMsPerItem);
+      recordTaskScore('subitizing', `${rounded} ms/item (Untimed)`, null, null, true);
     } else {
-      recordTaskScore('subitizing', `Span ${maxExactSpan}`, null, maxExactSpan, false);
+      const modeTag = seState.mode === 'speed' ? '150 ms' : '250 ms';
+      recordTaskScore('subitizing', `Span ${maxExactSpan} (${modeTag})`, null, maxExactSpan, false);
     }
   }
 
