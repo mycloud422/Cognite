@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.8.4</span>
+        <span class="app-version-corner">v4.8.5</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -1914,21 +1914,6 @@
         A group of dots will flash briefly on screen. Type the exact count using your keyboard and press <strong>Enter</strong> to submit. Dot sizes and bounding area vary each trial so you must count rather than estimate surface area.
       </p>
 
-      <div class="se-mode-selector" id="se-mode-selector" role="radiogroup" aria-label="Task mode">
-        <button type="button" class="se-mode-btn active" data-mode="standard" aria-checked="true">
-          <span class="se-mode-title">Standard Flash</span>
-          <span class="se-mode-sub">250 ms exposure · Staircase</span>
-        </button>
-        <button type="button" class="se-mode-btn" data-mode="speed" aria-checked="false">
-          <span class="se-mode-title">Speed Flash</span>
-          <span class="se-mode-sub">150 ms exposure · Harder limit</span>
-        </button>
-        <button type="button" class="se-mode-btn" data-mode="untimed" aria-checked="false">
-          <span class="se-mode-title">Untimed Count</span>
-          <span class="se-mode-sub">No flash limit · Measures ms/item</span>
-        </button>
-      </div>
-
       <button type="button" class="btn-cta" id="se-start-btn">Start Test</button>
     </section>
 
@@ -3240,6 +3225,27 @@
       <div class="drawer-header">
         <h2 class="drawer-title" id="drawer-title">Customize Settings</h2>
         <button type="button" class="close-btn" id="close-customize-btn" aria-label="Close settings">✕</button>
+      </div>
+
+      <!-- Subitizing & Enumeration Mode -->
+      <div class="setting-group" id="cfg-se-group-mode">
+        <div class="setting-label-row">
+          <span>Subitizing &amp; Enumeration Mode</span>
+        </div>
+        <div class="se-mode-selector" id="se-mode-selector" role="radiogroup" aria-label="Task mode" style="margin: 0; grid-template-columns: 1fr;">
+          <button type="button" class="se-mode-btn active" data-mode="standard" aria-checked="true">
+            <span class="se-mode-title">Standard Flash</span>
+            <span class="se-mode-sub">250 ms exposure</span>
+          </button>
+          <button type="button" class="se-mode-btn" data-mode="speed" aria-checked="false">
+            <span class="se-mode-title">Speed Flash</span>
+            <span class="se-mode-sub">150 ms exposure</span>
+          </button>
+          <button type="button" class="se-mode-btn" data-mode="untimed" aria-checked="false">
+            <span class="se-mode-title">Untimed Count</span>
+            <span class="se-mode-sub">No flash limit · Measures ms/item</span>
+          </button>
+        </div>
       </div>
 
       <!-- Chimp Starting Level -->
