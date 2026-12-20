@@ -13633,7 +13633,7 @@
   }
 
   function drawPolycubeOnCanvas(ctx, voxels, cx, cy, scale, rx, ry, rz) {
-    const half = 0.455;
+    const half = 0.5;
     const cubeVerts = [
       [-half, -half,  half], [ half, -half,  half], [ half,  half,  half], [-half,  half,  half],
       [-half, -half, -half], [ half, -half, -half], [ half,  half, -half], [-half,  half, -half]
