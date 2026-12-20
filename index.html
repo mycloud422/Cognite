@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.8.7</span>
+        <span class="app-version-corner">v4.8.8</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -1962,8 +1962,8 @@
           <div class="meta-val" id="se-res-accuracy">0.0%</div>
         </div>
         <div class="meta-block">
-          <div class="meta-label">Norms / Percentile</div>
-          <div class="meta-val" id="se-res-percentile" style="font-size: 1.05rem;">N/A</div>
+          <div class="meta-label">Percentile</div>
+          <div class="meta-val" id="se-res-percentile">N/A</div>
         </div>
       </div>
 
@@ -1979,6 +1979,11 @@
           <div class="fk-stat-line"><span>Subitizing (N &le; 4)</span><strong id="se-res-rt-sub">N/A</strong></div>
           <div class="fk-stat-line"><span>Enumeration (N &ge; 5)</span><strong id="se-res-rt-enum">N/A</strong></div>
         </div>
+      </div>
+
+      <div class="fk-stat-card se-chart-card" id="se-rt-chart-wrap" style="max-width: 580px; width: 100%; margin: 0 auto 16px;">
+        <div class="fk-stat-card-title">Time by Dot Count (ms)</div>
+        <div id="se-rt-chart" class="se-rt-chart"></div>
       </div>
 
       <div class="cta-row">

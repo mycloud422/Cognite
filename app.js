@@ -1935,6 +1935,7 @@
   const seResTrials = document.getElementById('se-res-trials');
   const seResRtSub = document.getElementById('se-res-rt-sub');
   const seResRtEnum = document.getElementById('se-res-rt-enum');
+  const seRtChart = document.getElementById('se-rt-chart');
   const seRunAgainBtn = document.getElementById('se-run-again-btn');
   const seInfoSection = document.getElementById('se-info-section');
 
@@ -13477,7 +13478,59 @@
     if (seResRtSub) seResRtSub.textContent = subMsPerItem !== null ? `${Math.round(subMsPerItem)} ms/item` : 'N/A (Untimed only)';
     if (seResRtEnum) seResRtEnum.textContent = enumMsPerItem !== null ? `${Math.round(enumMsPerItem)} ms/item` : 'N/A (Untimed only)';
 
+    renderSeRtChart(recs);
+
     recordTaskScore('subitizing', `Span ${maxExactSpan}`, null, maxExactSpan, false);
+  }
+
+  function renderSeRtChart(recs) {
+    if (!seRtChart) return;
+    const byN = {};
+    recs.forEach((r) => {
+      if (!Number.isFinite(r.rtMs)) return;
+      if (!byN[r.actual]) byN[r.actual] = [];
+      byN[r.actual].push(r.rtMs);
+    });
+    const keys = Object.keys(byN).map(Number).sort((a, b) => a - b);
+    if (keys.length === 0) {
+      seRtChart.innerHTML = '<span style="color:var(--text-secondary);font-size:0.85rem;">No timing data</span>';
+      return;
+    }
+    const avgs = keys.map((n) => byN[n].reduce((a, b) => a + b, 0) / byN[n].length);
+    const maxMs = Math.max(...avgs, 500);
+    const w = 520;
+    const h = 165;
+    const padL = 42;
+    const padR = 14;
+    const padT = 20;
+    const padB = 28;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
+    const barGap = 8;
+    const barW = Math.max(14, (plotW - barGap * (keys.length - 1)) / keys.length);
+
+    const bars = keys.map((n, i) => {
+      const val = avgs[i];
+      const bh = Math.max(3, (val / maxMs) * plotH);
+      const x = padL + i * (barW + barGap);
+      const y = padT + plotH - bh;
+      const color = n <= 4 ? '#38bdf8' : '#ffd154';
+      return `
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${color}" opacity="0.9"/>
+        <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" fill="#e2e8f0" font-size="9.5" text-anchor="middle">${Math.round(val)}</text>
+        <text x="${(x + barW / 2).toFixed(1)}" y="${h - 10}" fill="#94a3b8" font-size="10" text-anchor="middle">${n}</text>
+      `;
+    }).join('');
+
+    seRtChart.innerHTML = `
+      <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Average time in ms by dot count">
+        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
+        <text x="${padL - 6}" y="${padT + 4}" fill="#94a3b8" font-size="9.5" text-anchor="end">${Math.round(maxMs)}ms</text>
+        <text x="${padL - 6}" y="${padT + plotH}" fill="#94a3b8" font-size="9.5" text-anchor="end">0</text>
+        ${bars}
+      </svg>
+    `;
   }
 
   function handleSeSubmit(e) {

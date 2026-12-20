@@ -5176,3 +5176,17 @@ body[data-theme="emerald"] .sm-cell {
 .se-feedback-line.is-wrong {
   color: #f87171;
 }
+
+.se-rt-chart {
+  width: 100%;
+  min-height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.se-rt-chart svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
