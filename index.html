@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.5.4</span>
+        <span class="app-version-corner">v4.6.0</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -980,16 +980,16 @@
 
       <div class="results-meta" style="margin-bottom: 14px;">
         <div class="meta-block">
-          <div class="meta-label">Reversal Score</div>
-          <div class="meta-val" id="prl-res-opt">71 / 100</div>
-        </div>
-        <div class="meta-block">
-          <div class="meta-label">Percentile</div>
-          <div class="meta-val" id="prl-res-percentile">58.0%</div>
-        </div>
-        <div class="meta-block">
           <div class="meta-label">Optimal Choice</div>
-          <div class="meta-val" id="prl-res-points">76.7%</div>
+          <div class="meta-val" id="prl-res-opt">76.7%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Ideal-Observer Ceiling</div>
+          <div class="meta-val" id="prl-res-percentile">83.3%</div>
+        </div>
+        <div class="meta-block">
+          <div class="meta-label">Reversals Completed</div>
+          <div class="meta-val" id="prl-res-points">3 / 3</div>
         </div>
       </div>
 
@@ -2941,14 +2941,14 @@
   <section class="info-section hidden" id="prl-info-section" aria-label="Probabilistic Reversal Learning Statistics and Rules">
     <div class="info-grid">
       <div class="info-card">
-        <h2 class="info-card-title">Statistics (Reversal Score 0–100)</h2>
+        <h2 class="info-card-title">Bayesian Ideal-Observer Benchmark (Optimal Choice %)</h2>
         <div class="stats-chart-wrap" id="prl-stats-chart"></div>
       </div>
       <div class="info-card">
         <h2 class="info-card-title">About the test</h2>
         <p>Based on classic <strong>Probabilistic Reversal Learning (PRL)</strong> paradigms (Cools et al., 2002; Fellows &amp; Farah, 2003), this task measures value-based cognitive flexibility under noisy 80/20 reward contingencies.</p>
         <p>Updating expected stimulus value after unannounced contingency reversals critically recruits the <strong>ventromedial prefrontal / orbitofrontal cortex (vmPFC / OFC)</strong> alongside <strong>striatal</strong> prediction-error signaling and <strong>ACC</strong> feedback monitoring.</p>
-        <p>Your <strong>Reversal Score (0–100)</strong> weights reversals cleared (45%), low perseverative errors (35%), and optimal choice above chance (20%), separating true perseveration from noisy lose-shift behavior (<strong>M = 68 / 100</strong>, <strong>SD = 15</strong>).</p>
+        <p>Performance is benchmarked directly against a <strong>2-state Bayesian ideal-observer agent</strong> on the same 80/20 contingency schedule rather than an unnormed composite score. Taking 2–3 consecutive losses after a rule flip is expected Bayesian behavior (<strong>≤ 2.5 errors/reversal</strong> = Optimal / Flexible; <strong>2.6–4.0</strong> = Mild Perseveration; <strong>&gt; 4.0</strong> = High Perseveration).</p>
       </div>
     </div>
   </section>
@@ -3430,6 +3430,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261220d"></script>
+  <script src="app.js?v=20261220g"></script>
 </body>
 </html>

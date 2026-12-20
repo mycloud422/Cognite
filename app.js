@@ -12728,43 +12728,75 @@
     const winStayPct = winOpportunities > 0 ? (winStays / winOpportunities) * 100 : 0;
     const loseShiftPct = lossOpportunities > 0 ? (loseShifts / lossOpportunities) * 100 : 0;
 
-    // Score reversal flexibility & low perseveration (vmPFC/OFC) separately from lose-shift noise sensitivity
-    const reversalScore = (reversalsCleared / Math.max(1, prlState.reversalTrials.length)) * 45;
-    const persevScore = Math.max(0, 35 - persevErrors * 3.5);
-    const optBonus = Math.max(0, Math.min(20, ((optPct - 50) / 35) * 20));
-    const flexScore = Math.round(Math.max(0, Math.min(100, reversalScore + persevScore + optBonus)));
+    const revCount = Math.max(1, prlState.reversalTrials.length);
+    const avgPersevPerRev = persevErrors / revCount;
 
-    const pct = computeHigherIsBetterPercentile(prlOptCounts, flexScore, 25, 5);
+    // 2-state Bayesian ideal-observer benchmark on the exact same trial schedule (80/20 contingency)
+    const hazard = prlState.reversalTrials.length / total;
+    const pWinOpt = 0.8;
+    const pWinSub = 0.2;
+    let belief0 = 0.5; // P(stim 0 is currently optimal)
+    let bayesOptCount = 0;
+    for (let i = 0; i < prlState.records.length; i++) {
+      const rec = prlState.records[i];
+      // Reconstruct which stimulus was truly optimal on this trial
+      const trueOptStim = rec.isOptimal ? rec.chosenStim : (1 - rec.chosenStim);
+      // Ideal observer chooses the higher-belief stimulus
+      const agentChoice = belief0 >= 0.5 ? 0 : 1;
+      if (agentChoice === trueOptStim) bayesOptCount += 1;
 
-    prlResOpt.textContent = `${flexScore} / 100`;
-    prlResPercentile.innerHTML = formatPercentileHtml(pct, flexScore >= 95);
-    prlResPoints.textContent = `${optPct.toFixed(1)}%`;
-    prlResPersev.textContent = String(persevErrors);
+      // Simulate reward draw expectation using the player's actual outcome if agent matched,
+      // else expected value under the true contingency (deterministic Bayes-optimal average)
+      const pOutcomeGiven0 = trueOptStim === 0 ? pWinOpt : pWinSub;
+      const obsIsWin = agentChoice === rec.chosenStim ? rec.isWin : (Math.random() < (agentChoice === trueOptStim ? pWinOpt : pWinSub));
+      const lik0 = agentChoice === 0
+        ? (obsIsWin ? pWinOpt : 1 - pWinOpt)
+        : (obsIsWin ? pWinSub : 1 - pWinSub);
+      const lik1 = agentChoice === 1
+        ? (obsIsWin ? pWinOpt : 1 - pWinOpt)
+        : (obsIsWin ? pWinSub : 1 - pWinSub);
+      const post0 = belief0 * lik0;
+      const post1 = (1 - belief0) * lik1;
+      const denom = post0 + post1 || 1;
+      const updated0 = post0 / denom;
+      // Transition step with reversal hazard rate
+      belief0 = updated0 * (1 - hazard) + (1 - updated0) * hazard;
+      void pOutcomeGiven0;
+    }
+    const bayesCeilingPct = Math.max(optPct, (bayesOptCount / total) * 100);
+    const gapToIdeal = optPct - bayesCeilingPct;
+
+    prlResOpt.textContent = `${optPct.toFixed(1)}%`;
+    prlResPercentile.textContent = `${bayesCeilingPct.toFixed(1)}%`;
+    prlResPoints.textContent = `${reversalsCleared} / ${prlState.reversalTrials.length}`;
+    prlResPersev.textContent = `${persevErrors} (avg ${avgPersevPerRev.toFixed(1)} / flip)`;
     prlResReversals.textContent = `${reversalsCleared} / ${prlState.reversalTrials.length}`;
     prlResWinStay.textContent = `${winStayPct.toFixed(1)}%`;
     prlResLoseShift.textContent = `${loseShiftPct.toFixed(1)}%`;
 
     const profileCard = document.getElementById('prl-profile-card');
     if (profileCard) {
-      const persevClass = persevErrors <= 4 ? 'good' : persevErrors <= 8 ? 'warn' : 'bad';
-      const persevTag = persevErrors <= 4 ? 'Low Perseveration' : persevErrors <= 8 ? 'Moderate Perseveration' : 'High Perseveration';
-      const stratClass = loseShiftPct <= 35 ? 'good' : loseShiftPct <= 55 ? 'warn' : 'bad';
-      const stratTag = loseShiftPct <= 35 ? 'Steady (Noise-Tolerant)' : loseShiftPct <= 55 ? 'Moderate Lose-Shift' : 'Noise-Sensitive (High Lose-Shift)';
+      const persevClass = avgPersevPerRev <= 2.5 ? 'good' : avgPersevPerRev <= 4.0 ? 'warn' : 'bad';
+      const persevTag = avgPersevPerRev <= 2.5 ? 'Optimal / Flexible' : avgPersevPerRev <= 4.0 ? 'Mild Perseveration' : 'High Perseveration';
+      const stratClass = loseShiftPct <= 40 ? 'good' : loseShiftPct <= 60 ? 'warn' : 'bad';
+      const stratTag = loseShiftPct <= 40 ? 'Steady (Noise-Tolerant)' : loseShiftPct <= 60 ? 'Moderate Lose-Shift' : 'Noise-Sensitive (High Lose-Shift)';
+      const idealTag = gapToIdeal >= -5 ? 'Near-Optimal' : `${gapToIdeal.toFixed(1)}% vs Ideal`;
       profileCard.innerHTML = `
         <div class="brag-rating-left">
-          <span class="brag-rating-kicker">Profile</span>
-          <span class="brag-rating-score">${reversalsCleared}/${prlState.reversalTrials.length} <small>Rev</small></span>
+          <span class="brag-rating-kicker">vs Bayesian Ideal</span>
+          <span class="brag-rating-score">${optPct.toFixed(0)}% <small>/ ${bayesCeilingPct.toFixed(0)}%</small></span>
         </div>
         <div class="brag-rating-badges">
-          <span class="brag-badge ${persevClass}">vmPFC: ${persevTag}</span>
-          <span class="brag-badge ${stratClass}">Strategy: ${stratTag}</span>
+          <span class="brag-badge ${persevClass}">${persevTag} (${avgPersevPerRev.toFixed(1)}/flip)</span>
+          <span class="brag-badge ${stratClass}">${stratTag}</span>
+          <span class="brag-badge ${gapToIdeal >= -5 ? 'good' : 'warn'}">${idealTag}</span>
         </div>
       `;
       profileCard.classList.remove('hidden');
     }
 
-    recordTaskScore('prl', `${flexScore}/100 (${persevErrors} persev)`, pct, flexScore, false);
-    renderPrlStatsChart(flexScore);
+    recordTaskScore('prl', `${optPct.toFixed(1)}% (${reversalsCleared}/${prlState.reversalTrials.length} rev)`, null, optPct, false);
+    renderPrlStatsChart(Math.round(optPct));
 
     hideAllScreens();
     prlScreenResults.classList.remove('hidden');
