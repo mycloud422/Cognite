@@ -5150,6 +5150,14 @@ body[data-theme="emerald"] .sm-cell {
   font-weight: 700;
   text-align: center;
   outline: none;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.se-answer-input::-webkit-outer-spin-button,
+.se-answer-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .se-answer-input:focus {
