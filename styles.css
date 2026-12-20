@@ -4931,6 +4931,14 @@ body[data-theme="emerald"] .sm-cell {
 .rt-input-delay {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+.rt-input-delay::-webkit-outer-spin-button,
+.rt-input-delay::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 .rt-input-del-btn {

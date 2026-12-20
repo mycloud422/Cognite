@@ -15984,7 +15984,7 @@
         row.innerHTML = `
           <input type="radio" name="rt-active-input" class="rt-input-radio" ${isActive ? 'checked' : ''} title="Set active input source" />
           <input type="text" class="rt-input-name" value="${String(inp.name || '').replace(/"/g, '&quot;')}" maxlength="24" placeholder="Input name" />
-          <input type="number" class="rt-input-delay" min="0" max="150" step="1" value="${Math.max(0, Math.min(150, Math.round(Number(inp.delayMs) || 0)))}" title="Delay in ms (0–150)" />
+          <input type="number" class="rt-input-delay" min="0" max="150" step="1" value="${Math.max(0, Math.min(150, Math.round(Number(inp.delayMs) || 0)))}" />
           <button type="button" class="rt-input-del-btn" ${draftPrefs.rtInputs.length <= 1 ? 'disabled' : ''} title="Remove input source" aria-label="Remove input source">×</button>
         `;
         row.querySelector('.rt-input-radio').addEventListener('change', () => {
