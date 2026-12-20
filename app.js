@@ -4031,6 +4031,190 @@
       return;
     }
 
+    if (taskId === 'subitizing') {
+      const seModesList = [
+        {
+          id: 'standard',
+          label: 'Standard Flash (250 ms)',
+          unit: 'Span',
+          lowerIsBetter: false,
+          match: (h) => /250\s*ms/i.test(h.score || '') || (!/150\s*ms|untimed|ms\/item/i.test(h.score || '') && /span/i.test(h.score || '')),
+          parseVal: (h) => {
+            const m = (h.score || '').match(/span\s+(\d+(?:\.\d+)?)/i);
+            return m ? Number(m[1]) : (Number.isFinite(h.numericValue) ? h.numericValue : null);
+          },
+          fmt: (v) => `Span ${Math.round(v)}`
+        },
+        {
+          id: 'speed',
+          label: 'Speed Flash (150 ms)',
+          unit: 'Span',
+          lowerIsBetter: false,
+          match: (h) => /150\s*ms/i.test(h.score || ''),
+          parseVal: (h) => {
+            const m = (h.score || '').match(/span\s+(\d+(?:\.\d+)?)/i);
+            return m ? Number(m[1]) : (Number.isFinite(h.numericValue) ? h.numericValue : null);
+          },
+          fmt: (v) => `Span ${Math.round(v)}`
+        },
+        {
+          id: 'untimed',
+          label: 'Untimed Count (ms/item)',
+          unit: 'ms',
+          lowerIsBetter: true,
+          match: (h) => /untimed|ms\/item/i.test(h.score || ''),
+          parseVal: (h) => {
+            const m = (h.score || '').match(/(\d+(?:\.\d+)?)\s*ms\/item/i);
+            return m ? Number(m[1]) : (Number.isFinite(h.numericValue) ? h.numericValue : null);
+          },
+          fmt: (v) => `${Math.round(v)} ms/item`
+        }
+      ];
+
+      // Start on whichever mode the most recent run belongs to
+      const latestEntry = history[history.length - 1];
+      let activeModeIdx = seModesList.findIndex((m) => m.match(latestEntry));
+      if (activeModeIdx < 0) activeModeIdx = 0;
+
+      const renderSeHistoryMode = () => {
+        const mode = seModesList[activeModeIdx];
+        const filtered = history
+          .filter((h) => mode.match(h))
+          .map((h) => ({ item: h, val: mode.parseVal(h) }));
+        const validVals = filtered.map((x) => x.val).filter((v) => v !== null && Number.isFinite(v));
+        const bestVal = validVals.length > 0
+          ? (mode.lowerIsBetter ? Math.min(...validVals) : Math.max(...validVals))
+          : null;
+
+        shSummaryRow.innerHTML = `
+          <span class="sh-summary-pill">Runs: <strong>${filtered.length}</strong></span>
+          <span class="sh-summary-pill">Best: <strong>${bestVal !== null ? mode.fmt(bestVal) : '—'}</strong></span>
+          <span class="sh-summary-pill">Percentile: <strong>N/A</strong></span>
+        `;
+
+        const switcherHtml = `
+          <div class="sh-mode-switcher">
+            <button type="button" class="sh-mode-arrow" id="sh-se-prev" aria-label="Previous mode">&lsaquo;</button>
+            <div class="sh-mode-label">${mode.label}</div>
+            <button type="button" class="sh-mode-arrow" id="sh-se-next" aria-label="Next mode">&rsaquo;</button>
+          </div>
+        `;
+
+        if (filtered.length === 0 || validVals.length === 0) {
+          shChartWrap.innerHTML = `${switcherHtml}<div style="padding:26px 12px;text-align:center;color:rgba(255,255,255,0.52);font-size:0.86rem;">No ${mode.label} runs recorded yet.</div>`;
+          shDetailCard.innerHTML = `<div style="color:rgba(255,255,255,0.55);font-size:0.84rem;text-align:center;">Play this mode to track its graph here.</div>`;
+        } else {
+          const W = 560;
+          const H = 175;
+          const padL = 48;
+          const padR = 18;
+          const padT = 18;
+          const padB = 26;
+          const plotW = W - padL - padR;
+          const plotH = H - padT - padB;
+          const maxRaw = Math.max(...validVals, mode.lowerIsBetter ? 200 : 6);
+          const minRaw = 0;
+          const span = Math.max(1, maxRaw - minRaw);
+
+          const coords = filtered.map((entry, idx) => {
+            const x = filtered.length === 1
+              ? padL + plotW / 2
+              : padL + (idx / (filtered.length - 1)) * plotW;
+            const v = entry.val !== null && Number.isFinite(entry.val) ? entry.val : minRaw;
+            const y = padT + (1 - (v - minRaw) / span) * plotH;
+            return { x, y, v, idx, item: entry.item };
+          });
+
+          const accentColor = mode.lowerIsBetter ? '#38bdf8' : '#ffd154';
+          const ticks = [0, 0.25, 0.5, 0.75, 1];
+          const gridSvg = ticks.map((t) => {
+            const val = minRaw + t * span;
+            const y = padT + (1 - t) * plotH;
+            return `
+              <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(255,255,255,0.08)" stroke-width="1"/>
+              <text x="${padL - 6}" y="${(y + 3).toFixed(1)}" text-anchor="end" fill="rgba(255,255,255,0.45)" font-size="9.5" font-weight="600">${Math.round(val)}</text>
+            `;
+          }).join('');
+
+          const polyPts = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+          const dotsSvg = coords.map((c) => `
+            <g class="sh-dot-group" data-idx="${c.idx}">
+              <circle class="sh-dot-ring" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="8" fill="${accentColor}" fill-opacity="0.22" opacity="0"/>
+              <circle class="sh-dot" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="${accentColor}" stroke="#0f172a" stroke-width="1.5"/>
+              <text x="${c.x.toFixed(1)}" y="${(c.y - 9).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="9.5" font-weight="700">${Math.round(c.v)}</text>
+              <circle class="sh-dot-hit" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="14" fill="transparent"/>
+            </g>
+          `).join('');
+
+          const xLabelsSvg = coords.length <= 12
+            ? coords.map((c) => `<text x="${c.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" fill="rgba(255,255,255,0.45)" font-size="9.5" font-weight="600">#${c.idx + 1}</text>`).join('')
+            : `<text x="${coords[0].x.toFixed(1)}" y="${H - 6}" text-anchor="start" fill="rgba(255,255,255,0.45)" font-size="9.5">#1</text>
+               <text x="${coords[coords.length - 1].x.toFixed(1)}" y="${H - 6}" text-anchor="end" fill="rgba(255,255,255,0.45)" font-size="9.5">#${coords.length}</text>`;
+
+          shChartWrap.innerHTML = `
+            ${switcherHtml}
+            <div class="sh-chart-kicker">${mode.lowerIsBetter ? 'Mean ms/item Over Time (Lower is Faster)' : 'Max Exact Span Over Time (Higher is Better)'}</div>
+            <svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block;overflow:visible;">
+              ${gridSvg}
+              ${coords.length > 1 ? `<polyline points="${polyPts}" fill="none" stroke="${accentColor}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}
+              ${xLabelsSvg}
+              ${dotsSvg}
+            </svg>
+          `;
+
+          const renderSeAttempt = (idx) => {
+            const c = coords[idx];
+            if (!c) return;
+            const entry = c.item;
+            const dateStr = entry.ts ? new Date(entry.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+            const rows = [
+              { label: 'Score', value: entry.score || '—' },
+              { label: 'Percentile', value: 'N/A' }
+            ];
+            if (Array.isArray(entry.details)) {
+              entry.details.forEach((d) => rows.push(d));
+            }
+            shDetailCard.innerHTML = `
+              <div class="sh-detail-head">
+                <span class="sh-detail-title">Attempt #${idx + 1}</span>
+                <span class="sh-detail-date">${dateStr}</span>
+              </div>
+              <div class="sh-detail-grid">
+                ${rows.map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
+              </div>
+            `;
+            shChartWrap.querySelectorAll('.sh-dot-group').forEach((g) => {
+              const isAct = Number(g.dataset.idx) === idx;
+              const ring = g.querySelector('.sh-dot-ring');
+              if (ring) ring.style.opacity = isAct ? '1' : '0';
+            });
+          };
+
+          renderSeAttempt(coords.length - 1);
+          shChartWrap.querySelectorAll('.sh-dot-group').forEach((g) => {
+            const idx = Number(g.dataset.idx);
+            g.addEventListener('mouseenter', () => renderSeAttempt(idx));
+            g.addEventListener('click', () => renderSeAttempt(idx));
+          });
+        }
+
+        const prevBtn = document.getElementById('sh-se-prev');
+        const nextBtn = document.getElementById('sh-se-next');
+        if (prevBtn) prevBtn.addEventListener('click', () => {
+          activeModeIdx = (activeModeIdx - 1 + seModesList.length) % seModesList.length;
+          renderSeHistoryMode();
+        });
+        if (nextBtn) nextBtn.addEventListener('click', () => {
+          activeModeIdx = (activeModeIdx + 1) % seModesList.length;
+          renderSeHistoryMode();
+        });
+      };
+
+      renderSeHistoryMode();
+      scoreHistoryModal.classList.remove('hidden');
+      return;
+    }
+
     shSummaryRow.innerHTML = `
       <span class="sh-summary-pill">Runs: <strong>${history.length}</strong></span>
       <span class="sh-summary-pill">Best: <strong>${info.best}</strong></span>
