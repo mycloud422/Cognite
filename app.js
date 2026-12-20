@@ -13891,8 +13891,8 @@
         pct,
         accPct,
         baselineVal: rt0,
-        fastVal: 950,
-        slowVal: 2200,
+        fastVal: 1000,
+        slowVal: 5000,
         speedLabel: rt0 !== null ? `0° Base (${Math.round(rt0)} ms)` : 'Baseline'
       });
       saveTaskRunRating('shepardmetzler', sm3Rating);
