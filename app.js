@@ -17847,35 +17847,61 @@
   });
 
   resetBestBtn.addEventListener('click', () => {
+    // Reset active task settings back to defaults (never deletes scores/best)
     if (activeTask === 'chimp') {
-      chimpState.bestScore = 0;
-      saveBest(STORAGE_KEYS.chimpBest, 0);
-      updateChimpHud();
+      draftPrefs.startLevel = DEFAULT_PREFS.startLevel;
+      draftPrefs.cols = DEFAULT_PREFS.cols;
+      draftPrefs.rows = DEFAULT_PREFS.rows;
     } else if (activeTask === 'visual') {
-      vmState.bestLevel = 0;
-      saveBest(STORAGE_KEYS.vmBest, 0);
-      updateVisualHud();
+      draftPrefs.vmStartLevel = DEFAULT_PREFS.vmStartLevel;
+      draftPrefs.vmPractice = DEFAULT_PREFS.vmPractice;
+      draftPrefs.vmTimeScale = DEFAULT_PREFS.vmTimeScale;
     } else if (activeTask === 'number') {
-      nmState.bestScore = 0;
-      saveBest(STORAGE_KEYS.nmBest, 0);
-      updateNumberHud();
+      draftPrefs.nmStartLevel = DEFAULT_PREFS.nmStartLevel;
     } else if (activeTask === 'sequence') {
-      smState.bestScore = 0;
-      saveBest(STORAGE_KEYS.smBest, 0);
-      updateSequenceHud();
-    } else if (activeTask === 'verbal') {
-      vbmState.bestScore = 0;
-      saveBest(STORAGE_KEYS.vbmBest, 0);
-      updateVerbalHud();
+      draftPrefs.smStartLevel = DEFAULT_PREFS.smStartLevel;
+    } else if (activeTask === 'flanker') {
+      draftPrefs.fkMode = DEFAULT_PREFS.fkMode;
+    } else if (activeTask === 'posner') {
+      draftPrefs.pcMode = DEFAULT_PREFS.pcMode;
+    } else if (activeTask === 'stopsignal') {
+      draftPrefs.sstMode = DEFAULT_PREFS.sstMode;
+    } else if (activeTask === 'nback') {
+      draftPrefs.nbLevel = DEFAULT_PREFS.nbLevel;
+      draftPrefs.nbModality = DEFAULT_PREFS.nbModality;
+    } else if (activeTask === 'ospan') {
+      ospanState.mode = 'ultra';
+      ospanState.difficulty = 'standard';
+      document.querySelectorAll('#ospan-start-mode-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b.dataset.ospanMode === 'ultra');
+      });
+      document.querySelectorAll('#ospan-difficulty-group .choice-pill').forEach((b) => {
+        b.classList.toggle('active', b.dataset.ospanDiff === 'standard');
+      });
+    } else if (activeTask === 'subitizing') {
+      seState.mode = 'standard';
+      if (seModeSelector) {
+        seModeSelector.querySelectorAll('.se-mode-btn').forEach((b) => {
+          const isDef = b.getAttribute('data-mode') === 'standard';
+          b.classList.toggle('active', isDef);
+          b.setAttribute('aria-checked', String(isDef));
+        });
+      }
+      if (seMinDotsInput) seMinDotsInput.value = '2';
+      if (seMaxDotsInput) seMaxDotsInput.value = '14';
+      saveSeDotRange();
     } else if (activeTask === 'reaction') {
-      rtState.bestMean = 0;
-      saveBest(STORAGE_KEYS.rtBest, 0);
-      updateReactionHud();
+      draftPrefs.rtDelayMs = DEFAULT_PREFS.rtDelayMs;
     }
-    delete sessionScores[activeTask];
-    try {
-      localStorage.setItem(STORAGE_KEYS.sessionScores, JSON.stringify(sessionScores));
-    } catch (e) {}
+
+    if (typeof syncDrawerControlsFromDraft === 'function') {
+      syncDrawerControlsFromDraft();
+    }
+    const prevText = resetBestBtn.textContent;
+    resetBestBtn.textContent = 'Reset!';
+    setTimeout(() => {
+      resetBestBtn.textContent = prevText;
+    }, 900);
   });
 
   applySettingsBtn.addEventListener('click', () => {
