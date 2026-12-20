@@ -13236,6 +13236,7 @@
     phase: 'start',
     mode: 'standard',
     currentN: 3,
+    trialQueue: [],
     streakCorrect: 0,
     misses: 0,
     trialIndex: 0,
@@ -13244,6 +13245,16 @@
     rafId: null,
     timerId: null
   };
+
+  function buildSeTrialQueue() {
+    // Randomized mix of subitizing (2-4) and enumeration (5-14) counts so it's never predictable
+    const pool = [2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 10, 11, 12, 14];
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, SE_MAX_TRIALS);
+  }
 
   function clearSeTimers() {
     if (seState.rafId !== null) {
@@ -13371,6 +13382,7 @@
     }
 
     // Pre-build raw dot elements before flash onset so display is instantaneous
+    seState.currentN = seState.trialQueue[seState.trialIndex] ?? (2 + Math.floor(Math.random() * 11));
     drawSeDots(seState.currentN);
 
     seState.timerId = setTimeout(() => {
@@ -13493,15 +13505,10 @@
         seFeedbackLine.textContent = `Exact! (${actual})`;
         seFeedbackLine.className = 'se-feedback-line is-correct';
       }
-      if (seState.streakCorrect >= 2) {
-        seState.currentN = Math.min(SE_MAX_N, seState.currentN + 1);
-        seState.streakCorrect = 0;
-      }
     } else {
       playChimpTone('wrong');
       seState.misses += 1;
       seState.streakCorrect = 0;
-      seState.currentN = Math.max(1, seState.currentN - 1);
       if (seFeedbackLine) {
         seFeedbackLine.textContent = `Actual: ${actual} (you typed ${guess})`;
         seFeedbackLine.className = 'se-feedback-line is-wrong';
@@ -13523,7 +13530,8 @@
   function startSeTest() {
     clearSeTimers();
     seState.phase = 'fixation';
-    seState.currentN = 3;
+    seState.trialQueue = buildSeTrialQueue();
+    seState.currentN = seState.trialQueue[0];
     seState.streakCorrect = 0;
     seState.misses = 0;
     seState.trialIndex = 0;
