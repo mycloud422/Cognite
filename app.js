@@ -13278,8 +13278,8 @@
 
   function drawSeDots(count) {
     if (!seDotLayer) return;
-    const stageW = 460;
-    const stageH = 340;
+    const stageW = seDotLayer.clientWidth || seDotLayer.parentElement?.clientWidth || 320;
+    const stageH = seDotLayer.clientHeight || seDotLayer.parentElement?.clientHeight || 280;
     seDotLayer.innerHTML = '';
 
     // Anti-cheat: vary bounding area across trials so surface area / density cues are unreliable
