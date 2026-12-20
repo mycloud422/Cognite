@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.8.8</span>
+        <span class="app-version-corner">v4.8.9</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -1921,7 +1921,7 @@
       <div class="tmt-topbar" style="max-width: 520px; margin-bottom: 8px;">
         <span class="tmt-pill" id="se-trial-pill">Trial 1 / 18</span>
         <span class="tmt-pill">Mode: <strong id="se-mode-pill" style="color:var(--accent-highlight);">250 ms</strong></span>
-        <span class="tmt-pill">Misses: <strong id="se-miss-pill">0 / 3</strong></span>
+        <span class="tmt-pill">Correct: <strong id="se-correct-pill">0</strong></span>
       </div>
 
       <div class="se-stage-box" id="se-stage-box" aria-live="off">
@@ -1954,20 +1954,24 @@
 
       <div class="results-meta" style="margin-bottom: 14px;">
         <div class="meta-block">
-          <div class="meta-label">Max Exact Span</div>
-          <div class="meta-val" id="se-res-span">4</div>
-        </div>
-        <div class="meta-block">
-          <div class="meta-label">Exact Accuracy</div>
-          <div class="meta-val" id="se-res-accuracy">0.0%</div>
+          <div class="meta-label" id="se-res-primary-label">Max Exact Span</div>
+          <div class="meta-val" id="se-res-span">0</div>
         </div>
         <div class="meta-block">
           <div class="meta-label">Percentile</div>
           <div class="meta-val" id="se-res-percentile">N/A</div>
         </div>
+        <div class="meta-block">
+          <div class="meta-label">Exact Accuracy</div>
+          <div class="meta-val" id="se-res-accuracy">0.0%</div>
+        </div>
       </div>
 
-      <div class="fk-results-grid" style="max-width: 580px; margin-bottom: 16px;">
+      <div class="se-chart-box" id="se-rt-chart-wrap">
+        <div id="se-rt-chart" class="se-rt-chart"></div>
+      </div>
+
+      <div class="fk-results-grid" style="max-width: 580px; width: 100%; margin: 0 auto 16px;">
         <div class="fk-stat-card">
           <div class="fk-stat-card-title">Performance Summary</div>
           <div class="fk-stat-line"><span>Mode</span><strong id="se-res-mode">Standard Flash (250 ms)</strong></div>
@@ -1976,14 +1980,10 @@
         </div>
         <div class="fk-stat-card">
           <div class="fk-stat-card-title">Subitizing vs. Enumeration RT</div>
-          <div class="fk-stat-line"><span>Subitizing (N &le; 4)</span><strong id="se-res-rt-sub">N/A</strong></div>
-          <div class="fk-stat-line"><span>Enumeration (N &ge; 5)</span><strong id="se-res-rt-enum">N/A</strong></div>
+          <div class="fk-stat-line"><span>Subitizing (1–4)</span><strong id="se-res-rt-sub">N/A</strong></div>
+          <div class="fk-stat-line"><span>Enumeration (5+)</span><strong id="se-res-rt-enum">N/A</strong></div>
+          <div class="fk-stat-line"><span>Mean RT</span><strong id="se-res-rt-mean">N/A</strong></div>
         </div>
-      </div>
-
-      <div class="fk-stat-card se-chart-card" id="se-rt-chart-wrap" style="max-width: 580px; width: 100%; margin: 0 auto 16px;">
-        <div class="fk-stat-card-title">Time by Dot Count (ms)</div>
-        <div id="se-rt-chart" class="se-rt-chart"></div>
       </div>
 
       <div class="cta-row">

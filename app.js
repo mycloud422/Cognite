@@ -1918,7 +1918,7 @@
   const seScreenPlay = document.getElementById('se-screen-play');
   const seTrialPill = document.getElementById('se-trial-pill');
   const seModePill = document.getElementById('se-mode-pill');
-  const seMissPill = document.getElementById('se-miss-pill');
+  const seCorrectPill = document.getElementById('se-correct-pill');
   const seFixation = document.getElementById('se-fixation');
   const seDotLayer = document.getElementById('se-dot-layer');
   const seMaskLayer = document.getElementById('se-mask-layer');
@@ -1927,6 +1927,7 @@
   const seAnswerInput = document.getElementById('se-answer-input');
   const seFeedbackLine = document.getElementById('se-feedback-line');
   const seScreenResults = document.getElementById('se-screen-results');
+  const seResPrimaryLabel = document.getElementById('se-res-primary-label');
   const seResSpan = document.getElementById('se-res-span');
   const seResAccuracy = document.getElementById('se-res-accuracy');
   const seResPercentile = document.getElementById('se-res-percentile');
@@ -1935,6 +1936,7 @@
   const seResTrials = document.getElementById('se-res-trials');
   const seResRtSub = document.getElementById('se-res-rt-sub');
   const seResRtEnum = document.getElementById('se-res-rt-enum');
+  const seResRtMean = document.getElementById('se-res-rt-mean');
   const seRtChart = document.getElementById('se-rt-chart');
   const seRunAgainBtn = document.getElementById('se-run-again-btn');
   const seInfoSection = document.getElementById('se-info-section');
@@ -13274,7 +13276,10 @@
       seTrialPill.textContent = `Trial ${Math.min(seState.trialIndex + 1, SE_MAX_TRIALS)} / ${SE_MAX_TRIALS}`;
     }
     if (seModePill) seModePill.textContent = modeCfg.pill;
-    if (seMissPill) seMissPill.textContent = `${seState.misses} / ${SE_MAX_MISSES}`;
+    if (seCorrectPill) {
+      const exactCount = seState.records.filter((r) => r.correct).length;
+      seCorrectPill.textContent = String(exactCount);
+    }
   }
 
   function drawSeDots(count) {
@@ -13439,7 +13444,7 @@
     const exactCount = recs.filter((r) => r.correct).length;
     const accPct = total > 0 ? (exactCount / total) * 100 : 0;
 
-    // Max Exact Span: highest N answered accurately at least twice (fallback: final stabilized N)
+    // Max Exact Span: highest N answered accurately at least twice (fallback: once exact, else 0)
     const correctByN = {};
     recs.forEach((r) => {
       if (r.correct) correctByN[r.actual] = (correctByN[r.actual] || 0) + 1;
@@ -13447,9 +13452,12 @@
     const twiceCorrectNs = Object.keys(correctByN)
       .map(Number)
       .filter((n) => correctByN[n] >= 2);
+    const onceCorrectNs = Object.keys(correctByN).map(Number);
     const maxExactSpan = twiceCorrectNs.length > 0
       ? Math.max(...twiceCorrectNs)
-      : seState.currentN;
+      : onceCorrectNs.length > 0
+        ? Math.max(...onceCorrectNs)
+        : 0;
 
     // Weber-style Mean Error % for N >= 5
     const largeRecs = recs.filter((r) => r.actual >= 5);
@@ -13457,30 +13465,49 @@
       ? largeRecs.reduce((sum, r) => sum + (Math.abs(r.guess - r.actual) / r.actual) * 100, 0) / largeRecs.length
       : null;
 
-    // Subitizing vs Enumeration RT (ms/item) — meaningful in Untimed mode
-    const subRecs = recs.filter((r) => r.actual <= 4 && Number.isFinite(r.rtMs));
-    const enumRecs = recs.filter((r) => r.actual >= 5 && Number.isFinite(r.rtMs));
+    // Subitizing vs Enumeration RT (ms/item) and overall Mean RT
     const modeCfg = SE_MODES[seState.mode];
+    const validRtRecs = recs.filter((r) => Number.isFinite(r.rtMs));
+    const subRecs = validRtRecs.filter((r) => r.actual <= 4);
+    const enumRecs = validRtRecs.filter((r) => r.actual >= 5);
 
-    const subMsPerItem = modeCfg.untimed && subRecs.length > 0
+    const meanRtMs = validRtRecs.length > 0
+      ? validRtRecs.reduce((s, r) => s + r.rtMs, 0) / validRtRecs.length
+      : null;
+    const meanMsPerItem = validRtRecs.length > 0
+      ? validRtRecs.reduce((s, r) => s + r.rtMs / r.actual, 0) / validRtRecs.length
+      : null;
+    const subMsPerItem = subRecs.length > 0
       ? subRecs.reduce((s, r) => s + r.rtMs / r.actual, 0) / subRecs.length
       : null;
-    const enumMsPerItem = modeCfg.untimed && enumRecs.length > 0
+    const enumMsPerItem = enumRecs.length > 0
       ? enumRecs.reduce((s, r) => s + r.rtMs / r.actual, 0) / enumRecs.length
       : null;
 
-    if (seResSpan) seResSpan.textContent = String(maxExactSpan);
+    if (modeCfg.untimed) {
+      if (seResPrimaryLabel) seResPrimaryLabel.textContent = 'Mean RT / Item';
+      if (seResSpan) seResSpan.textContent = meanMsPerItem !== null ? `${Math.round(meanMsPerItem)} ms` : 'N/A';
+    } else {
+      if (seResPrimaryLabel) seResPrimaryLabel.textContent = 'Max Exact Span';
+      if (seResSpan) seResSpan.textContent = String(maxExactSpan);
+    }
+
     if (seResAccuracy) seResAccuracy.textContent = `${accPct.toFixed(1)}%`;
     if (seResPercentile) seResPercentile.textContent = 'N/A';
     if (seResMode) seResMode.textContent = modeCfg.label;
     if (seResWeber) seResWeber.textContent = meanWeber !== null ? `${meanWeber.toFixed(1)}%` : 'N/A';
     if (seResTrials) seResTrials.textContent = String(total);
-    if (seResRtSub) seResRtSub.textContent = subMsPerItem !== null ? `${Math.round(subMsPerItem)} ms/item` : 'N/A (Untimed only)';
-    if (seResRtEnum) seResRtEnum.textContent = enumMsPerItem !== null ? `${Math.round(enumMsPerItem)} ms/item` : 'N/A (Untimed only)';
+    if (seResRtSub) seResRtSub.textContent = subMsPerItem !== null ? `${Math.round(subMsPerItem)} ms/item` : 'N/A';
+    if (seResRtEnum) seResRtEnum.textContent = enumMsPerItem !== null ? `${Math.round(enumMsPerItem)} ms/item` : 'N/A';
+    if (seResRtMean) seResRtMean.textContent = meanRtMs !== null ? `${Math.round(meanRtMs)} ms` : 'N/A';
 
     renderSeRtChart(recs);
 
-    recordTaskScore('subitizing', `Span ${maxExactSpan}`, null, maxExactSpan, false);
+    if (modeCfg.untimed && meanMsPerItem !== null) {
+      recordTaskScore('subitizing', `${Math.round(meanMsPerItem)} ms/item`, null, Math.round(meanMsPerItem), true);
+    } else {
+      recordTaskScore('subitizing', `Span ${maxExactSpan}`, null, maxExactSpan, false);
+    }
   }
 
   function renderSeRtChart(recs) {
@@ -13497,38 +13524,43 @@
       return;
     }
     const avgs = keys.map((n) => byN[n].reduce((a, b) => a + b, 0) / byN[n].length);
-    const maxMs = Math.max(...avgs, 500);
-    const w = 520;
-    const h = 165;
-    const padL = 42;
-    const padR = 14;
-    const padT = 20;
-    const padB = 28;
+    const maxMs = Math.max(...avgs, 400);
+    const minMs = 0;
+    const range = Math.max(1, maxMs - minMs);
+
+    const w = 540;
+    const h = 155;
+    const padL = 32;
+    const padR = 32;
+    const padT = 32;
+    const padB = 30;
     const plotW = w - padL - padR;
     const plotH = h - padT - padB;
-    const barGap = 8;
-    const barW = Math.max(14, (plotW - barGap * (keys.length - 1)) / keys.length);
 
-    const bars = keys.map((n, i) => {
-      const val = avgs[i];
-      const bh = Math.max(3, (val / maxMs) * plotH);
-      const x = padL + i * (barW + barGap);
-      const y = padT + plotH - bh;
-      const color = n <= 4 ? '#38bdf8' : '#ffd154';
+    const pts = keys.map((n, i) => {
+      const x = keys.length === 1
+        ? padL + plotW / 2
+        : padL + (i / (keys.length - 1)) * plotW;
+      const y = padT + plotH - ((avgs[i] - minMs) / range) * plotH;
+      return { n, val: avgs[i], x, y };
+    });
+
+    const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' ');
+    const nodes = pts.map((p) => {
+      const color = p.n <= 4 ? '#38bdf8' : '#ff7b72';
       return `
-        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW.toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${color}" opacity="0.9"/>
-        <text x="${(x + barW / 2).toFixed(1)}" y="${(y - 5).toFixed(1)}" fill="#e2e8f0" font-size="9.5" text-anchor="middle">${Math.round(val)}</text>
-        <text x="${(x + barW / 2).toFixed(1)}" y="${h - 10}" fill="#94a3b8" font-size="10" text-anchor="middle">${n}</text>
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="${color}" stroke="#0f172a" stroke-width="1.5"/>
+        <text x="${p.x.toFixed(1)}" y="${(p.y - 10).toFixed(1)}" fill="#f8fafc" font-size="10" font-weight="700" text-anchor="middle">${Math.round(p.val)} ms</text>
+        <text x="${p.x.toFixed(1)}" y="${h - 8}" fill="#94a3b8" font-size="10.5" text-anchor="middle">${p.n}</text>
       `;
     }).join('');
 
     seRtChart.innerHTML = `
       <svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Average time in ms by dot count">
-        <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
-        <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>
-        <text x="${padL - 6}" y="${padT + 4}" fill="#94a3b8" font-size="9.5" text-anchor="end">${Math.round(maxMs)}ms</text>
-        <text x="${padL - 6}" y="${padT + plotH}" fill="#94a3b8" font-size="9.5" text-anchor="end">0</text>
-        ${bars}
+        <line x1="${padL}" y1="${padT}" x2="${w - padR}" y2="${padT}" stroke="rgba(255,255,255,0.12)" stroke-dasharray="4 4" stroke-width="1"/>
+        <text x="${w - padR}" y="${padT - 6}" fill="#94a3b8" font-size="9" text-anchor="end">Max (${Math.round(maxMs)} ms)</text>
+        <path d="${linePath}" fill="none" stroke="#ff7b72" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+        ${nodes}
       </svg>
     `;
   }
@@ -13570,7 +13602,7 @@
 
     updateSeHud();
 
-    const shouldStop = seState.trialIndex >= SE_MAX_TRIALS || seState.misses >= SE_MAX_MISSES;
+    const shouldStop = seState.trialIndex >= SE_MAX_TRIALS;
     seState.timerId = setTimeout(() => {
       if (shouldStop) {
         finishSeSession();

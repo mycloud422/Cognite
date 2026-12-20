@@ -5177,6 +5177,16 @@ body[data-theme="emerald"] .sm-cell {
   color: #f87171;
 }
 
+.se-chart-box {
+  width: 100%;
+  max-width: 580px;
+  margin: 0 auto 14px;
+  padding: 14px 16px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+}
+
 .se-rt-chart {
   width: 100%;
   min-height: 150px;
