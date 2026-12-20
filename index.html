@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.8.12</span>
+        <span class="app-version-corner">v4.8.13</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -1938,7 +1938,7 @@
             id="se-answer-input"
             class="se-answer-input"
             min="1"
-            max="50"
+            max="200"
             inputmode="numeric"
             placeholder="#"
             aria-label="Enter dot count"
@@ -3249,6 +3249,14 @@
             <span class="se-mode-title">Untimed Count</span>
             <span class="se-mode-sub">No flash limit · Measures ms/item</span>
           </button>
+        </div>
+        <div class="se-range-row">
+          <span class="se-range-label">Dot Count Range</span>
+          <div class="se-range-inputs">
+            <input type="number" id="se-min-dots" class="se-range-input" min="1" max="150" value="2" aria-label="Minimum dots" />
+            <span class="se-range-dash">–</span>
+            <input type="number" id="se-max-dots" class="se-range-input" min="1" max="150" value="14" aria-label="Maximum dots" />
+          </div>
         </div>
       </div>
 

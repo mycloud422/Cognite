@@ -1915,6 +1915,8 @@
   const seScreenStart = document.getElementById('se-screen-start');
   const seStartBtn = document.getElementById('se-start-btn');
   const seModeSelector = document.getElementById('se-mode-selector');
+  const seMinDotsInput = document.getElementById('se-min-dots');
+  const seMaxDotsInput = document.getElementById('se-max-dots');
   const seScreenPlay = document.getElementById('se-screen-play');
   const seTrialPill = document.getElementById('se-trial-pill');
   const seModePill = document.getElementById('se-mode-pill');
@@ -13433,9 +13435,53 @@
     timerId: null
   };
 
+  function getSeDotRange() {
+    let minD = parseInt(seMinDotsInput ? seMinDotsInput.value : '2', 10);
+    let maxD = parseInt(seMaxDotsInput ? seMaxDotsInput.value : '14', 10);
+    if (!Number.isFinite(minD)) minD = 2;
+    if (!Number.isFinite(maxD)) maxD = 14;
+    minD = Math.max(1, Math.min(150, minD));
+    maxD = Math.max(1, Math.min(150, maxD));
+    if (minD > maxD) {
+      const tmp = minD;
+      minD = maxD;
+      maxD = tmp;
+    }
+    return { min: minD, max: maxD };
+  }
+
+  function saveSeDotRange() {
+    const r = getSeDotRange();
+    if (seMinDotsInput) seMinDotsInput.value = String(r.min);
+    if (seMaxDotsInput) seMaxDotsInput.value = String(r.max);
+    try {
+      localStorage.setItem('cognitive_tasks_se_range_v1', JSON.stringify(r));
+    } catch (e) {}
+  }
+
+  try {
+    const savedSeRange = JSON.parse(localStorage.getItem('cognitive_tasks_se_range_v1') || 'null');
+    if (savedSeRange && Number.isFinite(savedSeRange.min) && Number.isFinite(savedSeRange.max)) {
+      if (seMinDotsInput) seMinDotsInput.value = String(Math.max(1, Math.min(150, savedSeRange.min)));
+      if (seMaxDotsInput) seMaxDotsInput.value = String(Math.max(1, Math.min(150, savedSeRange.max)));
+    }
+  } catch (e) {}
+
   function buildSeTrialQueue() {
-    // Randomized mix of subitizing (2-4) and enumeration (5-14) counts so it's never predictable
-    const pool = [2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 10, 11, 12, 14];
+    const { min, max } = getSeDotRange();
+    const isDefault = min === 2 && max === 14;
+    let pool;
+    if (isDefault) {
+      pool = [2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 10, 11, 12, 14];
+    } else {
+      pool = [];
+      for (let i = 0; i < SE_MAX_TRIALS; i++) {
+        const val = min === max
+          ? min
+          : Math.round(min + ((max - min) * i) / (SE_MAX_TRIALS - 1));
+        pool.push(val);
+      }
+    }
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
@@ -13488,9 +13534,9 @@
     boundsEl.style.height = `${boxH}px`;
     seDotLayer.appendChild(boundsEl);
 
-    // Scale base radius slightly when N is high so placement always succeeds cleanly
-    const baseR = count <= 10 ? 9 : count <= 18 ? 7.5 : 6.2;
-    const minGap = count <= 12 ? 7 : 5;
+    // Scale base radius and gap when N is high so placement fits cleanly on mobile and desktop
+    const baseR = count <= 10 ? 9 : count <= 18 ? 7.5 : count <= 35 ? 6 : count <= 65 ? 4.8 : 3.8;
+    const minGap = count <= 12 ? 7 : count <= 35 ? 4 : 2.5;
     const dots = [];
 
     for (let i = 0; i < count; i++) {
@@ -13838,6 +13884,8 @@
       });
     });
   }
+  if (seMinDotsInput) seMinDotsInput.addEventListener('change', saveSeDotRange);
+  if (seMaxDotsInput) seMaxDotsInput.addEventListener('change', saveSeDotRange);
   if (seStartBtn) seStartBtn.addEventListener('click', startSeTest);
   if (seRunAgainBtn) seRunAgainBtn.addEventListener('click', startSeTest);
   if (seInputForm) seInputForm.addEventListener('submit', handleSeSubmit);
