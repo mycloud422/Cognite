@@ -27,7 +27,7 @@
           </span>
           <span class="brand-text">COGNITE</span>
         </div>
-        <span class="app-version-corner">v4.7.2</span>
+        <span class="app-version-corner">v4.7.3</span>
 
         <div class="task-dropdown" id="task-dropdown">
           <button type="button" class="task-dropdown-trigger" id="task-dropdown-trigger" aria-haspopup="listbox" aria-expanded="false">
@@ -3327,29 +3327,19 @@
       <!-- MOT Target Count -->
       <div class="setting-group" id="cfg-mot-group-targets">
         <div class="setting-label-row">
-          <span>Target Balls</span>
+          <label for="cfg-mot-targets-slider">Target Balls</label>
+          <span class="setting-val-tag" id="cfg-mot-targets-val">Auto</span>
         </div>
-        <div class="pill-group" id="cfg-mot-targets-group" style="flex-wrap: wrap;">
-          <button type="button" class="choice-pill active" data-mot-targets="auto">Auto</button>
-          <button type="button" class="choice-pill" data-mot-targets="2">2</button>
-          <button type="button" class="choice-pill" data-mot-targets="3">3</button>
-          <button type="button" class="choice-pill" data-mot-targets="4">4</button>
-          <button type="button" class="choice-pill" data-mot-targets="5">5</button>
-          <button type="button" class="choice-pill" data-mot-targets="6">6</button>
-        </div>
+        <input type="range" id="cfg-mot-targets-slider" class="range-slider" min="1" max="6" step="1" value="1" />
       </div>
 
       <!-- MOT Ball Speed -->
       <div class="setting-group" id="cfg-mot-group-speed">
         <div class="setting-label-row">
-          <span>Ball Speed</span>
+          <label for="cfg-mot-speed-slider">Ball Speed</label>
+          <span class="setting-val-tag" id="cfg-mot-speed-val">Normal</span>
         </div>
-        <div class="pill-group" id="cfg-mot-speed-group" style="flex-wrap: wrap;">
-          <button type="button" class="choice-pill" data-mot-speed="slow">Slow</button>
-          <button type="button" class="choice-pill active" data-mot-speed="normal">Normal</button>
-          <button type="button" class="choice-pill" data-mot-speed="fast">Fast</button>
-          <button type="button" class="choice-pill" data-mot-speed="insane">Insane</button>
-        </div>
+        <input type="range" id="cfg-mot-speed-slider" class="range-slider" min="0" max="3" step="1" value="1" />
       </div>
 
       <!-- Max Strikes -->
@@ -3440,6 +3430,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=20261220l"></script>
+  <script src="app.js?v=20261220m"></script>
 </body>
 </html>

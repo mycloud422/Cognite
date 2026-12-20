@@ -16094,6 +16094,22 @@
     if (cfgMotTargetsGroup) cfgMotTargetsGroup.classList.toggle('hidden', activeTask !== 'visualtracking');
     const cfgMotSpeedGroup = document.getElementById('cfg-mot-group-speed');
     if (cfgMotSpeedGroup) cfgMotSpeedGroup.classList.toggle('hidden', activeTask !== 'visualtracking');
+    const cfgMotTargetsSlider = document.getElementById('cfg-mot-targets-slider');
+    const cfgMotTargetsVal = document.getElementById('cfg-mot-targets-val');
+    if (cfgMotTargetsSlider && cfgMotTargetsVal) {
+      const tv = motState.targetSetting === 'auto' ? 1 : Math.max(2, Math.min(6, Number(motState.targetSetting) || 2));
+      cfgMotTargetsSlider.value = String(tv);
+      cfgMotTargetsVal.textContent = tv === 1 ? 'Auto' : String(tv);
+    }
+    const cfgMotSpeedSlider = document.getElementById('cfg-mot-speed-slider');
+    const cfgMotSpeedVal = document.getElementById('cfg-mot-speed-val');
+    if (cfgMotSpeedSlider && cfgMotSpeedVal) {
+      const motSpeedKeys = ['slow', 'normal', 'fast', 'insane'];
+      const motSpeedLabels = ['Slow', 'Normal', 'Fast', 'Insane'];
+      const si = Math.max(0, motSpeedKeys.indexOf(motState.speedSetting || 'normal'));
+      cfgMotSpeedSlider.value = String(si);
+      cfgMotSpeedVal.textContent = motSpeedLabels[si];
+    }
 
     document.querySelectorAll('#cfg-nm-practice-group .choice-pill').forEach((btn) => {
       const isOn = btn.dataset.nmPractice === 'on';
@@ -16731,22 +16747,26 @@
       });
     });
   });
-  document.querySelectorAll('#cfg-mot-targets-group .choice-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      motState.targetSetting = btn.dataset.motTargets || 'auto';
-      document.querySelectorAll('#cfg-mot-targets-group .choice-pill').forEach((b) => {
-        b.classList.toggle('active', b === btn);
-      });
+  const cfgMotTargetsSliderEl = document.getElementById('cfg-mot-targets-slider');
+  const cfgMotTargetsValEl = document.getElementById('cfg-mot-targets-val');
+  if (cfgMotTargetsSliderEl && cfgMotTargetsValEl) {
+    cfgMotTargetsSliderEl.addEventListener('input', () => {
+      const v = Number(cfgMotTargetsSliderEl.value);
+      motState.targetSetting = v <= 1 ? 'auto' : String(v);
+      cfgMotTargetsValEl.textContent = v <= 1 ? 'Auto' : String(v);
     });
-  });
-  document.querySelectorAll('#cfg-mot-speed-group .choice-pill').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      motState.speedSetting = btn.dataset.motSpeed || 'normal';
-      document.querySelectorAll('#cfg-mot-speed-group .choice-pill').forEach((b) => {
-        b.classList.toggle('active', b === btn);
-      });
+  }
+  const cfgMotSpeedSliderEl = document.getElementById('cfg-mot-speed-slider');
+  const cfgMotSpeedValEl = document.getElementById('cfg-mot-speed-val');
+  if (cfgMotSpeedSliderEl && cfgMotSpeedValEl) {
+    const motSpeedKeys = ['slow', 'normal', 'fast', 'insane'];
+    const motSpeedLabels = ['Slow', 'Normal', 'Fast', 'Insane'];
+    cfgMotSpeedSliderEl.addEventListener('input', () => {
+      const idx = Math.max(0, Math.min(3, Number(cfgMotSpeedSliderEl.value) || 0));
+      motState.speedSetting = motSpeedKeys[idx];
+      cfgMotSpeedValEl.textContent = motSpeedLabels[idx];
     });
-  });
+  }
   motStartBtn.addEventListener('click', startNewMotRun);
   motSubmitBtn.addEventListener('click', submitMotSelection);
   motRunAgainBtn.addEventListener('click', startNewMotRun);
