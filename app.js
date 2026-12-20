@@ -7097,7 +7097,6 @@
       rtState.waitTimerId = null;
       if (rtState.phase !== 'wait' || activeTask !== 'reaction') return;
       rtState.phase = 'go';
-      rtState.goTimestamp = performance.now();
       rtPlayIcon.innerHTML = `
         <svg width="64" height="64" viewBox="0 0 24 24" fill="currentColor">
           <circle cx="5" cy="12" r="2.4"></circle>
@@ -7109,22 +7108,31 @@
       rtPlaySub.textContent = '';
       showReactionScreen('play');
       const swEl = document.getElementById('rt-stopwatch');
-      if (swEl && prefs.rtShowStopwatch) {
-        swEl.textContent = '0 ms';
-        swEl.classList.remove('hidden');
-        const tickSw = () => {
-          if (rtState.phase !== 'go' || activeTask !== 'reaction') {
-            rtState.stopwatchRafId = null;
-            return;
-          }
-          const elapsed = Math.max(0, Math.round(performance.now() - rtState.goTimestamp));
-          swEl.textContent = `${elapsed} ms`;
+      // Start timer strictly on the rendered green frame
+      rtState.stopwatchRafId = requestAnimationFrame(() => {
+        if (rtState.phase !== 'go' || activeTask !== 'reaction') {
+          rtState.stopwatchRafId = null;
+          return;
+        }
+        rtState.goTimestamp = performance.now();
+        if (swEl && prefs.rtShowStopwatch) {
+          swEl.textContent = '0 ms';
+          swEl.classList.remove('hidden');
+          const tickSw = () => {
+            if (rtState.phase !== 'go' || activeTask !== 'reaction') {
+              rtState.stopwatchRafId = null;
+              return;
+            }
+            const elapsed = Math.max(0, Math.round(performance.now() - rtState.goTimestamp));
+            swEl.textContent = `${elapsed} ms`;
+            rtState.stopwatchRafId = requestAnimationFrame(tickSw);
+          };
           rtState.stopwatchRafId = requestAnimationFrame(tickSw);
-        };
-        rtState.stopwatchRafId = requestAnimationFrame(tickSw);
-      } else if (swEl) {
-        swEl.classList.add('hidden');
-      }
+        } else {
+          rtState.stopwatchRafId = null;
+          if (swEl) swEl.classList.add('hidden');
+        }
+      });
     }, delayMs);
   }
 

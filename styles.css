@@ -690,19 +690,31 @@ body {
   transition: background-color 0.14s ease;
 }
 
-/* Reaction Time Stage States */
+/* Reaction Time Stage States — zero transition/fade delay */
 .stage.rt-wait {
   background-color: #ce2636 !important;
   cursor: pointer;
+  transition: none !important;
+  animation: none !important;
 }
 
 .stage.rt-go {
   background-color: #4bdb6a !important;
   cursor: pointer;
+  transition: none !important;
+  animation: none !important;
 }
 
 .stage.rt-interactive {
   cursor: pointer;
+  transition: none !important;
+  animation: none !important;
+}
+
+#rt-screen-play,
+#rt-screen-play * {
+  transition: none !important;
+  animation: none !important;
 }
 
 .timer-bar-wrap {
