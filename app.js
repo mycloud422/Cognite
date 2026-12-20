@@ -13518,8 +13518,9 @@
     const stageH = seDotLayer.clientHeight || seDotLayer.parentElement?.clientHeight || 280;
     seDotLayer.innerHTML = '';
 
-    // Anti-cheat: vary bounding area across trials so surface area / density cues are unreliable
-    const areaScale = 0.62 + Math.random() * 0.34;
+    // Keep full stage space for higher counts so balls never get crammed; vary gently for smaller counts
+    const minScale = count <= 14 ? 0.68 : count <= 30 ? 0.85 : 0.94;
+    const areaScale = minScale + Math.random() * (0.98 - minScale);
     const boxW = Math.round(stageW * areaScale);
     const boxH = Math.round(stageH * areaScale);
     const offsetX = Math.round((stageW - boxW) * (0.2 + Math.random() * 0.6));
