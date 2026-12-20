@@ -16321,6 +16321,15 @@
       return;
     }
 
+    if (activeTask === 'subitizing') {
+      if (e.repeat) return;
+      if ((e.key === 'Enter' || e.key === ' ') && (seState.phase === 'start' || seState.phase === 'results')) {
+        e.preventDefault();
+        startSeTest();
+      }
+      return;
+    }
+
     if (activeTask === 'attentionalblink') {
       if (e.repeat) return;
       if ((e.key === 'Enter' || e.key === ' ') && (abState.phase === 'start' || abState.phase === 'results')) {
