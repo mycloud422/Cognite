@@ -2001,10 +2001,7 @@ body {
 }
 
 .sh-summary-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
+  display: none;
 }
 
 .sh-summary-pill {
