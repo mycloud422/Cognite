@@ -4018,7 +4018,6 @@
   const shModalTitle = document.getElementById('sh-modal-title');
   const shModalSubtitle = document.getElementById('sh-modal-subtitle');
   const shCloseBtn = document.getElementById('sh-close-btn');
-  const shSummaryRow = document.getElementById('sh-summary-row');
   const shChartWrap = document.getElementById('sh-chart-wrap');
   const shDetailCard = document.getElementById('sh-detail-card');
 
@@ -4061,7 +4060,6 @@
     shModalSubtitle.textContent = task.tag;
 
     if (history.length === 0) {
-      shSummaryRow.innerHTML = '';
       shChartWrap.innerHTML = `<div style="padding:26px 12px;text-align:center;color:rgba(255,255,255,0.52);font-size:0.86rem;">No runs recorded yet. Play this task to track your percentile and results history.</div>`;
       shDetailCard.innerHTML = `<div style="color:rgba(255,255,255,0.55);font-size:0.84rem;text-align:center;">Complete at least one run to inspect attempt details.</div>`;
       scoreHistoryModal.classList.remove('hidden');
@@ -4122,12 +4120,6 @@
         const bestVal = validVals.length > 0
           ? (mode.lowerIsBetter ? Math.min(...validVals) : Math.max(...validVals))
           : null;
-
-        shSummaryRow.innerHTML = `
-          <span class="sh-summary-pill">Runs: <strong>${filtered.length}</strong></span>
-          <span class="sh-summary-pill">Best: <strong>${bestVal !== null ? mode.fmt(bestVal) : '—'}</strong></span>
-          <span class="sh-summary-pill">Percentile: <strong>N/A</strong></span>
-        `;
 
         const switcherHtml = `
           <div class="sh-mode-switcher">
@@ -4276,13 +4268,6 @@
       scoreHistoryModal.classList.remove('hidden');
       return;
     }
-
-    shSummaryRow.innerHTML = `
-      <span class="sh-summary-pill">Runs: <strong>${history.length}</strong></span>
-      <span class="sh-summary-pill">Best: <strong>${info.best}</strong></span>
-      <span class="sh-summary-pill">Best Percentile: <strong>${info.percentile}</strong></span>
-      ${info.bestRating ? `<span class="sh-summary-pill">Best RR: <strong>${info.bestRating} / 10</strong></span>` : ''}
-    `;
 
     const W = 560;
     const H = 175;
