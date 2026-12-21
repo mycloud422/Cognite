@@ -3075,6 +3075,15 @@
         formatTaskNum(t.number).includes(query) ||
         `#${t.number}`.includes(query)
     );
+    if (query) {
+      const rank = (t) => {
+        const name = t.name.toLowerCase();
+        if (name.startsWith(query)) return 0;
+        if (name.includes(query)) return 1;
+        return 2;
+      };
+      filtered.sort((a, b) => rank(a) - rank(b) || a.number - b.number);
+    }
 
     taskAllList.innerHTML = '';
     if (filtered.length === 0) {
