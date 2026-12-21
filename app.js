@@ -1306,7 +1306,6 @@
   const continueBtn = document.getElementById('continue-btn');
   const replayLayoutBtn = document.getElementById('replay-layout-btn');
 
-  const newRecordBadge = document.getElementById('new-record-badge');
   const resultsScore = document.getElementById('results-score');
   const resultsPassed = document.getElementById('results-passed');
   const resultsPercentile = document.getElementById('results-percentile');
@@ -1332,7 +1331,6 @@
   const vmStartBtn = document.getElementById('vm-start-btn');
   const vmPlayAgainBtn = document.getElementById('vm-play-again-btn');
   const vmResultsCustomizeBtn = document.getElementById('vm-results-customize-btn');
-  const vmNewRecordBadge = document.getElementById('vm-new-record-badge');
   const vmResultsScore = document.getElementById('vm-results-score');
   const vmResultsPercentile = document.getElementById('vm-results-percentile');
   const vmResultsBest = document.getElementById('vm-results-best');
@@ -1364,7 +1362,6 @@
   const nmFbAnswer = document.getElementById('nm-fb-answer');
   const nmFbLevelWrap = document.getElementById('nm-fb-level-wrap');
   const nmFbLevel = document.getElementById('nm-fb-level');
-  const nmNewRecordBadge = document.getElementById('nm-new-record-badge');
   const nmFailMeta = document.getElementById('nm-fail-meta');
   const nmResultsPercentile = document.getElementById('nm-results-percentile');
   const nmResultsBest = document.getElementById('nm-results-best');
@@ -1388,7 +1385,6 @@
   const smDecStartLevelBtn = document.getElementById('sm-dec-start-level');
   const smIncStartLevelBtn = document.getElementById('sm-inc-start-level');
   const smStartBtn = document.getElementById('sm-start-btn');
-  const smNewRecordBadge = document.getElementById('sm-new-record-badge');
   const smResultsScore = document.getElementById('sm-results-score');
   const smResultsPercentile = document.getElementById('sm-results-percentile');
   const smResultsBest = document.getElementById('sm-results-best');
@@ -1410,7 +1406,6 @@
   const vbmWordDisplay = document.getElementById('vbm-word-display');
   const vbmSeenBtn = document.getElementById('vbm-seen-btn');
   const vbmNewBtn = document.getElementById('vbm-new-btn');
-  const vbmNewRecordBadge = document.getElementById('vbm-new-record-badge');
   const vbmResultsScore = document.getElementById('vbm-results-score');
   const vbmResultsPercentile = document.getElementById('vbm-results-percentile');
   const vbmResultsBest = document.getElementById('vbm-results-best');
@@ -1428,7 +1423,6 @@
   const rtPlayIcon = document.getElementById('rt-play-icon');
   const rtPlayTitle = document.getElementById('rt-play-title');
   const rtPlaySub = document.getElementById('rt-play-sub');
-  const rtNewRecordBadge = document.getElementById('rt-new-record-badge');
   const rtResultsScore = document.getElementById('rt-results-score');
   const rtResultsRaw = document.getElementById('rt-results-raw');
   const rtResultsDelay = document.getElementById('rt-results-delay');
@@ -2086,7 +2080,6 @@
   const aimField = document.getElementById('aim-field');
   const aimTarget = document.getElementById('aim-target');
   const aimRemainingNum = document.getElementById('aim-remaining-num');
-  const aimNewRecordBadge = document.getElementById('aim-new-record-badge');
   const aimResultsScore = document.getElementById('aim-results-score');
   const aimResultsPercentile = document.getElementById('aim-results-percentile');
   const aimResultsMisses = document.getElementById('aim-results-misses');
@@ -6111,7 +6104,6 @@
     const percentile = computeChimpPercentile(finalScore);
     recordTaskScore('chimp', `${finalScore} numbers`, percentile, finalScore, false);
 
-    newRecordBadge.classList.toggle('hidden', !isNewBest);
     resultsScore.textContent = String(finalScore);
     resultsPassed.textContent = String(chimpState.highestPassed);
     resultsPercentile.textContent = `${percentile.toFixed(1)}%`;
@@ -6664,7 +6656,6 @@
     }
     recordTaskScore('visual', isPractice ? `Level ${finalLevel} (Practice)` : `Level ${finalLevel}`, percentile, isPractice ? null : finalLevel, false);
 
-    vmNewRecordBadge.classList.toggle('hidden', !isNewBest);
     vmResultsScore.textContent = `Level ${finalLevel}`;
     vmResultsPercentile.textContent = isPractice ? 'N/A' : `${percentile.toFixed(1)}%`;
     vmResultsBest.textContent = `Level ${vmState.bestLevel}`;
@@ -6875,7 +6866,6 @@
         nmState.bestScore = nmState.level;
         saveBest(STORAGE_KEYS.nmBest, nmState.bestScore);
       }
-      nmNewRecordBadge.classList.add('hidden');
       nmFailMeta.classList.add('hidden');
       nmNextBtn.classList.remove('hidden');
       nmPlayAgainBtn.classList.add('hidden');
@@ -6890,7 +6880,6 @@
         saveBest(STORAGE_KEYS.nmBest, nmState.bestScore);
       }
 
-      nmNewRecordBadge.classList.toggle('hidden', !isNewBest);
       nmFailMeta.classList.remove('hidden');
       nmResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
       nmResultsBest.textContent = `Level ${nmState.bestScore}`;
@@ -7133,7 +7122,6 @@
       saveBest(STORAGE_KEYS.smBest, smState.bestScore);
     }
 
-    smNewRecordBadge.classList.toggle('hidden', !isNewBest);
     smResultsScore.textContent = `Level ${recordedScore}`;
     smResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
     smResultsBest.textContent = `Level ${smState.bestScore}`;
@@ -7241,7 +7229,6 @@
     const percentile = computeVerbalMemoryPercentile(finalScore);
     const isNewBest = finalScore > 0 && finalScore >= vbmState.bestScore;
 
-    vbmNewRecordBadge.classList.toggle('hidden', !isNewBest);
     vbmResultsScore.textContent = `${finalScore} words`;
     vbmResultsPercentile.textContent = `${percentile.toFixed(1)}%`;
     vbmResultsBest.textContent = `${vbmState.bestScore} words`;
@@ -7435,7 +7422,6 @@
       saveBest(STORAGE_KEYS.rtBest, adjustedTrueMean);
     }
 
-    rtNewRecordBadge.classList.toggle('hidden', !isNewBest);
     rtResultsScore.textContent = `${adjustedRounded} ms`;
     if (rtResultsRaw) rtResultsRaw.textContent = `${rawRounded} ms`;
     if (rtResultsDelay) rtResultsDelay.textContent = `−${delayMs} ms`;
@@ -18100,7 +18086,6 @@
       saveBest(STORAGE_KEYS.aimBest, msPerTarget);
     }
 
-    if (aimNewRecordBadge) aimNewRecordBadge.classList.toggle('hidden', !isNewBest);
     if (aimResultsScore) aimResultsScore.textContent = `${msPerTarget.toFixed(1)} ms`;
     if (aimResultsPercentile) aimResultsPercentile.textContent = `${pct.toFixed(1)}%`;
     if (aimResultsMisses) aimResultsMisses.textContent = String(aimState.misses);
