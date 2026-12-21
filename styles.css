@@ -5311,6 +5311,10 @@ body[data-theme="emerald"] .sm-cell {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
   gap: 8px;
+  padding-top: 8px;
+}
+
+.sh-overview-strip:not(:last-child) {
   margin-bottom: 10px;
   padding-bottom: 8px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
