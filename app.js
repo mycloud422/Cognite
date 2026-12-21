@@ -12546,10 +12546,10 @@
       ? mtState.records.reduce((a, r) => a + r.trialComposite, 0) / mtState.records.length
       : 0;
 
-    const pct = computeHigherIsBetterPercentile(melodyTapScoreCounts, compositeScore, 0, 5);
+    const pct = null;
 
     mtResScore.textContent = `${Math.round(compositeScore)} / 100`;
-    mtResPercentile.innerHTML = formatPercentileHtml(pct, compositeScore >= 95);
+    mtResPercentile.textContent = 'N/A';
     mtResPitchAcc.textContent = `${pitchAccPct.toFixed(1)}%`;
     mtResPitchDetail.textContent = `${totalCorrect} / ${totalNotes}`;
     mtResPerfect.textContent = `${perfectCount} / ${mtState.records.length}`;
@@ -12562,7 +12562,7 @@
       compositeScore,
       false
     );
-    renderMtStatsChart(compositeScore);
+    renderMtStatsChart(null);
 
     hideAllScreens();
     mtScreenResults.classList.remove('hidden');
@@ -18029,7 +18029,6 @@
       trailmaking: (v) => computeLowerIsBetterPercentile(trailMakingDiffCounts, v, 5, 5),
       ospan: (v) => computeHigherIsBetterPercentile(ospanPartialPctCounts, v, 30, 5),
       visualtracking: (v) => computeHigherIsBetterPercentile(motCapacityCounts, Math.round(v * 10) / 10, 1.5, 0.35),
-      melodytap: (v) => computeHigherIsBetterPercentile(melodyTapScoreCounts, v, 0, 5),
       objectlocation: (v) => computeHigherIsBetterPercentile(objectLocationAccCounts, v, 30, 5),
       bimanual: (v) => computeHigherIsBetterPercentile(bimanualLockCounts, v, 20, 5),
       prl: (v) => computeHigherIsBetterPercentile(prlOptCounts, v, 25, 5),
