@@ -1941,6 +1941,7 @@
   const seResAccuracy = document.getElementById('se-res-accuracy');
   const seResPercentile = document.getElementById('se-res-percentile');
   const seResMode = document.getElementById('se-res-mode');
+  const seResRange = document.getElementById('se-res-range');
   const seResWeber = document.getElementById('se-res-weber');
   const seResTrials = document.getElementById('se-res-trials');
   const seResRtSub = document.getElementById('se-res-rt-sub');
@@ -4203,20 +4204,45 @@
             if (!c) return;
             const entry = c.item;
             const dateStr = entry.ts ? new Date(entry.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
-            const rows = [
-              { label: 'Score', value: entry.score || '—' },
-              { label: 'Percentile', value: 'N/A' }
-            ];
+
+            // Collect saved details into a lookup map so we can dedupe & organize cleanly
+            const dMap = {};
             if (Array.isArray(entry.details)) {
-              entry.details.forEach((d) => rows.push(d));
+              entry.details.forEach((d) => {
+                if (d && d.label) dMap[d.label.trim().toLowerCase()] = d.value;
+              });
             }
+
+            const runInfo = [
+              { label: 'Score', value: entry.score || '—' },
+              { label: 'Mode', value: dMap['mode'] || mode.label },
+              { label: 'Dot Range', value: dMap['dot range'] || '—' },
+              { label: 'Trials', value: dMap['trials completed'] || '—' },
+              { label: 'Exact Accuracy', value: dMap['exact accuracy'] || '—' },
+              { label: 'Mean Error % (5+)', value: dMap['mean error % (n ≥ 5)'] || dMap['mean error % (n >= 5)'] || '—' }
+            ].filter((r) => r.value !== '—');
+
+            const timingInfo = [
+              { label: 'Mean RT', value: dMap['mean rt'] || '—' },
+              { label: 'Subitizing (1–4)', value: dMap['subitizing (1–4)'] || '—' },
+              { label: 'Enumeration (5+)', value: dMap['enumeration (5+)'] || '—' }
+            ].filter((r) => r.value !== '—');
+
+            const renderCol = (title, items) => items.length === 0 ? '' : `
+              <div class="sh-se-col">
+                <div class="sh-se-col-title">${title}</div>
+                ${items.map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
+              </div>
+            `;
+
             shDetailCard.innerHTML = `
               <div class="sh-detail-head">
                 <span class="sh-detail-title">Attempt #${idx + 1}</span>
                 <span class="sh-detail-date">${dateStr}</span>
               </div>
-              <div class="sh-detail-grid">
-                ${rows.map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
+              <div class="sh-se-detail-cols">
+                ${renderCol('Run Info', runInfo)}
+                ${renderCol('Timing (ms)', timingInfo)}
               </div>
             `;
             shChartWrap.querySelectorAll('.sh-dot-group').forEach((g) => {
@@ -13807,6 +13833,10 @@
     if (seResAccuracy) seResAccuracy.textContent = `${accPct.toFixed(1)}%`;
     if (seResPercentile) seResPercentile.textContent = 'N/A';
     if (seResMode) seResMode.textContent = modeCfg.label;
+    if (seResRange) {
+      const rng = getSeDotRange();
+      seResRange.textContent = `${rng.min}–${rng.max} dots`;
+    }
     if (seResWeber) seResWeber.textContent = meanWeber !== null ? `${meanWeber.toFixed(1)}%` : 'N/A';
     if (seResTrials) seResTrials.textContent = String(total);
     if (seResRtSub) seResRtSub.textContent = subMsPerItem !== null ? `${Math.round(subMsPerItem)} ms/item` : 'N/A';
