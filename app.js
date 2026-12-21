@@ -3094,18 +3094,36 @@
       return;
     }
 
-    filtered.forEach((item, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.dataset.taskId = item.id;
-      btn.className = `task-option${item.id === activeTask ? ' active' : ''}${query && idx === 0 ? ' highlighted' : ''}`;
-      btn.innerHTML = `<span class="task-option-num">${formatTaskNum(item.number)}</span><span class="task-option-body"><span>${item.name}</span><span class="task-option-tag">${item.tag}</span></span>`;
-      btn.addEventListener('click', () => {
-        closeTaskDropdown();
-        switchTask(item.id);
+    const UNNORMED_TASKS = new Set(['bimanual', 'melodytap', 'prl', 'subitizing']);
+    const normedItems = filtered.filter((t) => !UNNORMED_TASKS.has(t.id));
+    const unnormedItems = filtered.filter((t) => UNNORMED_TASKS.has(t.id));
+
+    let renderedCount = 0;
+    const renderTaskGroup = (label, items) => {
+      if (items.length === 0) return;
+      const header = document.createElement('div');
+      header.className = 'task-dropdown-label';
+      header.style.marginTop = renderedCount > 0 ? '8px' : '0';
+      header.textContent = label;
+      taskAllList.appendChild(header);
+
+      items.forEach((item) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.taskId = item.id;
+        btn.className = `task-option${item.id === activeTask ? ' active' : ''}${query && renderedCount === 0 ? ' highlighted' : ''}`;
+        btn.innerHTML = `<span class="task-option-num">${formatTaskNum(item.number)}</span><span class="task-option-body"><span>${item.name}</span><span class="task-option-tag">${item.tag}</span></span>`;
+        btn.addEventListener('click', () => {
+          closeTaskDropdown();
+          switchTask(item.id);
+        });
+        taskAllList.appendChild(btn);
+        renderedCount += 1;
       });
-      taskAllList.appendChild(btn);
-    });
+    };
+
+    renderTaskGroup('With Norms', normedItems);
+    renderTaskGroup('Without Norms (Practice)', unnormedItems);
   }
 
   function openTaskDropdown() {
@@ -13011,10 +13029,10 @@
     const leftPct = (totLeft / totFrames) * 100;
     const rightPct = (totRight / totFrames) * 100;
 
-    const pct = computeHigherIsBetterPercentile(bimanualLockCounts, dualLockPct, 20, 5);
+    const pct = null;
 
     bmtResLock.textContent = `${dualLockPct.toFixed(1)}%`;
-    bmtResPercentile.innerHTML = formatPercentileHtml(pct, dualLockPct >= 90);
+    bmtResPercentile.textContent = 'N/A';
     bmtResErr.textContent = `${Math.round(meanDualErr)} px`;
     bmtResLeftPct.textContent = `${leftPct.toFixed(1)}%`;
     bmtResLeftErr.textContent = `${Math.round(meanLeftErr)} px`;
@@ -13022,7 +13040,7 @@
     bmtResRightErr.textContent = `${Math.round(meanRightErr)} px`;
 
     recordTaskScore('bimanual', `${dualLockPct.toFixed(1)}% Dual Lock`, pct, dualLockPct, false);
-    renderBmtStatsChart(dualLockPct);
+    renderBmtStatsChart(null);
 
     hideAllScreens();
     bmtScreenResults.classList.remove('hidden');
@@ -18030,7 +18048,6 @@
       ospan: (v) => computeHigherIsBetterPercentile(ospanPartialPctCounts, v, 30, 5),
       visualtracking: (v) => computeHigherIsBetterPercentile(motCapacityCounts, Math.round(v * 10) / 10, 1.5, 0.35),
       objectlocation: (v) => computeHigherIsBetterPercentile(objectLocationAccCounts, v, 30, 5),
-      bimanual: (v) => computeHigherIsBetterPercentile(bimanualLockCounts, v, 20, 5),
       prl: (v) => computeHigherIsBetterPercentile(prlOptCounts, v, 25, 5),
       inspectiontime: (v) => computeLowerIsBetterPercentile(inspectionTimeCounts, v, 15, 8),
       attentionalblink: (v) => computeHigherIsBetterPercentile(abConsolidationCounts, v, 30, 5),
