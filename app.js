@@ -4353,15 +4353,52 @@
       if (!entry) return;
       const dateStr = entry.ts ? new Date(entry.ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
       const pctStr = entry.percentile !== null && Number.isFinite(entry.percentile) ? `${entry.percentile.toFixed(1)}%` : 'N/A';
-      const rows = [
+
+      // Top overview pills: always consistent across every task
+      const overviewRows = [
         { label: 'Score', value: entry.score || '—' },
         { label: 'Percentile', value: pctStr }
       ];
       if (entry.rating !== null && entry.rating !== undefined && Number.isFinite(Number(entry.rating))) {
-        rows.push({ label: 'Run Rating', value: `${Number(entry.rating).toFixed(1)} / 10` });
+        overviewRows.push({ label: 'Run Rating', value: `${Number(entry.rating).toFixed(1)} / 10` });
       }
+
+      const normVal = (s) => String(s || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const scoreNorm = normVal(entry.score);
+      const timingRows = [];
+      const statRows = [];
+      const wideRows = [];
+      const seenKeys = new Set();
+
       if (Array.isArray(entry.details)) {
-        entry.details.forEach((d) => rows.push(d));
+        entry.details.forEach((d) => {
+          if (!d || !d.label || !d.value) return;
+          const lbl = d.label.trim();
+          const val = String(d.value).trim();
+          const lLow = lbl.toLowerCase();
+          if (lLow === 'score' || lLow === 'percentile' || lLow === 'run rating') return;
+
+          // Skip exact duplicates of the top Score line
+          if (scoreNorm && normVal(val) === scoreNorm) return;
+
+          const dedupeKey = `${lLow}::${normVal(val)}`;
+          if (seenKeys.has(dedupeKey)) return;
+          seenKeys.add(dedupeKey);
+
+          // Full-width rows for long text / breakdowns / logs
+          if (lLow.includes('breakdown') || lLow.includes('trial log') || val.length > 36) {
+            wideRows.push({ label: lbl, value: val });
+            return;
+          }
+
+          // Group timing/speed metrics together
+          const isTiming = /\b(ms|rt|latency|duration|slope|time|speed|threshold|it|ssrt)\b/i.test(lbl) || /\bms\b/i.test(val);
+          if (isTiming) {
+            timingRows.push({ label: lbl, value: val });
+          } else {
+            statRows.push({ label: lbl, value: val });
+          }
+        });
       }
 
       const rtInputsList = taskId === 'reaction'
@@ -4372,6 +4409,33 @@
       const currentInputId = entry.inputId || (rtInputsList[0] && rtInputsList[0].id) || 'default';
       const rtInputRowHtml = taskId === 'reaction'
         ? `<div class="sh-detail-item"><span>Input Source</span><select class="sh-rt-input-select" id="sh-rt-input-select">${rtInputsList.map((inp) => `<option value="${inp.id}"${inp.id === currentInputId ? ' selected' : ''}>${inp.name} (−${inp.delayMs} ms)</option>`).join('')}</select></div>`
+        : '';
+
+      const renderCol = (title, items) => items.length === 0 ? '' : `
+        <div class="sh-se-col">
+          <div class="sh-se-col-title">${title}</div>
+          ${items.map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
+        </div>
+      `;
+
+      const hasBothCols = (statRows.length > 0 || rtInputRowHtml) && timingRows.length > 0;
+      const bodyHtml = hasBothCols
+        ? `
+          <div class="sh-se-detail-cols">
+            <div class="sh-se-col">
+              <div class="sh-se-col-title">Metrics</div>
+              ${rtInputRowHtml}
+              ${statRows.map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
+            </div>
+            ${renderCol('Timing', timingRows)}
+          </div>
+        `
+        : (statRows.length > 0 || timingRows.length > 0 || rtInputRowHtml)
+          ? `<div class="sh-detail-grid">${rtInputRowHtml}${[...statRows, ...timingRows].map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}</div>`
+          : '';
+
+      const wideHtml = wideRows.length > 0
+        ? `<div class="sh-wide-rows">${wideRows.map((r) => `<div class="sh-wide-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}</div>`
         : '';
 
       shDetailCard.innerHTML = `
@@ -4387,10 +4451,11 @@
             </button>
           </div>
         </div>
-        <div class="sh-detail-grid">
-          ${rtInputRowHtml}
-          ${rows.map((r) => `<div class="sh-detail-item"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
+        <div class="sh-overview-strip">
+          ${overviewRows.map((r) => `<div class="sh-overview-cell"><span>${r.label}</span><strong>${r.value}</strong></div>`).join('')}
         </div>
+        ${bodyHtml}
+        ${wideHtml}
       `;
 
       const rtInputSelect = shDetailCard.querySelector('#sh-rt-input-select');
