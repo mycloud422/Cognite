@@ -91,9 +91,21 @@
       pushDetail(lbl, val);
     });
 
-    screen.querySelectorAll('.fk-stat-line').forEach((line) => {
-      const lbl = line.querySelector('span')?.textContent;
+    const statLines = Array.from(screen.querySelectorAll('.fk-stat-line'));
+    const statLabelCounts = {};
+    statLines.forEach((line) => {
+      const raw = (line.querySelector('span')?.textContent || '').trim();
+      if (raw) statLabelCounts[raw] = (statLabelCounts[raw] || 0) + 1;
+    });
+    statLines.forEach((line) => {
+      const rawLbl = (line.querySelector('span')?.textContent || '').trim();
       const val = line.querySelector('strong')?.textContent;
+      if (!rawLbl) return;
+      const isDuplicate = statLabelCounts[rawLbl] > 1 || seen.has(rawLbl);
+      const cardTitle = isDuplicate
+        ? (line.closest('.fk-stat-card')?.querySelector('.fk-stat-card-title')?.textContent || '').trim()
+        : '';
+      const lbl = cardTitle ? `${cardTitle} · ${rawLbl}` : rawLbl;
       pushDetail(lbl, val);
     });
 
