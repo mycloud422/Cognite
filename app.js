@@ -16855,6 +16855,8 @@
     if (cfgTolGroup) cfgTolGroup.classList.toggle('hidden', activeTask !== 'toweroflondon');
     const cfgOspanGroup = document.getElementById('cfg-ospan-group-mode');
     if (cfgOspanGroup) cfgOspanGroup.classList.toggle('hidden', activeTask !== 'ospan');
+    const cfgSeGroup = document.getElementById('cfg-se-group-mode');
+    if (cfgSeGroup) cfgSeGroup.classList.toggle('hidden', activeTask !== 'subitizing');
     const cfgUfovGroup = document.getElementById('cfg-ufov-group-mode');
     if (cfgUfovGroup) cfgUfovGroup.classList.toggle('hidden', activeTask !== 'ufov');
     const cfgMotGroup = document.getElementById('cfg-mot-group-mode');
