@@ -3086,6 +3086,7 @@
     }
 
     taskAllList.innerHTML = '';
+    if (taskAllLabel) taskAllLabel.classList.add('hidden');
     if (filtered.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'task-empty-msg';
@@ -3102,8 +3103,8 @@
     const renderTaskGroup = (label, items) => {
       if (items.length === 0) return;
       const header = document.createElement('div');
-      header.className = 'task-dropdown-label';
-      header.style.marginTop = renderedCount > 0 ? '8px' : '0';
+      header.className = 'task-section-label';
+      header.style.marginTop = renderedCount > 0 ? '10px' : '0';
       header.textContent = label;
       taskAllList.appendChild(header);
 
